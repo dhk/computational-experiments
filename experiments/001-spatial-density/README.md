@@ -26,6 +26,23 @@ uv run fccasr build <snapshot-date>
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
+## Renderers
+
+A filterable tower map: owner search, status, structure type, height and state, with counts that update as you filter. Licensed transmitters on each structure are drawn as nominal beam wedges (azimuth and horizontal beamwidth at a fixed length you choose) and microwave links as lines. **Wedges are not coverage**: no power, terrain or propagation model is applied.
+
+```
+uv run fccasr render --serve                    # latest snapshot from local gold Parquet, at http://127.0.0.1:8001/
+uv run fccasr render --source bigquery --serve  # the same from BigQuery (needs an authenticated bq CLI)
+uv run fccasr render --source demo --serve      # synthetic national-scale data, labelled as such on the page
+uv run fccasr views                             # print the Data Studio view DDL; --execute runs it
+```
+
+`render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+
+Beam data comes from the FCC's ULS licence files, which the pipeline does not ingest yet (#7). Until then real-data renders show structures only; the demo shows synthetic beams.
+
+For dashboards, `fccasr views` creates `fcc_asr.v_tower_map` in BigQuery: one row per structure at the latest snapshot with a `position` GEOGRAPHY, readable structure type and the filter fields, shaped for Data Studio's Google Maps chart (up to 1 million latitude/longitude bubbles, or 1 million GEOGRAPHY vertices per layer, per [Google's reference](https://docs.cloud.google.com/looker/docs/studio/google-maps-reference)). Wedge and path views follow #7.
+
 ## Access and licence
 
 Bronze stays private because it holds owners' contact details. Silver and gold are published in BigQuery under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crediting the FCC as the source; details in [`bigquery/README.md`](bigquery/README.md#licence). The code is [MIT](LICENSE).

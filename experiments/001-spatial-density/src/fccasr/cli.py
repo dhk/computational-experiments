@@ -61,6 +61,21 @@ def main(argv=None) -> None:
     pa_.add_argument("--revoke", action="store_true", help="remove public read instead")
     pa_.add_argument("--execute", action="store_true")
 
+    rn = sub.add_parser("render", help="write the tower map viewer and its data into a folder")
+    rn.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
+    rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
+                    help="gold Parquet under --data (default), the BigQuery gold dataset, or synthetic data")
+    rn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rn.add_argument("--dataset", default="fcc_asr")
+    rn.add_argument("--out", type=Path, help="default: <data>/site")
+    rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
+                    help="serve the folder over HTTP afterwards (default port 8001)")
+
+    vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
+    vw.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    vw.add_argument("--dataset", default="fcc_asr")
+    vw.add_argument("--execute", action="store_true")
+
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
@@ -89,6 +104,32 @@ def main(argv=None) -> None:
         bigquery.run(cmds, execute=args.execute)
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
+    elif args.cmd == "render":
+        from .render import data as rdata, demo, site
+        out = args.out or args.data / "site"
+        if args.source == "demo":
+            towers = rdata.pack_towers(demo.towers(), demo.DEMO_SNAPSHOT, "synthetic sample", synthetic=True)
+            beams = demo.beams(towers)
+        else:
+            if args.source == "parquet":
+                tbl = rdata.towers_from_parquet(args.data / "gold", args.snapshot_date)
+                where = f"local gold Parquet ({args.data / 'gold'})"
+            else:
+                tbl = rdata.towers_from_bigquery(args.project, args.dataset, args.snapshot_date)
+                where = f"BigQuery {args.project}.{args.dataset}"
+            snap = args.snapshot_date or (max(tbl.column("snapshot_date").to_pylist())
+                                          if "snapshot_date" in tbl.column_names else None)
+            towers = rdata.pack_towers(tbl, snap, where)
+            beams = rdata.empty_beams()
+        for p in site.write_site(out, towers, beams):
+            print(p)
+        print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
+              f"{len(beams['path']['lat0'])} microwave paths")
+        if args.serve:
+            site.serve(out, args.serve)
+    elif args.cmd == "views":
+        from .render import views
+        bigquery.run(views.view_commands(args.project, args.dataset), execute=args.execute)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
 

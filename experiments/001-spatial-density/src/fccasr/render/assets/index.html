@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC tower map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap">
+<style>
+/*
+VOICE: a working instrument for researchers; calm, exact, no decoration.
+IDEA: an aeronautical chart at night: structures as lit points, beams as faint sectors.
+PICTURE: the map itself, full bleed, states drawn as fine sky lines on deep sea.
+COLOUR and TYPE: Atlas plate. Deep sea ground, sky ink, white, signal pink for what radiates. Hanken Grotesk.
+LAYOUT: finding across the top, map and filter panel side by side, credit and caveat at the foot.
+*/
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0e2d4d;--line:#1d4570;--ink:#f2f6fa;--mute:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+header h1{font-weight:300;font-size:clamp(28px,4vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:70ch}
+.syn{display:none;margin-top:12px;padding:8px 12px;border:1px solid var(--pink);border-radius:6px;color:var(--ink);max-width:70ch}
+.syn.on{display:block}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.mapwrap{position:relative;min-height:620px;height:calc(100vh - 210px)}
+#map{position:absolute;inset:0}
+#status{position:absolute;left:16px;top:14px;color:var(--mute);font-size:14px;pointer-events:none}
+#legend{position:absolute;left:12px;bottom:12px;background:rgba(10,37,64,.88);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;max-width:min(320px,calc(100% - 24px))}
+#legend div{display:flex;align-items:center;gap:8px;line-height:1.6}
+#legend i{width:10px;height:10px;border-radius:50%;flex:none}
+#card{position:absolute;right:12px;top:12px;width:min(320px,calc(100% - 24px));background:rgba(10,37,64,.95);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px;display:none}
+#card.on{display:block}
+#card h3{margin:0 0 6px;font-size:16px;font-weight:600}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0}
+#card dt{color:var(--mute)}#card dd{margin:0;overflow-wrap:anywhere}
+#card button{float:right;margin:-4px -6px 0 0}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px 18px;overflow-y:auto;max-height:calc(100vh - 210px);min-height:620px}
+aside h2{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px}
+aside h2:first-child{margin-top:0}
+.count{font-size:22px;font-weight:300}.count b{font-weight:600;color:var(--sky)}
+label.row{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;font-size:14px}
+label.row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+label.row em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--sky)}
+input[type=text],input[type=search],select{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:8px 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+input[type=range]{width:100%;accent-color:var(--pink)}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button{font:14px "Hanken Grotesk",sans-serif;background:transparent;color:var(--sky);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:36px;cursor:pointer}
+button:hover{border-color:var(--sky)}
+.list{max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin-top:6px}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair label{font-size:13px;color:var(--mute)}
+footer{color:var(--mute);font-size:14px}
+footer p{margin:0 0 6px;max-width:90ch}
+footer a{color:var(--sky)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapwrap{height:62vh;min-height:380px}aside{border-left:0;border-top:1px solid var(--line);max-height:none;min-height:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1 id="title">Registered antenna structures</h1>
+  <p id="sub">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with the licensed transmitters on each drawn as nominal beams.</p>
+  <p class="syn" id="syn">Synthetic sample: these points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
+</header>
+<main>
+  <section class="mapwrap" aria-label="Map">
+    <div id="map"></div>
+    <div id="status">Loading…</div>
+    <div id="legend" aria-live="polite"></div>
+    <div id="card" role="dialog" aria-label="Structure details"></div>
+  </section>
+  <aside aria-label="Filters">
+    <h2>Showing</h2>
+    <div class="count" id="count">–</div>
+    <h2><label for="owner">Owner</label></h2>
+    <input type="search" id="owner" list="owners" placeholder="Search owner names" autocomplete="off">
+    <datalist id="owners"></datalist>
+    <p class="hint" id="ownerHint"></p>
+    <h2>Status</h2><div id="f-status"></div>
+    <h2>Structure type</h2><div id="f-type"></div>
+    <h2>Height above ground (m)</h2>
+    <div class="pair">
+      <div><label for="hmin">At least <b id="hminv">0</b></label><input type="range" id="hmin" min="0" max="700" step="5" value="0"></div>
+      <div><label for="hmax">At most <b id="hmaxv">700</b></label><input type="range" id="hmax" min="0" max="700" step="5" value="700"></div>
+    </div>
+    <h2><label for="stateq">State</label></h2>
+    <input type="search" id="stateq" placeholder="Filter the list, e.g. TX">
+    <div class="list" id="f-state"></div>
+    <p class="hint"><button type="button" id="stateClear">Clear states</button></p>
+    <h2>Transmitters</h2>
+    <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
+    <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
+    <label class="row"><input type="checkbox" id="showPaths" checked><span>Microwave paths</span></label>
+    <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km (fixed, not range)</label>
+    <input type="range" id="wlen" min="1" max="40" step="1" value="5">
+    <p class="hint" id="beamHint"></p>
+    <h2><label for="colour">Colour by</label></h2>
+    <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
+    <p class="hint" style="margin-top:14px"><button type="button" id="reset">Reset filters</button></p>
+  </aside>
+</main>
+<footer class="band">
+  <p id="credit">Source: FCC Antenna Structure Registration.</p>
+  <p id="nominal">Wedges are nominal, not coverage.</p>
+  <p id="snap"></p>
+</footer>
+<script src="https://unpkg.com/deck.gl@9.4.1/dist.min.js"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const PAL = [[143,211,255],[255,92,138],[198,240,107],[255,200,87],[183,156,255],[79,224,192],[255,155,113],[242,246,250]];
+const GREY = [107,127,153];
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function getJSON(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+  const reader = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    $('status').textContent = 'Loading ' + label + '… ' + (got / 1048576).toFixed(1) + ' MB';
+  }
+  const all = new Uint8Array(got); let o = 0;
+  for (const p of parts) { all.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
+let T, B, N, deckgl, states;
+const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false};
+let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null;
+
+function setupFacet(key, boxId, dict, defaults) {
+  const box = $(boxId);
+  box.innerHTML = dict.map((v, i) =>
+    `<label class="row"><input type="checkbox" data-k="${key}" value="${i}"${defaults(v) ? ' checked' : ''}><span title="${esc(v)}">${esc(v)}</span><em id="c-${key}-${i}"></em></label>`).join('');
+  for (const cb of box.querySelectorAll('input')) if (cb.checked) F[key].add(+cb.value);
+  box.addEventListener('change', e => {
+    const v = +e.target.value;
+    e.target.checked ? F[key].add(v) : F[key].delete(v);
+    update();
+  });
+}
+
+function ownerMatches(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return null;
+  const m = new Set();
+  T.dict.owner.forEach((o, i) => { if (o.toLowerCase().includes(q)) m.add(i); });
+  return m;
+}
+
+// One pass: a structure shows if it passes every facet. A structure failing exactly one
+// facet still counts towards that facet's values, so each list shows what ticking adds.
+function filter() {
+  const cnt = {status: new Uint32Array(T.dict.status.length), type: new Uint32Array(T.dict.type.length),
+               state: new Uint32Array(T.dict.state.length)};
+  const ids = new Uint32Array(N); let k = 0;
+  const fs = F.status.size === 0, ft = F.type.size === 0, fst = F.state.size === 0;
+  for (let i = 0; i < N; i++) {
+    const h = T.h[i];
+    if (F.owner && !F.owner.has(T.o[i])) continue;
+    if (h >= 0 ? (h < F.hmin || h > F.hmax) : (F.hmin > 0 || F.hmax < 700)) continue;
+    if (F.rad && !radiating[i]) continue;
+    const a = fs || F.status.has(T.st[i]), b = ft || F.type.has(T.t[i]), c = fst || F.state.has(T.s[i]);
+    const fails = (!a) + (!b) + (!c);
+    if (fails === 0) { ids[k++] = i; cnt.status[T.st[i]]++; cnt.type[T.t[i]]++; cnt.state[T.s[i]]++; }
+    else if (fails === 1) { if (!a) cnt.status[T.st[i]]++; else if (!b) cnt.type[T.t[i]]++; else cnt.state[T.s[i]]++; }
+  }
+  shown = ids; nShown = k;
+  for (const key of ['status', 'type', 'state'])
+    cnt[key].forEach((n, i) => { const el = $(`c-${key}-${i}`); if (el) el.textContent = fmt(n); });
+}
+
+function colourOf(i, mode) {
+  if (mode === 'rad') return radiating[i] ? [255,92,138] : [143,211,255];
+  if (mode === 'type') return T.t[i] < PAL.length - 1 ? PAL[T.t[i]] : GREY;
+  const h = T.h[i]; if (h < 0) return GREY;
+  const x = Math.min(1, h / 300);
+  return [Math.round(60 + 195 * x), Math.round(120 + 90 * (1 - x)), Math.round(200 - 60 * x)];
+}
+
+function legend(mode) {
+  let rows;
+  if (mode === 'rad') rows = [[[255,92,138], 'Has licensed transmitters'], [[143,211,255], 'No transmitter on record']];
+  else if (mode === 'type') rows = T.dict.type.slice(0, PAL.length - 1).map((t, i) => [PAL[i], t]).concat([[GREY, 'Other types']]);
+  else rows = [[[60,210,200], 'Low'], [[157,165,170], '150 m'], [[255,120,140], '300 m and taller']];
+  let html = rows.map(([c, t]) => `<div><i style="background:rgb(${c})"></i>${esc(t)}</div>`).join('');
+  if ($('showWedges').checked && B.ant.az.length) html += `<div><i style="background:rgba(255,92,138,.45);border-radius:0"></i>Nominal beam, ${$('wlen').value} km</div>`;
+  if ($('showPaths').checked && B.path.lat0.length) html += `<div><i style="background:rgb(255,200,87);height:2px;border-radius:0"></i>Microwave path</div>`;
+  $('legend').innerHTML = html;
+}
+
+function wedgePoly(lat, lon, az, bw, km) {
+  const R = 6371.0088, d = km / R, la = lat * Math.PI / 180, lo = lon * Math.PI / 180, pts = [[lon, lat]];
+  for (let s = 0; s <= 8; s++) {
+    const b = (az - bw / 2 + bw * s / 8) * Math.PI / 180;
+    const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+    const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+    pts.push([lo2 * 180 / Math.PI, la2 * 180 / Math.PI]);
+  }
+  pts.push([lon, lat]);
+  return pts;
+}
+
+function layers() {
+  const mode = $('colour').value;
+  const pos = new Float32Array(nShown * 2), col = new Uint8Array(nShown * 4);
+  const on = new Uint8Array(N);
+  for (let j = 0; j < nShown; j++) {
+    const i = shown[j]; on[i] = 1;
+    pos[2 * j] = T.lon[i]; pos[2 * j + 1] = T.lat[i];
+    const c = colourOf(i, mode); col.set([c[0], c[1], c[2], 215], 4 * j);
+  }
+  const out = [
+    new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
+      getFillColor: [14, 45, 77, 255], getLineColor: [143, 211, 255, 90], lineWidthMinPixels: 0.7}),
+  ];
+  const A = B.ant; let drawn = 0, skipped = 0;
+  if ($('showWedges').checked && A.az.length) {
+    const km = +$('wlen').value, polys = [];
+    for (let a = 0; a < A.az.length; a++) {
+      const t = A.tower[a];
+      if (t >= 0 && !on[t]) continue;
+      const az = A.az[a], bw = A.bw[a];
+      if (az == null || bw == null || bw <= 0 || bw >= 360) { skipped++; continue; }
+      polys.push({a, polygon: wedgePoly(A.lat[a], A.lon[a], az, Math.max(bw, 1), km)}); drawn++;
+    }
+    out.push(new deck.SolidPolygonLayer({id: 'wedges', data: polys, getPolygon: d => d.polygon,
+      getFillColor: [255, 92, 138, 70], pickable: false}));
+  }
+  if ($('showPaths').checked && B.path.lat0.length) {
+    const P = B.path, segs = [];
+    for (let p = 0; p < P.lat0.length; p++) if (!(P.tower && P.tower[p] >= 0 && !on[P.tower[p]])) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
+    out.push(new deck.LineLayer({id: 'paths', data: segs, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
+      getColor: [255, 200, 87, 150], getWidth: 1.2, widthUnits: 'pixels'}));
+  }
+  out.push(new deck.ScatterplotLayer({id: 'towers', data: {length: nShown, attributes: {
+      getPosition: {value: pos, size: 2}, getFillColor: {value: col, size: 4}}},
+    radiusUnits: 'meters', getRadius: 450, radiusMinPixels: 1.4, radiusMaxPixels: 7,
+    pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 255],
+    onClick: info => info.index >= 0 && showCard(shown[info.index])}));
+  $('beamHint').textContent = A.az.length
+    ? `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.')
+    : 'No licence data is loaded yet, so there are no beams to draw.';
+  legend(mode);
+  return out;
+}
+
+function showCard(i) {
+  const ants = antByTower ? (antByTower.get(i) || []) : [];
+  const A = B.ant;
+  const antHtml = ants.slice(0, 8).map(a =>
+    `<dd style="grid-column:1/-1">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
+  $('card').innerHTML = `<button type="button" id="cardClose" aria-label="Close">Close</button>
+    <h3>Registration ${esc(T.reg[i])}</h3><dl>
+    <dt>Owner</dt><dd>${esc(T.dict.owner[T.o[i]])}</dd>
+    <dt>Type</dt><dd>${esc(T.dict.type[T.t[i]])}</dd>
+    <dt>Status</dt><dd>${esc(T.dict.status[T.st[i]])}</dd>
+    <dt>Height</dt><dd>${T.h[i] >= 0 ? T.h[i] + ' m above ground' : 'not given'}</dd>
+    <dt>State</dt><dd>${esc(T.dict.state[T.s[i]])}</dd>
+    <dt>Position</dt><dd>${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</dd>
+    <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
+    ${ants.length > 8 ? `<dd style="grid-column:1/-1">and ${ants.length - 8} more</dd>` : ''}</dl>`;
+  $('card').classList.add('on');
+  $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
+}
+
+function update() {
+  filter();
+  $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)}`;
+  $('title').textContent = `${fmt(nShown)} registered structures` +
+    (B.ant.az.length ? `, ${fmt(countRad())} carrying licensed transmitters` : '');
+  deckgl.setProps({layers: layers()});
+}
+function countRad() { let n = 0; for (let j = 0; j < nShown; j++) n += radiating[shown[j]]; return n; }
+
+function resetFilters() {
+  $('owner').value = ''; F.owner = null; $('ownerHint').textContent = '';
+  for (const key of ['status', 'type', 'state']) F[key].clear();
+  document.querySelectorAll('aside input[type=checkbox][data-k]').forEach(cb => {
+    cb.checked = cb.dataset.k === 'status' && ['Constructed', 'Granted'].includes(T.dict.status[+cb.value]);
+    if (cb.checked) F.status.add(+cb.value);
+  });
+  $('hmin').value = 0; $('hmax').value = 700; F.hmin = 0; F.hmax = 700; $('hminv').textContent = 0; $('hmaxv').textContent = 700;
+  $('radOnly').checked = false; F.rad = false; $('stateq').value = ''; filterStateList();
+  update();
+}
+function filterStateList() {
+  const q = $('stateq').value.trim().toLowerCase();
+  for (const row of $('f-state').children) row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+}
+
+async function main() {
+  [T, B, states] = await Promise.all([
+    getJSON('towers.json', 'structures'),
+    getJSON('beams.json', 'beams').catch(() => null),
+    getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
+  ]);
+  B = B || {dict: {svc: []}, ant: {az: [], tower: []}, path: {lat0: []}};
+  N = T.reg.length;
+  radiating = new Uint8Array(N);
+  antByTower = new Map();
+  B.ant.tower.forEach((t, a) => { if (t >= 0) { radiating[t] = 1; (antByTower.get(t) || antByTower.set(t, []).get(t)).push(a); } });
+  const m = T.meta;
+  $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
+  $('credit').textContent = m.credit;
+  $('nominal').textContent = m.nominal_note;
+  $('snap').textContent = (m.snapshot_date ? 'Snapshot ' + m.snapshot_date + '. ' : '') + 'Built ' + m.generated_at + ' from ' + m.source + '.';
+  $('owners').innerHTML = T.dict.owner.slice(0, 300).map(o => `<option value="${esc(o)}">`).join('');
+  setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
+  setupFacet('type', 'f-type', T.dict.type, () => false);
+  setupFacet('state', 'f-state', T.dict.state, () => false);
+  if (!B.ant.az.length) { $('radOnly').disabled = true; $('colour').value = 'type'; }
+  let hTop = 100; for (const h of T.h) if (h > hTop) hTop = h;
+  const maxH = Math.ceil(hTop / 50) * 50;
+  for (const id of ['hmin', 'hmax']) $(id).max = maxH;
+  $('hmax').value = maxH; F.hmax = maxH; $('hmaxv').textContent = maxH;
+
+  deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
+    initialViewState: {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
+    controller: true, layers: [],
+    getTooltip: ({index, layer}) => layer && layer.id === 'towers' && index >= 0
+      ? {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`,
+         style: {background: '#0a2540', color: '#f2f6fa', border: '1px solid #1d4570', fontSize: '13px'}} : null});
+  $('status').textContent = '';
+
+  let ot;
+  $('owner').addEventListener('input', () => { clearTimeout(ot); ot = setTimeout(() => {
+    F.owner = ownerMatches($('owner').value);
+    $('ownerHint').textContent = F.owner ? `${fmt(F.owner.size)} owner names match` : '';
+    update(); }, 200); });
+  for (const id of ['hmin', 'hmax']) $(id).addEventListener('input', () => {
+    let lo = +$('hmin').value, hi = +$('hmax').value;
+    if (lo > hi) { if (id === 'hmin') hi = lo; else lo = hi; $('hmin').value = lo; $('hmax').value = hi; }
+    F.hmin = lo; F.hmax = hi; $('hminv').textContent = lo; $('hmaxv').textContent = hi; update(); });
+  $('stateq').addEventListener('input', filterStateList);
+  $('stateClear').addEventListener('click', () => { F.state.clear(); $('f-state').querySelectorAll('input').forEach(c => c.checked = false); update(); });
+  $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
+  for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => deckgl.setProps({layers: layers()}));
+  $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });
+  $('reset').addEventListener('click', resetFilters);
+  update();
+}
+
+main().catch(err => { $('status').textContent = 'Could not load the data: ' + err.message; });
+}
+</script>
+</body>
+</html>

@@ -275,3 +275,35 @@ ENTITY_TYPES = {
     "E": "Limited partnership", "H": "Other", "T": "Trust", "U": "Unincorporated association",
 }
 COORDINATE_TYPES = {"T": "Tower", "A": "Array"}
+
+# Structure types, from the FCC Form 854 instructions (item 39),
+# https://www.fcc.gov/sites/default/files/form854.pdf. Array codes carry digits:
+# "NNGTANN" is written e.g. "32GTANN" (3 towers, this one in position 2), and
+# "NTOWER" e.g. "2TOWER" (2 structures).
+STRUCTURE_TYPES = {
+    "B": "Building", "BANT": "Building with antenna on top", "BMAST": "Building with mast",
+    "BPIPE": "Building with pipe", "BPOLE": "Building with pole", "BRIDG": "Bridge",
+    "BTWR": "Building with tower", "GTOWER": "Guyed structure used for communication",
+    "LTOWER": "Lattice tower", "MAST": "Mast", "MTOWER": "Monopole", "PIPE": "Pipe",
+    "POLE": "Pole", "RIG": "Oil or other rig", "SIGN": "Sign or billboard", "SILO": "Silo",
+    "STACK": "Smoke stack", "TANK": "Tank", "TOWER": "Free-standing or guyed tower",
+    "TREE": "Tree", "UPOLE": "Utility pole or tower", "UTOWER": "Unguyed free-standing tower",
+}
+_ARRAY_TYPES = {"GTANN": "Guyed tower array", "LTANN": "Lattice tower array",
+                "MTANN": "Monopole array", "TANN": "Antenna tower array"}
+
+
+def structure_type_label(code: str | None) -> str:
+    """Readable structure type, folding array and multiple-structure codes together."""
+    if not code:
+        return "Unknown"
+    code = code.strip().upper()
+    if code in STRUCTURE_TYPES:
+        return STRUCTURE_TYPES[code]
+    m = re.fullmatch(r"\d+([A-Z]+)", code)
+    if m:
+        rest = m.group(1)
+        if rest in _ARRAY_TYPES:
+            return _ARRAY_TYPES[rest]
+        return "Multiple structures"
+    return f"Other ({code})"
