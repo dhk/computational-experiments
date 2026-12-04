@@ -1,0 +1,232 @@
+"""BigQuery DDL and load commands.
+
+The DDL is generated from the Parquet schemas the pipeline actually writes
+(built from the synthetic sample), so the tables and the files cannot drift.
+Nothing here talks to Google Cloud unless ``execute=True`` is passed. The
+dataset and public-access commands are printed for the owner to run; public
+read is only ever offered on silver and gold, never on bronze, which holds
+contact details (see bigquery/README.md).
+"""
+
+from __future__ import annotations
+
+import shlex
+import subprocess
+import tempfile
+from datetime import date
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from .gold import GOLD_TABLES
+from .schema import all_tables
+
+DEFAULT_PROJECT = "computational-experiments"
+LOCATION = "US"
+DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
+PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private
+PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; queries bill the reader
+PUBLIC_ROLE = "roles/bigquery.dataViewer"
+LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
+CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal "
+          "Communications Commission Antenna Structure Registration public access files")
+_PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. The FCC source data is a "
+                "U.S. Government work in the public domain; the licence covers this derived dataset.")
+DATASET_DESCRIPTIONS = {
+    "bronze": ("FCC ASR raw files, every record type and field as delivered (bronze). Private: "
+               "includes owners' contact details, which are not published."),
+    "silver": "FCC ASR typed tables and SCD Type 2 ownership and status history (silver), "
+              "without owners' contact details." + _PUBLIC_NOTE,
+    "gold": "FCC ASR star schema (gold), without owners' contact details." + _PUBLIC_NOTE,
+}
+SILVER_PER_SNAPSHOT = [t for t, _, _ in all_tables()] + ["registration", "rejects"]
+SILVER_CUMULATIVE = ["owner_history_scd2", "status_history_scd2"]
+
+DESCRIPTIONS = {
+    "registration": "One current registration per registration number per snapshot, with one representative point.",
+    "rejects": "Values that failed to parse or failed a range check, per snapshot.",
+    "owner_history_scd2": "Ownership history, SCD Type 2. valid_from/valid_to are observation dates; history_source marks backfilled rows.",
+    "status_history_scd2": "Registration status history, SCD Type 2.",
+    "dim_date": "Calendar dimension.",
+    "dim_structure": "Current structure attributes (SCD Type 1).",
+    "dim_owner": "Ownership dimension (SCD Type 2), without contact details.",
+    "dim_status": "Status dimension (SCD Type 2) with code descriptions.",
+    "fact_registration_snapshot": "One row per registration per weekly snapshot: the point corpus as of each date.",
+    "fact_registration_change": "Inserts, deletes, relocations, status and owner changes between consecutive snapshots.",
+}
+
+
+def bq_type(t: pa.DataType) -> str:
+    if pa.types.is_string(t) or pa.types.is_large_string(t):
+        return "STRING"
+    if pa.types.is_integer(t):
+        return "INT64"
+    if pa.types.is_floating(t):
+        return "FLOAT64"
+    if pa.types.is_decimal(t):
+        return "NUMERIC"
+    if pa.types.is_date(t):
+        return "DATE"
+    if pa.types.is_timestamp(t):
+        return "TIMESTAMP"
+    if pa.types.is_boolean(t):
+        return "BOOL"
+    raise TypeError(f"no BigQuery mapping for {t}")
+
+
+def _partition(layer: str, table: str, schema: pa.Schema) -> str:
+    names = schema.names
+    clauses = []
+    if "snapshot_date" in names and table not in ("dim_structure",):
+        clauses.append("PARTITION BY snapshot_date")
+    elif "change_date" in names:
+        clauses.append("PARTITION BY change_date")
+    cluster = [c for c in ("registration_number", "unique_system_identifier", "faa_study_number") if c in names][:1]
+    if cluster:
+        clauses.append(f"CLUSTER BY {cluster[0]}")
+    return "\n".join(clauses)
+
+
+def table_ddl(project: str, layer: str, table: str, schema: pa.Schema) -> str:
+    cols = ",\n".join(f"  `{f.name}` {bq_type(f.type)}" for f in schema)
+    desc = DESCRIPTIONS.get(table)
+    if desc is None:
+        family, rt = table.split("_")
+        kind = "As delivered, every field as text" if layer == "bronze" else "Typed"
+        desc = f"{kind}: FCC ASR {rt.upper()} records from the {family} file, per snapshot."
+    desc = desc.replace('"', "'")
+    parts = [f"CREATE TABLE IF NOT EXISTS `{project}.{DATASETS[layer]}.{table}` (\n{cols}\n)"]
+    if p := _partition(layer, table, schema):
+        parts.append(p)
+    parts.append(f'OPTIONS (description = "{desc}");')
+    return "\n".join(parts)
+
+
+def sample_schemas() -> dict[str, dict[str, pa.Schema]]:
+    """Build the synthetic sample and read the schema of every output table."""
+    from . import pipeline, sample
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "data"
+        sample.write_sample(root / "raw")
+        pipeline.rebuild(root)
+        out: dict[str, dict[str, pa.Schema]] = {"bronze": {}, "silver": {}, "gold": {}}
+        def latest(layer: str, t: str) -> Path:
+            # Applications appear only in the first sample snapshot.
+            return sorted((root / layer / t).glob("*/data.parquet"))[-1]
+
+        for t, _, _ in all_tables():
+            out["bronze"][t] = pq.read_schema(latest("bronze", t))
+        for t in SILVER_PER_SNAPSHOT:
+            out["silver"][t] = pq.read_schema(latest("silver", t))
+        for t in SILVER_CUMULATIVE:
+            out["silver"][t] = pq.read_schema(root / "silver" / f"{t}.parquet")
+        for t in GOLD_TABLES:
+            out["gold"][t] = pq.read_schema(root / "gold" / f"{t}.parquet")
+    for layer in out.values():
+        for name, schema in layer.items():
+            layer[name] = schema.remove_metadata()
+    return out
+
+
+def render_ddl(project: str = DEFAULT_PROJECT, schemas=None) -> dict[str, str]:
+    schemas = schemas or sample_schemas()
+    header = ("-- Generated by `fccasr ddl`; do not edit by hand.\n"
+              "-- Creates tables only. Datasets and access are created separately (bigquery/README.md).\n")
+    return {
+        layer: header + "\n\n".join(table_ddl(project, layer, t, s) for t, s in sorted(tables.items())) + "\n"
+        for layer, tables in schemas.items()
+    }
+
+
+def write_ddl(out_dir: Path, project: str = DEFAULT_PROJECT) -> list[Path]:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for layer, sql in render_ddl(project).items():
+        p = out_dir / f"{layer}.sql"
+        p.write_text(sql)
+        written.append(p)
+    return written
+
+
+def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT,
+                  layers=("bronze", "silver", "gold")) -> list[list[str]]:
+    """``bq load`` commands for one snapshot's partitions and the cumulative tables.
+
+    Per-snapshot tables replace only that date's partition (``table$YYYYMMDD``),
+    so reloading a snapshot is idempotent. Cumulative tables are replaced whole.
+    """
+    data_root = Path(data_root)
+    snap, decorator = snapshot_date.isoformat(), snapshot_date.strftime("%Y%m%d")
+    base = ["bq", f"--project_id={project}", f"--location={LOCATION}", "load",
+            "--source_format=PARQUET", "--replace"]
+    cmds = []
+
+    def add(layer, table, path, partition):
+        if path.exists():
+            target = f"{project}:{DATASETS[layer]}.{table}" + (f"${decorator}" if partition else "")
+            cmds.append(base + [target, str(path)])
+
+    if "bronze" in layers:
+        for t, _, _ in all_tables():
+            add("bronze", t, data_root / "bronze" / t / snap / "data.parquet", True)
+    if "silver" in layers:
+        for t in SILVER_PER_SNAPSHOT:
+            add("silver", t, data_root / "silver" / t / snap / "data.parquet", True)
+        for t in SILVER_CUMULATIVE:
+            add("silver", t, data_root / "silver" / f"{t}.parquet", False)
+    if "gold" in layers:
+        for t in GOLD_TABLES:
+            add("gold", t, data_root / "gold" / f"{t}.parquet", False)
+    return cmds
+
+
+def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = False) -> None:
+    """Run each layer's DDL file as one BigQuery script (``bq query`` reading stdin)."""
+    for layer in DATASETS:
+        path = Path(ddl_dir) / f"{layer}.sql"
+        cmd = ["bq", f"--project_id={project}", f"--location={LOCATION}", "query",
+               "--use_legacy_sql=false"]
+        print(shlex.join(cmd) + " < " + shlex.quote(str(path)))
+        if execute:
+            with open(path) as fh:
+                subprocess.run(cmd, stdin=fh, check=True)
+
+
+def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> list[list[str]]:
+    """``bq mk`` (create) or ``bq update`` (set the description, with its licence note)."""
+    cmds = []
+    for layer, ds in DATASETS.items():
+        desc = DATASET_DESCRIPTIONS[layer]
+        if create:
+            cmds.append(["bq", f"--location={LOCATION}", "mk", "--dataset", "--description", desc,
+                         f"{project}:{ds}"])
+        else:
+            cmds.append(["bq", "update", "--description", desc, f"{project}:{ds}"])
+    return cmds
+
+
+def public_access_commands(project: str = DEFAULT_PROJECT, revoke: bool = False) -> list[list[str]]:
+    """GRANT (or REVOKE) public read on the silver and gold datasets only.
+
+    Uses BigQuery's data control language, which accepts
+    ``specialGroup:allAuthenticatedUsers`` (BigQuery DCL reference,
+    https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/data-control-language).
+    """
+    verb, prep = ("REVOKE", "FROM") if revoke else ("GRANT", "TO")
+    cmds = []
+    for layer in PUBLIC_LAYERS:
+        assert layer != "bronze"
+        sql = f'{verb} `{PUBLIC_ROLE}` ON SCHEMA `{project}.{DATASETS[layer]}` {prep} "{PUBLIC_MEMBER}"'
+        cmds.append(["bq", f"--project_id={project}", f"--location={LOCATION}", "query",
+                     "--use_legacy_sql=false", sql])
+    return cmds
+
+
+def run(cmds: list[list[str]], execute: bool = False) -> None:
+    for cmd in cmds:
+        print(shlex.join(cmd))
+        if execute:
+            subprocess.run(cmd, check=True)

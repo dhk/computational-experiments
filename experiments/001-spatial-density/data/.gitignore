@@ -1,0 +1,6 @@
+# Source zips and every derived layer stay out of Git (repository README).
+# Only this file, the README and the suppression list are tracked.
+*
+!.gitignore
+!README.md
+!suppressions.csv

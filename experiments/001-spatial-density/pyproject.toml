@@ -1,0 +1,27 @@
+[project]
+name = "fccasr"
+version = "0.1.0"
+description = "Experiment 001: FCC Antenna Structure Registration pipeline (bronze, silver SCD2, gold star) for DuckDB and BigQuery"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "duckdb>=1.2",
+    "pyarrow>=15",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+fccasr = "fccasr.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
