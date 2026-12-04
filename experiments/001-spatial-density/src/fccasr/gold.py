@@ -6,8 +6,9 @@ Facts
 
 Dimensions (denormalised: code descriptions are folded in, no snowflake)
     dim_structure   current structure attributes (SCD1)
-    dim_owner       ownership history (SCD2), without phone, email, street address
-                    or individuals' names beyond the entity name
+    dim_owner       ownership history (SCD2). Contact details never reach silver;
+                    individuals' first and last names are also left out here,
+                    beyond the entity name
     dim_status      status history (SCD2)
     dim_date        calendar
 """

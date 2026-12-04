@@ -29,3 +29,26 @@ def test_load_commands_replace_one_partition_and_never_create_or_grant(built):
     flat = " ".join(" ".join(c) for c in cmds)
     for forbidden in (" mk ", "iam", "allAuthenticatedUsers", "allUsers"):
         assert forbidden not in flat
+
+
+def test_public_access_covers_silver_and_gold_only():
+    cmds = bigquery.public_access_commands()
+    sql = [c[-1] for c in cmds]
+    assert sql == [
+        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_asr_silver` '
+        'TO "specialGroup:allAuthenticatedUsers"',
+        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_asr` '
+        'TO "specialGroup:allAuthenticatedUsers"',
+    ]
+    assert not any("bronze" in " ".join(c) for c in cmds)
+    revoke = [c[-1] for c in bigquery.public_access_commands(revoke=True)]
+    assert all(s.startswith("REVOKE") and " FROM " in s for s in revoke)
+
+
+def test_public_datasets_carry_the_licence_and_credit():
+    for layer in ("silver", "gold"):
+        d = bigquery.DATASET_DESCRIPTIONS[layer]
+        assert "CC BY 4.0" in d and "Federal Communications Commission" in d
+    assert "Private" in bigquery.DATASET_DESCRIPTIONS["bronze"]
+    assert "CC BY" not in bigquery.DATASET_DESCRIPTIONS["bronze"]
+    assert all(len(d) <= 16384 for d in bigquery.DATASET_DESCRIPTIONS.values())

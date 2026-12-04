@@ -9,7 +9,7 @@ This directory currently holds the data pipeline for the experiment's point corp
 Medallion layers with a star schema in gold, built locally in DuckDB and loaded to BigQuery as Parquet. Design and rationale: [`docs/design/001-bigquery-public-dataset.md`](docs/design/001-bigquery-public-dataset.md).
 
 - **Bronze:** all 12 FCC record types across the registrations, applications and determinations files, every field kept as text, with lineage (source SHA-256, line number, fields beyond the published layout).
-- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status.
+- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Owners' contact details are dropped here and stay only in bronze.
 - **Gold:** `fact_registration_snapshot` (the point corpus at every snapshot date), `fact_registration_change` (inserts, deletes, relocations, status and owner changes), and denormalised dimensions `dim_structure`, `dim_owner` (SCD2), `dim_status` (SCD2) and `dim_date`.
 
 Record layouts come from the FCC's published table definitions; see `src/fccasr/schema.py` for sources.
@@ -23,6 +23,10 @@ python -m fccasr build <snapshot-date>
 ```
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
+
+## Access and licence
+
+Bronze stays private because it holds owners' contact details. Silver and gold are published in BigQuery under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crediting the FCC as the source; details in [`bigquery/README.md`](bigquery/README.md#licence). The code is [MIT](LICENSE).
 
 ## Known limits
 

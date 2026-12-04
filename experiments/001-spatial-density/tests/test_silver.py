@@ -3,7 +3,9 @@ from datetime import date
 import pyarrow.parquet as pq
 import pytest
 
-from fccasr.silver import OWNER, history_path, redact_individual_history
+from fccasr.silver import BRONZE_ONLY
+
+CONTACT = set(BRONZE_ONLY["EN"])
 
 
 def test_coordinates_are_signed_decimal_degrees(q):
@@ -46,10 +48,36 @@ def test_owner_history_observed_and_backfilled(q):
     ]  # the dismissed 2016 ownership change is excluded
 
 
-def test_owner_contact_change_opens_a_version(q):
-    phones = q("""select phone, is_current from '$root/silver/owner_history_scd2.parquet'
-                  where registration_number = '1000002' order by valid_from""")
-    assert phones == [("5550100", False), ("5550199", True)]
+def test_owner_move_opens_a_version_but_a_contact_change_does_not(q):
+    assert q("""select city, is_current from '$root/silver/owner_history_scd2.parquet'
+                where registration_number = '1000002' order by valid_from""") == [
+        ("EXAMPLEVILLE", False), ("OTHERTOWN", True)]
+    # 1000001's phone changed between snapshots; it still has one observed version.
+    assert q("""select count(*) from '$root/silver/owner_history_scd2.parquet'
+                where registration_number = '1000001' and history_source = 'observed'""") == [(1,)]
+
+
+def test_contact_details_stay_in_bronze(built):
+    bronze = pq.read_schema(built / "bronze" / "reg_en" / "2026-11-29" / "data.parquet")
+    assert CONTACT <= set(bronze.names)
+    published = list((built / "silver").rglob("*.parquet")) + list((built / "gold").rglob("*.parquet"))
+    assert published
+    for path in published:
+        t = pq.read_table(path)
+        if "entity_name" in t.schema.names:  # tables built from EN records
+            assert CONTACT.isdisjoint(t.schema.names), path
+        values = {v for c in t.columns if str(c.type) == "string" for v in c.to_pylist()}
+        assert not {"5550100", "5550199", "5550110", "5550123", "pat@example.invalid",
+                    "ops@example.invalid", "1 EXAMPLE WAY", "2 EXAMPLE LANE", "670010001"} & values, path
+
+
+def test_record_with_too_many_fields_is_kept_out_of_silver(q):
+    assert q("""select entity_name from '$root/silver/reg_en/2026-11-29/data.parquet'
+                where entity_name like 'FOURTH%' order by 1""") == [("FOURTH EXAMPLE CORP",)]
+    assert q("""select source_table, column_name, raw_value from '$root/silver/rejects/2026-11-29/data.parquet'
+                where reason like 'too many fields%'""") == [("reg_en", "*", "26")]
+    assert q("""select count(*) from '$root/bronze/reg_en/2026-11-29/data.parquet'
+                where _extra_fields is not null""") == [(1,)]
 
 
 def test_status_history(q):
@@ -58,13 +86,3 @@ def test_status_history(q):
         ("G", date(2026, 11, 22), date(2026, 11, 29)), ("C", date(2026, 11, 29), None)]
     assert q("""select is_current, valid_to from '$root/silver/status_history_scd2.parquet'
                 where registration_number = '1000003'""") == [(False, date(2026, 11, 29))]
-
-
-def test_redaction_only_touches_superseded_individual_rows(built):
-    h = pq.read_table(history_path(built / "silver", OWNER))
-    red = redact_individual_history(h).to_pylist()
-    pat = sorted((r for r in red if r["registration_number"] == "1000002"), key=lambda r: r["valid_from"])
-    assert pat[0]["phone"] is None and pat[0]["attr_hash"] is None and pat[0]["entity_name"] == "PAT EXAMPLE"
-    assert pat[1]["phone"] == "5550199"
-    third = [r for r in red if r["registration_number"] == "1000003"][0]  # closed, but an LLC
-    assert third["attr_hash"] is not None

@@ -2,9 +2,10 @@
 
 The DDL is generated from the Parquet schemas the pipeline actually writes
 (built from the synthetic sample), so the tables and the files cannot drift.
-Nothing here talks to Google Cloud unless ``execute=True`` is passed, and
-nothing here grants access or creates datasets: dataset creation and public
-access are separate, owner-approved steps (see bigquery/README.md).
+Nothing here talks to Google Cloud unless ``execute=True`` is passed. The
+dataset and public-access commands are printed for the owner to run; public
+read is only ever offered on silver and gold, never on bronze, which holds
+contact details (see bigquery/README.md).
 """
 
 from __future__ import annotations
@@ -24,6 +25,21 @@ from .schema import all_tables
 DEFAULT_PROJECT = "computational-experiments"
 LOCATION = "US"
 DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
+PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private
+PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; queries bill the reader
+PUBLIC_ROLE = "roles/bigquery.dataViewer"
+LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
+CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal "
+          "Communications Commission Antenna Structure Registration public access files")
+_PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. The FCC source data is a "
+                "U.S. Government work in the public domain; the licence covers this derived dataset.")
+DATASET_DESCRIPTIONS = {
+    "bronze": ("FCC ASR raw files, every record type and field as delivered (bronze). Private: "
+               "includes owners' contact details, which are not published."),
+    "silver": "FCC ASR typed tables and SCD Type 2 ownership and status history (silver), "
+              "without owners' contact details." + _PUBLIC_NOTE,
+    "gold": "FCC ASR star schema (gold), without owners' contact details." + _PUBLIC_NOTE,
+}
 SILVER_PER_SNAPSHOT = [t for t, _, _ in all_tables()] + ["registration", "rejects"]
 SILVER_CUMULATIVE = ["owner_history_scd2", "status_history_scd2"]
 
@@ -177,6 +193,36 @@ def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = Fal
         if execute:
             with open(path) as fh:
                 subprocess.run(cmd, stdin=fh, check=True)
+
+
+def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> list[list[str]]:
+    """``bq mk`` (create) or ``bq update`` (set the description, with its licence note)."""
+    cmds = []
+    for layer, ds in DATASETS.items():
+        desc = DATASET_DESCRIPTIONS[layer]
+        if create:
+            cmds.append(["bq", f"--location={LOCATION}", "mk", "--dataset", "--description", desc,
+                         f"{project}:{ds}"])
+        else:
+            cmds.append(["bq", "update", "--description", desc, f"{project}:{ds}"])
+    return cmds
+
+
+def public_access_commands(project: str = DEFAULT_PROJECT, revoke: bool = False) -> list[list[str]]:
+    """GRANT (or REVOKE) public read on the silver and gold datasets only.
+
+    Uses BigQuery's data control language, which accepts
+    ``specialGroup:allAuthenticatedUsers`` (BigQuery DCL reference,
+    https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/data-control-language).
+    """
+    verb, prep = ("REVOKE", "FROM") if revoke else ("GRANT", "TO")
+    cmds = []
+    for layer in PUBLIC_LAYERS:
+        assert layer != "bronze"
+        sql = f'{verb} `{PUBLIC_ROLE}` ON SCHEMA `{project}.{DATASETS[layer]}` {prep} "{PUBLIC_MEMBER}"'
+        cmds.append(["bq", f"--project_id={project}", f"--location={LOCATION}", "query",
+                     "--use_legacy_sql=false", sql])
+    return cmds
 
 
 def run(cmds: list[list[str]], execute: bool = False) -> None:

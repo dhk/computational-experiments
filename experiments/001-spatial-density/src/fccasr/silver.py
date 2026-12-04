@@ -4,10 +4,12 @@ Per snapshot (``<silver_root>/<table>/<snapshot_date>/data.parquet``):
 
 * one typed table per bronze table (same name): blanks become nulls, numbers
   and dates are parsed, coordinates gain signed decimal ``latitude`` and
-  ``longitude``;
+  ``longitude``. Contact details (:data:`BRONZE_ONLY`) are left out: they stay
+  in bronze, which is private, because silver and gold are published;
 * ``registration``: one current row per registration number, with its chosen
   point;
-* ``rejects``: every value that failed to parse or failed a range check.
+* ``rejects``: every value that failed to parse or failed a range check, and
+  every contact record dropped for having too many fields (with no values).
 
 Cumulative (``<silver_root>/<name>_history_scd2.parquet``): ownership and
 status as SCD Type 2, see :mod:`fccasr.scd2`.
@@ -23,17 +25,26 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import scd2
-from .schema import LAYOUTS, all_tables
+from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
 TIMESTAMP_FORMATS = "['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y', '%Y-%m-%d']"
+
+# Columns kept only in bronze (private). Silver and gold are published, so these
+# never leave bronze. Applied to every entity, not only entity_type_code 'I':
+# that code is self-reported, and a company's listed phone or email is often a
+# named person's direct line. Names, city, state and FRN stay: they identify the
+# owner, and ownership history is the point of the dataset.
+BRONZE_ONLY = {
+    "EN": ("phone", "fax", "internet_address", "street_address", "street_address2",
+           "po_box", "zip_code", "attention"),
+}
 
 OWNER = scd2.SCD2Spec(
     name="owner",
     key=("registration_number",),
     tracked=("entity_type_code", "entity_type_other", "licensee_id", "entity_name", "first_name",
-             "mi", "last_name", "suffix", "frn", "phone", "fax", "internet_address",
-             "street_address", "street_address2", "po_box", "city", "state", "zip_code", "attention"),
+             "mi", "last_name", "suffix", "frn", "city", "state"),
     carried=("unique_system_identifier",),
 )
 STATUS = scd2.SCD2Spec(
@@ -42,11 +53,15 @@ STATUS = scd2.SCD2Spec(
     tracked=("status_code", "date_constructed", "date_dismantled"),
     carried=("unique_system_identifier", "application_purpose", "date_action", "date_issued"),
 )
-CONTACT_COLUMNS = ("first_name", "mi", "last_name", "suffix", "phone", "fax", "internet_address",
-                   "street_address", "street_address2", "po_box", "zip_code", "attention")
 BACKFILL_SOURCE = "backfill_application"
 # Application outcomes that did not take effect. Assumption to verify against real files.
 INEFFECTIVE_APPLICATION_STATUS = ("D", "W", "R", "P")
+
+
+def silver_layout(record_type: str) -> tuple[Field, ...]:
+    """The fields of a record type that silver keeps."""
+    drop = set(BRONZE_ONLY.get(record_type, ()))
+    return tuple(f for f in LAYOUTS[record_type] if f.name not in drop)
 
 
 def typed_expr(field) -> str:
@@ -90,8 +105,13 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         if not src.exists():
             continue
         layout = LAYOUTS[rt]
-        con.sql(f"create or replace temp view raw_{tname} as select * from read_parquet('{src}')")
-        select = ", ".join(f"{typed_expr(f)} as {f.name}" for f in layout)
+        # A record with more fields than its layout has a stray separator, so its
+        # values are shifted: in a record with contact details, a phone or email
+        # could land in a published column. Such records are dropped from silver.
+        guard = (f"where _field_count <= {len(layout)}" if rt in BRONZE_ONLY else "")
+        con.sql(f"create or replace temp view raw_{tname} as "
+                f"select * from read_parquet('{src}') {guard}")
+        select = ", ".join(f"{typed_expr(f)} as {f.name}" for f in silver_layout(rt))
         sql = f"select {select}, snapshot_date, _line_number, _extra_fields from raw_{tname}"
         if rt in ("CO", "DE"):
             sql = (f"select * exclude (snapshot_date, _line_number, _extra_fields), "
@@ -105,7 +125,16 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         has_usi = any(f.name == "unique_system_identifier" for f in layout)
         usi = ("try_cast(nullif(trim(unique_system_identifier), '') as bigint)" if has_usi
                else "cast(null as bigint)")
-        for f in layout:
+        if rt in BRONZE_ONLY:
+            rejects.append(f"""
+                select '{tname}' as source_table, snapshot_date, _line_number,
+                       {usi} as unique_system_identifier, '*' as column_name,
+                       cast(_field_count as varchar) as raw_value,
+                       'too many fields; record kept only in bronze' as reason
+                from read_parquet('{src}')
+                where _field_count > {len(layout)}
+            """)
+        for f in silver_layout(rt):
             if f.kind == "string":
                 continue
             rejects.append(f"""
@@ -195,18 +224,6 @@ def owner_events_from_applications(con) -> pa.Table:
     """).to_arrow_table()
 
 
-def redact_individual_history(history: pa.Table) -> pa.Table:
-    """Null superseded contact details of individual owners, and their hashes."""
-    con = duckdb.connect()
-    con.register("h", history)
-    sets = ", ".join(
-        f"case when not is_current and entity_type_code = 'I' then null else {c} end as {c}"
-        for c in CONTACT_COLUMNS + ("attr_hash",))
-    out = con.sql(f"select * replace ({sets}) from h").to_arrow_table()
-    out = out.select(history.schema.names).cast(history.schema.remove_metadata())
-    return out.replace_schema_metadata(history.schema.metadata)
-
-
 def history_path(silver_root: Path, spec: scd2.SCD2Spec) -> Path:
     return Path(silver_root) / f"{spec.name}_history_scd2.parquet"
 
@@ -215,8 +232,7 @@ def _read_history(path: Path) -> pa.Table | None:
     return pq.read_table(path) if path.exists() else None
 
 
-def build_silver(bronze_root: Path, silver_root: Path, snap: date,
-                 backfill: bool = True, redact_individuals: bool = False) -> dict:
+def build_silver(bronze_root: Path, silver_root: Path, snap: date, backfill: bool = True) -> dict:
     con = duckdb.connect()
     report = build_typed(con, bronze_root, silver_root, snap)
     if "reg_ra" not in report:
@@ -231,8 +247,6 @@ def build_silver(bronze_root: Path, silver_root: Path, snap: date,
             events = owner_events_from_applications(con) if {"app_ra", "app_en"} <= report.keys() else None
             if events is not None and events.num_rows:
                 history = scd2.seed_from_events(spec, history, events, BACKFILL_SOURCE, "event_order")
-        if spec is OWNER and redact_individuals:
-            history = redact_individual_history(history)
         _write(history, path)
         report[f"{spec.name}_history_rows"] = history.num_rows
     return report

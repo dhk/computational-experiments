@@ -19,7 +19,7 @@ def paths(data_root: Path) -> dict[str, Path]:
 
 
 def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | None = None,
-                   backfill: bool = True, redact_individuals: bool = False, gold: bool = True) -> dict:
+                   backfill: bool = True, gold: bool = True) -> dict:
     p = paths(data_root)
     snap_dir = p["raw"] / snapshot_date.isoformat()
     manifest = read_manifest(snap_dir)
@@ -29,7 +29,7 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
         "snapshot_date": snapshot_date.isoformat(),
         "manifest": manifest,
         "bronze": build_bronze(snap_dir, p["bronze"], snapshot_date, manifest, Suppressions.load(suppressions)),
-        "silver": build_silver(p["bronze"], p["silver"], snapshot_date, backfill, redact_individuals),
+        "silver": build_silver(p["bronze"], p["silver"], snapshot_date, backfill),
     }
     if gold:
         report["gold"] = build_gold(p["silver"], p["gold"])

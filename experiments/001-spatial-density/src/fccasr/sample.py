@@ -5,8 +5,10 @@ All names, numbers and addresses are invented. Layouts follow
 
 Snapshot 2026-11-22: registrations 1000001 (corporation, constructed),
 1000002 (individual, granted, two array positions), 1000003 (constructed).
-Snapshot 2026-11-29: 1000001 moves about 30 m, 1000002 becomes constructed
-and its owner's phone changes, 1000003 disappears, 1000004 appears.
+Snapshot 2026-11-29: 1000001 moves about 30 m and its owner's phone changes
+(contact details only, so no new owner version), 1000002 becomes constructed
+and its owner moves town, 1000003 disappears, 1000004 appears with a
+representative record whose name holds a stray ``|`` (too many fields).
 The applications file carries two earlier owners of 1000001 for backfill.
 """
 
@@ -51,9 +53,9 @@ def _co(reg, usi, lat=(38, 0, 0.0), lon=(97, 0, 0.0), ctype="T", pos=""):
 
 
 def _en(reg, usi, name, code="C", etype="O", **kw):
+    kw = {"city": "EXAMPLEVILLE", "state": "KS", **kw}
     return line("EN", content_indicator="REG", registration_number=reg, unique_system_identifier=usi,
-                entity_type=etype, entity_type_code=code, entity_name=name, frn="0000000001",
-                city="EXAMPLEVILLE", state="KS", **kw)
+                entity_type=etype, entity_type_code=code, entity_name=name, frn="0000000001", **kw)
 
 
 def registrations(snapshot: date) -> dict[str, list[str]]:
@@ -70,10 +72,13 @@ def registrations(snapshot: date) -> dict[str, list[str]]:
         _co("1000002", 102, lat=(39, 0, 30.0), ctype="A", pos=1),
     ]
     en = [
-        _en("1000001", 101, "EXAMPLE TOWERS INC"),
+        _en("1000001", 101, "EXAMPLE TOWERS INC", phone="5550110" if first else "5550111",
+            internet_address="ops@example.invalid", street_address="1 EXAMPLE WAY"),
         _en("1000001", 101, "EXAMPLE CONSULTING", etype="R"),
         _en("1000002", 102, "PAT EXAMPLE", code="I", first_name="PAT", last_name="EXAMPLE",
-            phone="5550100" if first else "5550199", internet_address="pat@example.invalid"),
+            phone="5550100" if first else "5550199", internet_address="pat@example.invalid",
+            street_address="2 EXAMPLE LANE", zip_code="670010001",
+            city="EXAMPLEVILLE" if first else "OTHERTOWN"),
     ]
     re_ = [line("RE", content_indicator="REG", registration_number="1000001", unique_system_identifier=101,
                 remark_type="FCC", date_keyed="06/02/2010", sequence_number=1,
@@ -90,6 +95,7 @@ def registrations(snapshot: date) -> dict[str, list[str]]:
         ra.append(_ra("1000004", 104, "G", date_action="11/27/2026"))
         co.append(_co("1000004", 104, lat=(41, 0, 0.0), lon=(100, 0, 0.0)))
         en.append(_en("1000004", 104, "FOURTH EXAMPLE CORP"))
+        en.append(_en("1000004", 104, "FOURTH|REP LLC", etype="R", phone="5550123"))
     return {"RA": ra, "CO": co, "EN": en, "RE": re_, "HS": hs, "SC": sc}
 
 

@@ -32,8 +32,6 @@ def main(argv=None) -> None:
             b.add_argument("snapshot_date", type=date.fromisoformat)
         b.add_argument("--suppressions", type=Path, default=HERE / "data" / "suppressions.csv")
         b.add_argument("--no-backfill", action="store_true", help="skip ownership backfill from applications")
-        b.add_argument("--redact-individual-history", action="store_true",
-                       help="null superseded contact details of individual owners")
 
     sub.add_parser("sample", help="write the synthetic sample snapshots into raw/")
 
@@ -49,6 +47,18 @@ def main(argv=None) -> None:
     l.add_argument("--layers", default="bronze,silver,gold")
     l.add_argument("--execute", action="store_true")
 
+    ds = sub.add_parser("datasets", help="print (or with --execute run) bq commands that set each "
+                        "dataset's description and licence note; --create makes the datasets")
+    ds.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ds.add_argument("--create", action="store_true")
+    ds.add_argument("--execute", action="store_true")
+
+    pa_ = sub.add_parser("bq-public", help="print (or with --execute run) the grants that make silver "
+                         "and gold readable by any Google account; bronze is never included")
+    pa_.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    pa_.add_argument("--revoke", action="store_true", help="remove public read instead")
+    pa_.add_argument("--execute", action="store_true")
+
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
@@ -56,8 +66,7 @@ def main(argv=None) -> None:
     elif args.cmd == "register":
         print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date))
     elif args.cmd in ("build", "rebuild"):
-        opts = dict(suppressions=args.suppressions, backfill=not args.no_backfill,
-                    redact_individuals=args.redact_individual_history)
+        opts = dict(suppressions=args.suppressions, backfill=not args.no_backfill)
         if args.cmd == "build":
             out = pipeline.build_snapshot(args.data, args.snapshot_date, **opts)
         else:
@@ -76,6 +85,10 @@ def main(argv=None) -> None:
         cmds = bigquery.load_commands(args.data, args.snapshot_date, args.project,
                                       tuple(args.layers.split(",")))
         bigquery.run(cmds, execute=args.execute)
+    elif args.cmd == "datasets":
+        bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
+    elif args.cmd == "bq-public":
+        bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
 
 
 if __name__ == "__main__":
