@@ -1,6 +1,6 @@
 # Draft: inquiry to the Google Cloud Public Datasets Program
 
-- **Status:** draft for the owner to review and send. Not sent.
+- **Status:** on hold. The owner decided on 2026-12-04 to wait until there are visualization demos of the data. Not sent.
 - **To:** public-data-help@google.com (the onboarding contact on [Google Cloud datasets](https://cloud.google.com/datasets)); `bq-public-data@google.com` is the alternative listed on [BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data).
 - **Request UUID:** `28a65f3b-9b12-4eb6-938e-7c12d6f82541`
 - **Updated:** 2026-12-04 for the owner's decisions (bronze private, silver and gold public, CC BY 4.0). The owner is reviewing it to send.

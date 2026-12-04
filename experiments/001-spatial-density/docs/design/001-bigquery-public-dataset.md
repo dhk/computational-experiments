@@ -153,7 +153,7 @@ Decided by the owner on 2026-12-04:
 3. **Contact details.** Kept only in bronze (section 6).
 4. **Licence.** CC BY 4.0 on the derived tables, crediting the FCC.
 5. **Raw archive.** Zenodo deposit deferred until the results are written up.
-6. **Public Datasets Program.** The owner is reviewing the drafted inquiry to send it.
+6. **Public Datasets Program.** The drafted inquiry is on hold until there are visualization demos of the data.
 
 Still open: whether to set a budget alert.
 
