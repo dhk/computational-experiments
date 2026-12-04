@@ -3,8 +3,8 @@
 - **Experiment:** 001, incremental multiscale spatial density discovery ([Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3))
 - **Request UUID:** `28a65f3b-9b12-4eb6-938e-7c12d6f82541`
 - **Response UUID:** `3475190b-bcd6-4b7d-8c10-c9ea92d81e43`
-- **Date:** 2026-12-04 (revised the same day after the owner's direction)
-- **Status:** architecture approved by the owner ("include all data"; ownership and status as SCD Type 2 dimensions; medallion with a star schema). Nothing has been created in Google Cloud, made public or paid for. Every step that does is listed under *Decisions for the owner*.
+- **Date:** 2026-12-04 (revised the same day after the owner's direction and decisions)
+- **Status:** architecture approved by the owner ("include all data"; ownership and status as SCD Type 2 dimensions; medallion with a star schema). On 2026-12-04 the owner also decided: billing on (switched on by the owner), silver and gold public after the first real load checks out, individuals' contact details kept only in bronze, which stays private, and CC BY 4.0 for the derived tables. Nothing has been made public yet. See *Decisions*.
 
 ## Question
 
@@ -16,10 +16,10 @@ The owner wants the experiment's point corpus, the FCC Antenna Structure Registr
 2. **Run the transforms locally in DuckDB and batch-load all three layers to BigQuery as Parquet.** Batch loads are free, the same code feeds the experiment's local benchmarks, and the pipeline is testable offline. BigQuery is the distribution channel, not the compute engine and not the reproducibility anchor.
 3. **History starts at our first load, plus a partial backfill from the applications file.** The FCC publishes no archive of past weekly snapshots that I could find. Section 4 explains what can and cannot be reconstructed.
 4. **Self-host now, and ask the Public Datasets Program in parallel.** Self-hosting at this size should cost about nothing. Acceptance into the program is at Google's discretion and has no self-serve form (section 5).
-5. **Use a dataset-level IAM grant to `allAuthenticatedUsers`** (BigQuery Data Viewer) in a project with billing. It needs no Google Cloud organization and makes each user pay for their own queries.
-6. **Publish contact fields in bronze and silver only if the owner accepts the risks in section 6**, and run a takedown process from day one. Gold carries the owner's entity name and type, not phone, email or street address.
-7. **Archive the exact raw FCC snapshots used for results on Zenodo** (DOI, 50 GB per record), with only the manifest in Git.
-8. **Declare CC0-1.0 on our derived tables**, with an attribution line to the FCC.
+5. **Use a dataset-level IAM grant to `allAuthenticatedUsers`** (BigQuery Data Viewer) on silver and gold only, in a project with billing. It needs no Google Cloud organization and makes each user pay for their own queries. `fccasr bq-public` prints the grants (BigQuery DCL `GRANT ... ON SCHEMA`).
+6. **Keep contact details in bronze only, and keep bronze private** (decided by the owner). Silver and gold carry owner names, entity type, city, state and FRN, but no phone, fax, email, street address, PO box, ZIP or attention line. Run a takedown process from day one.
+7. **Archive the exact raw FCC snapshots used for results on Zenodo** (DOI, 50 GB per record) when the results are written up, with only the manifest in Git. Deferred until then.
+8. **License the derived tables CC BY 4.0** (decided by the owner), with a credit line to the FCC as the source.
 
 ## 1. Licensing and redistribution
 
@@ -34,7 +34,7 @@ The owner wants the experiment's point corpus, the FCC Antenna Structure Registr
 
 **Attribution.** The FCC asks that "proper credit be given" ([opendata.fcc.gov](https://opendata.fcc.gov/)). Use: *"Source: Federal Communications Commission, Antenna Structure Registration public access files, retrieved YYYY-MM-DD. Transformed by computational-experiments; not endorsed by the FCC."*
 
-**Licence to declare.** CC0-1.0 on derived tables; code stays MIT.
+**Licence to declare.** CC BY 4.0 on the derived tables in silver and gold (the owner's choice; I had recommended CC0 because the source facts are public domain and attribution is hard to enforce). The licence covers the derived dataset, not the FCC's public domain facts. Credit line, in each public dataset's description: *"Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal Communications Commission Antenna Structure Registration public access files."* Code is MIT.
 
 ## 2. Ways to make a BigQuery dataset public, and cost
 
@@ -83,7 +83,7 @@ FCC zips ──acquire──▶ raw/ + manifest.json
 
 **Silver.** Typed tables keyed on `unique_system_identifier` and `registration_number`: dates parsed, coordinates converted from degrees-minutes-seconds to signed decimal degrees, codes validated against the FCC code table, and current-version rows selected (`archive_flag_code = 'C'`). Rows that fail validation go to a rejects table with a reason instead of disappearing. Silver also holds the two SCD2 histories:
 
-- **Ownership:** the `EN` row with contact type `O` (owner) per registration. Tracked attributes: entity name, first and last name, entity type code, FRN and contact fields.
+- **Ownership:** the `EN` row with contact type `O` (owner) per registration. Tracked attributes: entity name, first and last name, entity type code, FRN, city and state. Contact fields stay in bronze, so a phone or email change alone does not open a version.
 - **Status:** the `RA` status code per registration, with the source's own business dates (`date_action`, `date_constructed`, `date_dismantled`) carried as attributes.
 
 Each SCD2 row has `valid_from`, `valid_to` (exclusive, null while current), `is_current`, an attribute hash, and `history_source` (`observed` from a weekly snapshot, or `backfill_application`). `valid_from` is the date we observed the change, not the FCC's business date, because the snapshot is the only thing we can verify. The business date travels as an attribute, so analyses can use either. A registration that disappears from a complete file has its current row closed; if it returns, a new row opens.
@@ -134,7 +134,7 @@ The FCC itself publishes these: Form 854 records "are publicly available and rou
 4. **No enrichment.** Never join contact data with other sources.
 5. **Keep the FRN and nothing more.** The FRN is public; the TIN behind it is not, and is not in the files.
 
-**Recommended handling, given "include all data":** publish every field in bronze and silver, keep phone, fax, email, street address, PO box and signer names out of gold, and close superseded contact values in the SCD2 history only for organisations (entity type not `I`) unless the owner decides otherwise. The pipeline implements the gold rule and a suppression list; the individuals rule is a flag left off until the owner decides (decision 4).
+**Decided handling (owner, 2026-12-04):** contact details stay only in bronze, which stays private. Silver drops the `EN` phone, fax, email, street address, PO box, ZIP and attention columns for every entity, not only type `I`, because the type is self-reported and a company's listed contact is often a named person's line. Silver also drops any `EN` record with more fields than its layout, since a stray separator would shift a phone or email into a published column; such records are counted in `rejects` without their values. This removes risks 1 and 2 for the published layers. Names, city, state and FRN stay, since they identify the owner. Signer names in `RA` and names in `DE` also stay in silver, as the FCC publishes them; gold leaves them out. Free text in `RE`, `SC`, `RS` and `DR` is published as delivered and remains unverified for embedded contact details.
 
 ## 7. Upkeep and provenance
 
@@ -146,13 +146,16 @@ The FCC itself publishes these: Form 854 records "are publicly available and rou
 
 ## Decisions for the owner
 
-1. **Billing.** The owner named project `computational-experiments` and approved creating the datasets there, kept private. Enabling billing is still open; without it, BigQuery's sandbox deletes tables after 60 days. Expected cost $1–3/month with full bronze history; suggest a $10 budget alert.
-2. **Access route.** A (recommended, no organization needed) or B (catalog listing, needs an organization and a policy exception).
-3. **Publishing.** Approve making the three datasets public (an external publication).
-4. **Contact history for individuals.** Keep superseded contact values for individual owners in public SCD2 history, or keep only the current values for individuals.
-5. **Licence.** CC0-1.0 (recommended) or CC-BY-4.0.
-6. **Raw archive.** Approve a Zenodo deposit with DOI (also an external publication).
-7. **Public Datasets Program.** Send the drafted inquiry now, or after first results.
+Decided by the owner on 2026-12-04:
+
+1. **Project and billing.** Project `computational-experiments`; datasets created private; billing switched on by the owner. Expected cost $1–3/month with full bronze history; a $10 budget alert is still suggested.
+2. **Publishing.** Silver and gold become public (route A) after the first real load checks out. Bronze stays private.
+3. **Contact details.** Kept only in bronze (section 6).
+4. **Licence.** CC BY 4.0 on the derived tables, crediting the FCC.
+5. **Raw archive.** Zenodo deposit deferred until the results are written up.
+6. **Public Datasets Program.** The owner is reviewing the drafted inquiry to send it.
+
+Still open: whether to set a budget alert.
 
 ## What this note did not verify
 
