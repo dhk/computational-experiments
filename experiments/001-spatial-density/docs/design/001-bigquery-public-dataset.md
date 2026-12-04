@@ -95,7 +95,7 @@ Each SCD2 row has `valid_from`, `valid_to` (exclusive, null while current), `is_
 - `dim_structure` (current attributes, SCD1), `dim_owner` (SCD2), `dim_status` (SCD2, code description folded in), `dim_date`.
 - FAA determinations stay in silver for now; gold links them through `faa_study_number` on `dim_structure` when a use appears.
 
-**Where it runs.** DuckDB builds all three layers from local files; `bigquery/` holds generated DDL and a load script that defaults to a dry run. Nothing in the repository creates a Google Cloud resource unless the owner runs it with a project ID.
+**Where it runs.** DuckDB builds all three layers from local files; `bigquery/` holds generated DDL and a load command that defaults to a dry run, targeting project `computational-experiments` with datasets `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` (gold). The implementation is in #3. No script creates datasets or grants access.
 
 ## 4. Backfilling SCD2 history
 
@@ -146,7 +146,7 @@ The FCC itself publishes these: Form 854 records "are publicly available and rou
 
 ## Decisions for the owner
 
-1. **Google Cloud project and billing.** Which account and project ID; approve enabling billing. Expected cost $1–3/month with full bronze history; suggest a $10 budget alert.
+1. **Billing.** The owner named project `computational-experiments` and approved creating the datasets there, kept private. Enabling billing is still open; without it, BigQuery's sandbox deletes tables after 60 days. Expected cost $1–3/month with full bronze history; suggest a $10 budget alert.
 2. **Access route.** A (recommended, no organization needed) or B (catalog listing, needs an organization and a policy exception).
 3. **Publishing.** Approve making the three datasets public (an external publication).
 4. **Contact history for individuals.** Keep superseded contact values for individual owners in public SCD2 history, or keep only the current values for individuals.
