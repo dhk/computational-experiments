@@ -3,111 +3,160 @@
 - **Experiment:** 001, incremental multiscale spatial density discovery ([Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3))
 - **Request UUID:** `28a65f3b-9b12-4eb6-938e-7c12d6f82541`
 - **Response UUID:** `3475190b-bcd6-4b7d-8c10-c9ea92d81e43`
-- **Date:** 2026-12-04
-- **Status:** research only. Nothing has been created, made public or paid for. Every action below that creates a resource, spends money or publishes data is listed under *Decisions for the owner*.
+- **Date:** 2026-12-04 (revised the same day after the owner's direction)
+- **Status:** architecture approved by the owner ("include all data"; ownership and status as SCD Type 2 dimensions; medallion with a star schema). Nothing has been created in Google Cloud, made public or paid for. Every step that does is listed under *Decisions for the owner*.
 
 ## Question
 
-The owner wants the experiment's point corpus, the FCC Antenna Structure Registration (ASR) data, stored in BigQuery under a public licence. This note answers four questions: what licence the source carries and what we may declare, which mechanisms make a BigQuery dataset public and what each costs, how to keep it refreshed and reproducible, and what personal data must be removed first.
+The owner wants the experiment's point corpus, the FCC Antenna Structure Registration (ASR) data, stored in BigQuery under a public licence, with **every field** kept and with **ownership and status tracked as SCD Type 2 dimensions**. This note covers licensing, how a BigQuery dataset is made public and what it costs, the data architecture, whether history can be backfilled, how Google's Public Datasets Program accepts datasets, and the extra care that republishing contact fields needs.
 
 ## Recommendation
 
-1. **Publish a minimised points table, not the FCC files as delivered.** The experiment needs coordinates, stable identifiers and a few dates. The FCC entity records carry owners' and contacts' names, phone numbers, email and street addresses. Leave all of that out.
-2. **Use a dataset-level IAM grant to `allAuthenticatedUsers`** (BigQuery Data Viewer) in a project with a billing account. It is the only route that works without a Google Cloud organization, costs nothing to operate at this data size, and makes anyone with a Google Cloud project pay for their own queries.
-3. **Treat BigQuery as a distribution channel, not the benchmark engine.** Benchmarks must run on controlled hardware from a frozen, checksummed snapshot (DuckDB/Parquet locally, per the repository README). A live table that refreshes weekly cannot be the reproducibility anchor.
-4. **Archive the exact raw FCC snapshot used for results somewhere immutable and citable**, preferably Zenodo (DOI, 50 GB per record), with the manifest committed to Git.
-5. **Declare CC0-1.0 on our derived tables** and state that the underlying records are U.S. Government data with no known copyright, with an attribution line to the FCC.
-6. Defer BigQuery sharing (Analytics Hub) listings and the Google Cloud Public Datasets Program until there is a reason for catalog discoverability, such as a published article.
+1. **Medallion layers with a star schema in gold. No snowflake.** Bronze mirrors every FCC record type and field as delivered. Silver types and cleans them and holds the SCD2 ownership and status histories. Gold is a star: two fact tables and denormalised dimensions. Medallion and star/snowflake answer different questions (how data moves vs. how the serving layer is shaped), so this is one choice, not three. Section 3 explains.
+2. **Run the transforms locally in DuckDB and batch-load all three layers to BigQuery as Parquet.** Batch loads are free, the same code feeds the experiment's local benchmarks, and the pipeline is testable offline. BigQuery is the distribution channel, not the compute engine and not the reproducibility anchor.
+3. **History starts at our first load, plus a partial backfill from the applications file.** The FCC publishes no archive of past weekly snapshots that I could find. Section 4 explains what can and cannot be reconstructed.
+4. **Self-host now, and ask the Public Datasets Program in parallel.** Self-hosting at this size should cost about nothing. Acceptance into the program is at Google's discretion and has no self-serve form (section 5).
+5. **Use a dataset-level IAM grant to `allAuthenticatedUsers`** (BigQuery Data Viewer) in a project with billing. It needs no Google Cloud organization and makes each user pay for their own queries.
+6. **Publish contact fields in bronze and silver only if the owner accepts the risks in section 6**, and run a takedown process from day one. Gold carries the owner's entity name and type, not phone, email or street address.
+7. **Archive the exact raw FCC snapshots used for results on Zenodo** (DOI, 50 GB per record), with only the manifest in Git.
+8. **Declare CC0-1.0 on our derived tables**, with an attribution line to the FCC.
 
 ## 1. Licensing and redistribution
 
-**What the source is.** ASR public access files are published by the FCC Wireless Telecommunications Bureau as zipped, pipe-delimited files in three families: applications, registrations and FAA determinations. Complete files are named `c_tower.zip` (`r_` registrations, `a_` applications, `d_` determinations); daily files `c_tow_ddd.zip` contain only the previous day's new or modified records ([FCC, ULS Database Public Access Files](https://www.fcc.gov/sites/default/files/pubacc_asr_intro.pdf); [FCC, Public Access Files – Database Downloads](https://www.fcc.gov/wireless/data/public-access-files-database-downloads)).
+**What the source is.** ASR public access files are zipped, pipe-delimited `xx.dat` files in three families. Complete files are `r_tower.zip` (registrations: RA, EN, CO, RE, SC, HS), `a_tower.zip` (applications: the same plus RS, EC, AT) and `d_tower.zip` (FAA determinations: DE, DP, DR). Complete files are created on Sunday mornings; daily files `c_tow_ddd.zip` hold the previous day's new or modified records ([FCC, ULS Database Public Access Files](https://www.fcc.gov/sites/default/files/pubacc_asr_intro.pdf)). The column layout is published as SQL DDL ([asr_sql_table_definitions_3.txt](https://www.fcc.gov/sites/default/files/asr_sql_table_definitions_3.txt)) and the code meanings as a table ([Explanation of Codes Used in Tower Public Access Files](https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf)).
 
 **Copyright status.**
 
 - Works of the U.S. Government are not eligible for copyright ([17 U.S.C. § 105](https://www.law.cornell.edu/uscode/text/17/105)).
-- The FCC's own open-data catalog labels its Universal Licensing System entry "Public Domain U.S. Government" with licence `https://www.usa.gov/government-works` ([opendata.fcc.gov, FCC Universal Licensing System](https://opendata.fcc.gov/Wireless/FCC-Universal-Licensing-System-ULS-/x28i-i4z4); [opendata.fcc.gov/data.json](https://opendata.fcc.gov/data.json)). Data.gov's record for the ASR layer redistributed by DHS HIFLD carries the same licence URL ([catalog.data.gov, Antenna Structure Registrate](https://catalog.data.gov/dataset/antenna-structure-registrate)).
-- I found no FCC page that states a licence for the ASR download files specifically. The FCC Website Notices page does not address copyright or reuse ([FCC, Website Notices](https://www.fcc.gov/website-notices)).
-- *Inference, not legal advice:* ASR records are filed by structure owners rather than written by FCC employees, so § 105 alone may not cover every field. The records are, however, factual (coordinates, heights, dates, status codes), and facts are not copyrightable ([Feist Publications v. Rural Telephone, 499 U.S. 340 (1991)](https://www.law.cornell.edu/supremecourt/text/499/340)). Redistribution of a minimised factual extract carries low copyright risk.
+- The FCC's open-data catalog labels its Universal Licensing System entry "Public Domain U.S. Government" with licence `https://www.usa.gov/government-works` ([opendata.fcc.gov, FCC Universal Licensing System](https://opendata.fcc.gov/Wireless/FCC-Universal-Licensing-System-ULS-/x28i-i4z4)). Data.gov's record for the ASR layer redistributed by DHS HIFLD carries the same licence URL ([catalog.data.gov](https://catalog.data.gov/dataset/antenna-structure-registrate)).
+- I found no FCC page that states a licence for the ASR download files specifically.
+- *Inference, not legal advice:* ASR records are filed by structure owners, so § 105 alone may not cover every field. Most fields are facts (coordinates, heights, dates, codes), and facts are not copyrightable ([Feist v. Rural Telephone, 499 U.S. 340 (1991)](https://www.law.cornell.edu/supremecourt/text/499/340)). Free-text remarks are the least clear-cut part.
 
-**Attribution.** Not legally required, but the FCC asks that "proper credit be given" when its data is reused ([opendata.fcc.gov catalog text](https://opendata.fcc.gov/)). Use: *"Source: Federal Communications Commission, Antenna Structure Registration public access files, retrieved YYYY-MM-DD. Transformed by computational-experiments; not endorsed by the FCC."*
+**Attribution.** The FCC asks that "proper credit be given" ([opendata.fcc.gov](https://opendata.fcc.gov/)). Use: *"Source: Federal Communications Commission, Antenna Structure Registration public access files, retrieved YYYY-MM-DD. Transformed by computational-experiments; not endorsed by the FCC."*
 
-**Licence to declare.** CC0-1.0 on the derived tables. It adds no restriction on top of public-domain inputs, which a CC-BY licence would. Code stays MIT per the repository template.
+**Licence to declare.** CC0-1.0 on derived tables; code stays MIT.
 
-## 2. Ways to make a BigQuery dataset public
+## 2. Ways to make a BigQuery dataset public, and cost
 
 | | A. IAM grant to `allAuthenticatedUsers` | B. BigQuery sharing public listing | C. Google Cloud Public Datasets Program |
 |---|---|---|---|
-| How | Add `allAuthenticatedUsers` as a reader on the dataset ([BigQuery dataset access controls](https://docs.cloud.google.com/bigquery/docs/dataset-access-controls)) | Create an exchange and listing; grant `analyticshub.viewer` and `analyticshub.subscriber` to `allAuthenticatedUsers`; turn on public discoverability ([Manage data exchanges](https://docs.cloud.google.com/bigquery/docs/analytics-hub-manage-exchanges)) | Google hosts the data in its public-data project ([BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data)) |
-| Prerequisites | A project with billing enabled (sandbox tables expire after 60 days, see below) | The project **must have an associated organization and billing account** ([Manage listings](https://docs.cloud.google.com/bigquery/docs/analytics-hub-manage-listings)) | No self-serve application is documented; the only contact given is `bq-public-data@google.com` ([BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data)) |
-| Who pays storage | Us | Us ("Publisher: data storage") ([Introduction to BigQuery sharing](https://docs.cloud.google.com/bigquery/docs/analytics-hub-introduction)) | Google ([BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data)) |
-| Who pays queries | The project that runs the query ([Resource hierarchy](https://docs.cloud.google.com/bigquery/docs/resource-hierarchy)) | The subscriber ([Introduction to BigQuery sharing](https://docs.cloud.google.com/bigquery/docs/analytics-hub-introduction)) | The querying user, with 1 TiB/month free |
-| Sharing fee | None | "No additional cost for managing data exchanges or listings" | None |
-| Discoverability | Low: users need the fully qualified table name from our README or paper | Listed and searchable in the BigQuery sharing catalog; listing carries description, docs, provider and contacts | Highest: appears in `bigquery-public-data` and the Marketplace |
-| Control | Full | Full; can also disable copy/export of shared data | Google decides inclusion, schema and refresh cadence |
+| How | Add `allAuthenticatedUsers` as a reader on the dataset ([dataset access controls](https://docs.cloud.google.com/bigquery/docs/dataset-access-controls)) | Exchange and listing; grant `analyticshub.viewer` and `analyticshub.subscriber` to `allAuthenticatedUsers` ([Manage data exchanges](https://docs.cloud.google.com/bigquery/docs/analytics-hub-manage-exchanges)) | Google hosts a copy in `bigquery-public-data` ([BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data)) |
+| Prerequisites | A project with billing (sandbox tables expire after 60 days) | The project **must have an organization and a billing account** ([Manage listings](https://docs.cloud.google.com/bigquery/docs/analytics-hub-manage-listings)) | Google's acceptance (section 5) |
+| Who pays storage | Us | Us ([Introduction to BigQuery sharing](https://docs.cloud.google.com/bigquery/docs/analytics-hub-introduction)) | Google |
+| Who pays queries | The querying project ([Resource hierarchy](https://docs.cloud.google.com/bigquery/docs/resource-hierarchy)) | The subscriber | The querying user, 1 TiB/month free |
+| Discoverability | Low: users need the table name from our README | Searchable catalog listing | Highest |
 
-**Organization policy.** Domain-restricted sharing (`iam.allowedPolicyMemberDomains`) blocks grants to `allUsers` and `allAuthenticatedUsers`. It is enforced by default for organizations created on or after 3 May 2024, and a public exception needs a tag-based custom policy ([Restrict identities with domain-restricted sharing](https://docs.cloud.google.com/organization-policy/restrict-domains)). A project under a personal Google account has no organization, so this policy does not apply to route A. Route B *requires* an organization, so choosing it means creating or using one (for example a Cloud Identity organization on `dhk.io`) and then adding that exception. *Inference:* the default policy would block B's `allAuthenticatedUsers` grants until the exception exists.
+**Organization policy.** Domain-restricted sharing blocks grants to `allAuthenticatedUsers` and is enforced by default for organizations created on or after 3 May 2024 ([domain-restricted sharing](https://docs.cloud.google.com/organization-policy/restrict-domains)). A project under a personal Google account has no organization, so route A is unaffected. Route B requires an organization and then a tag-based exception.
 
-**Who can query under A.** Anyone signed in to Google with a Cloud project. The BigQuery sandbox gives such a user 1 TiB of query processing per month without a card ([BigQuery sandbox](https://docs.cloud.google.com/bigquery/docs/sandbox)), so the dataset is usable for free by others.
+**Why not the sandbox.** Sandbox tables "automatically expire after 60 days" and storage is capped at 10 GiB ([BigQuery sandbox](https://docs.cloud.google.com/bigquery/docs/sandbox)). A durable dataset needs billing, which is an expenditure decision even if the bill is zero.
 
-**Why not the sandbox for publishing.** In the sandbox, "all tables, views, and partitions automatically expire after 60 days" and storage is capped at a lifetime 10 GiB ([BigQuery sandbox](https://docs.cloud.google.com/bigquery/docs/sandbox)). A durable public dataset therefore needs billing enabled, which is an expenditure decision even if the expected bill is zero.
+**Expected cost with every field kept.**
 
-### Expected cost at realistic size
+- Compressed weekly files on 28–29 Nov 2026: applications 200.71 MB, registrations 36.14 MB, determinations 54.38 MB ([FCC, Daily & Weekly Transaction Files](https://www.fcc.gov/uls/transactions/daily-weekly)). Uncompressed sizes are unmeasured because this environment's proxy blocks fcc.gov downloads; the acquisition manifest records them on the first run.
+- Prices (US multi-region): active logical storage about $0.023 per GiB-month, long-term about $0.016; first 10 GiB of storage and 1 TiB of queries per month free; batch loads free ([BigQuery pricing](https://cloud.google.com/bigquery/pricing)).
+- *Estimate:* bronze holds one copy of each weekly snapshot. If one snapshot of all three families is roughly 1–3 GB uncompressed in BigQuery's logical bytes (a guess from the compressed sizes above, to be measured), a year of weekly snapshots is 50–150 GB, or about **$1–3 per month** after the free 10 GiB, falling as partitions age into long-term pricing. Keeping bronze partitions for the latest snapshot plus monthly snapshots cuts that by about 75%. Silver and gold are much smaller than bronze. Our own queries stay in DuckDB.
+- **Risk to avoid.** A public Cloud Storage bucket bills downloads to its owner ([Requester Pays](https://docs.cloud.google.com/storage/docs/requester-pays)). Do not distribute raw files from a public bucket; use Zenodo.
 
-- **Source size.** On the FCC download page, the weekly complete ASR files created 28–29 Nov 2026 were 200.71 MB (applications), 36.14 MB (registrations) and 54.38 MB (FAA determinations), compressed ([FCC, Daily & Weekly Transaction Files](https://www.fcc.gov/uls/transactions/daily-weekly)). Uncompressed size is not yet measured: this environment's network proxy blocks direct downloads from fcc.gov, so Phase 1 will record it in the manifest.
-- **Prices (US multi-region).** Active logical storage about $0.023 per GiB-month, long-term about $0.016; first 10 GiB of storage and 1 TiB of queries per month free; batch loading free ([BigQuery pricing](https://cloud.google.com/bigquery/pricing)).
-- **Estimate.** A minimised points table (a few numeric and date columns per registration) is far smaller than the compressed registrations file. Even with a year of weekly snapshots kept, storage should remain inside the 10 GiB free tier, so the expected monthly bill is **$0**. If we also loaded the full raw files and kept them, each extra GiB above 10 costs about $0.023 per month. *This is an estimate until Phase 1 measures the real row count and table size.*
-- **Our own queries.** The experiment runs in DuckDB locally, so BigQuery query volume should stay within the free 1 TiB.
-- **Risk to avoid.** A public Cloud Storage bucket bills downloads to the bucket's project by default ([Requester Pays](https://docs.cloud.google.com/storage/docs/requester-pays)). Enabling Requester Pays fixes that but, by the rules on that page, makes requests without a billing project fail, which would break anonymous downloads (*inference*). Do not use a public bucket for raw file distribution.
+## 3. Architecture: medallion layers, star schema in gold
 
-## 3. Upkeep: refresh, versioning and provenance
+**Medallion and star are different axes.** Medallion (bronze, silver, gold) says how data is refined and where each guarantee is made. Star versus snowflake says how the serving layer is modelled. The usual pairing, and the one approved here, is medallion for the pipeline and a star for gold.
 
-**Source cadence.** The FCC publishes weekly complete files and daily transaction files of the previous day's new or modified records ([FCC, ULS Database Public Access Files](https://www.fcc.gov/sites/default/files/pubacc_asr_intro.pdf)). Status codes include granted, constructed, dismantled, cancelled and terminated ([FCC, Explanation of Codes Used in Tower Public Access Files](https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf)), so the daily files are a candidate source of *real* insert, relocate and delete events for the ledger's "replay actual changes if available" requirement. Whether they are complete enough for replay is a Phase 1 verification task.
+**Why star, not snowflake.** A snowflake normalises dimensions into sub-dimensions (structure type, county, status code tables). That saves storage in row stores. In BigQuery, storage is columnar and cheap, repeated low-cardinality strings compress well, and every extra join costs bytes scanned and query complexity for public users. BigQuery's own guidance favours denormalised schemas and nested fields over many joins ([BigQuery schema design: denormalize](https://cloud.google.com/bigquery/docs/best-practices-performance-nested)). Code descriptions are therefore folded into the dimensions.
 
-**Pipeline (Phase 1 implements this).**
+```text
+FCC zips ──acquire──▶ raw/ + manifest.json
+                         │
+                    bronze/ (every record type, every field, as text)
+                         │  type, clean, dedupe, DMS→decimal
+                    silver/ registration, coordinate, entity, remarks, history,
+                            determination (typed)
+                            owner_history_scd2, status_history_scd2
+                         │
+                    gold/   dim_structure, dim_owner (SCD2), dim_status (SCD2),
+                            dim_date, fact_registration_snapshot,
+                            fact_registration_change
+                         │
+                    BigQuery: fcc_asr_bronze, fcc_asr_silver, fcc_asr (gold)
+```
 
-1. `data/acquire` downloads one weekly `r_tower.zip` (plus `d_tower.zip` if determinations are needed) and records URL, retrieval timestamp, HTTP `Last-Modified`, byte size and SHA-256.
-2. Parse `RA` and `CO` with the FCC's published schema ([asr_sql_table_definitions_3.txt](https://www.fcc.gov/sites/default/files/asr_sql_table_definitions_3.txt)): pipe-delimited, no trailing separator. Convert degrees-minutes-seconds to decimal, validate ranges, flag nulls and duplicates, keep `unique_system_identifier` and `registration_number` as stable IDs.
-3. Write Parquet plus `manifest.json` (source checksums, row counts, exclusions, code and dependency versions). Commit the manifest only; Parquet and raw zips stay out of Git per the README.
-4. Load to BigQuery with a batch load job (free).
+**Bronze.** One table per FCC record type (RA, EN, CO, RE, SC, HS, RS, EC, AT, DE, DP, DR), and per family where a type appears in both registrations and applications. Every field is kept as the original text, plus lineage columns: snapshot date, source family, source file SHA-256 and line number, and an `_extra_fields` column that preserves any trailing fields the FCC adds after the published DDL. Partitioned by snapshot date. Nothing is dropped or corrected here, so any later fix can be replayed.
 
-**BigQuery layout.** Dataset `fcc_asr` in the `US` multi-region:
+**Silver.** Typed tables keyed on `unique_system_identifier` and `registration_number`: dates parsed, coordinates converted from degrees-minutes-seconds to signed decimal degrees, codes validated against the FCC code table, and current-version rows selected (`archive_flag_code = 'C'`). Rows that fail validation go to a rejects table with a reason instead of disappearing. Silver also holds the two SCD2 histories:
 
-- `registration_points`: one partition per `snapshot_date`, appended weekly, so any past corpus can be queried as of a date.
-- `snapshot_manifest`: one row per snapshot with source SHA-256, row counts and pipeline commit.
-- Table snapshots store only bytes that differ from the base table ([Introduction to table snapshots](https://docs.cloud.google.com/bigquery/docs/table-snapshots-intro)), but a full weekly reload rewrites every byte (*inference*), so date partitions are simpler and cost about the same.
+- **Ownership:** the `EN` row with contact type `O` (owner) per registration. Tracked attributes: entity name, first and last name, entity type code, FRN and contact fields.
+- **Status:** the `RA` status code per registration, with the source's own business dates (`date_action`, `date_constructed`, `date_dismantled`) carried as attributes.
 
-**Refresh automation.** Do not automate yet. The experiment needs one frozen corpus; a scheduled refresh adds credentials in CI (a GitHub Actions secret or workload identity federation) for no experimental benefit. Revisit once results are pinned.
+Each SCD2 row has `valid_from`, `valid_to` (exclusive, null while current), `is_current`, an attribute hash, and `history_source` (`observed` from a weekly snapshot, or `backfill_application`). `valid_from` is the date we observed the change, not the FCC's business date, because the snapshot is the only thing we can verify. The business date travels as an attribute, so analyses can use either. A registration that disappears from a complete file has its current row closed; if it returns, a new row opens.
 
-**Immutable archive.** BigQuery is mutable and owner-controlled, so it cannot be the citation of record. Zenodo accepts up to 50 GB per record and issues DOIs ([Zenodo size limits](https://support.zenodo.org/help/en-gb/1-upload-deposit/80-what-are-the-size-limitations-of-zenodo)); depositing the exact raw zips and Parquet used for results gives the paper a stable reference. GitHub Releases is a fallback for files under 2 GiB each ([About releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)).
+**Gold (star).**
 
-## 4. Personal data
+- `fact_registration_snapshot`: one row per registration per snapshot date. Foreign keys to `dim_structure`, `dim_owner` and `dim_status` as of that date, plus decimal latitude and longitude and the height measures. This is the experiment's point corpus at any date.
+- `fact_registration_change`: one row per detected change between consecutive snapshots: `insert`, `delete`, `relocate` (coordinates moved), `status_change` and `owner_change`, with before and after values. This is the source for the ledger's "replay actual changes if available" requirement.
+- `dim_structure` (current attributes, SCD1), `dim_owner` (SCD2), `dim_status` (SCD2, code description folded in), `dim_date`.
+- FAA determinations stay in silver for now; gold links them through `faa_study_number` on `dim_structure` when a use appears.
 
-The FCC's ASR schema ([asr_sql_table_definitions_3.txt](https://www.fcc.gov/sites/default/files/asr_sql_table_definitions_3.txt)) contains:
+**Where it runs.** DuckDB builds all three layers from local files; `bigquery/` holds generated DDL and a load script that defaults to a dry run. Nothing in the repository creates a Google Cloud resource unless the owner runs it with a project ID.
 
-- **`EN` (entities):** entity name, first name, middle initial, last name, phone, fax, email (`internet_address`), street address, PO box, city, state, ZIP, attention line, FRN. Entity type code `I` means the owner is an individual ([FCC code definitions](https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf)).
-- **`RA` (registration):** signer first, middle and last name and title (two sets), plus structure street address.
-- **`DE` (FAA determinations):** business name and first and last name.
-- **`RE`, `SC`, `RS`:** free-text remarks, which may contain names (*not verified*).
+## 4. Backfilling SCD2 history
 
-The FCC already publishes these fields, but republishing them in a second, query-friendly public dataset widens access for no experimental purpose; the ledger issue declares registration semantics out of scope. The owner's coordination protocol also says to keep sensitive personal data out of unauthorised external systems.
+**No archive of past snapshots.** The FCC download pages offer the current complete files and the last week of daily files ([FCC, Public Access Files – Database Downloads](https://www.fcc.gov/wireless/data/public-access-files-database-downloads); [FCC, Daily & Weekly Transaction Files](https://www.fcc.gov/uls/transactions/daily-weekly)). I found no FCC archive of earlier weekly files. The Internet Archive may hold copies, but this environment cannot reach archive.org, so that is unchecked.
 
-**Publish only:** `unique_system_identifier`, `registration_number`, `status_code`, `date_entered`, `date_constructed`, `date_dismantled`, `structure_type`, `height_of_structure`, `overall_height_above_ground`, `structure_state_code`, `county_code`, coordinate type, decimal latitude and longitude, and `snapshot_date`.
+**What the current files can reconstruct.** *(Inference from the published schema and codes; verify on the first real download.)*
 
-**Exclude entirely:** all of `EN`, all signature fields in `RA`, `structure_street_address`, all names in `DE`, and all free-text remark tables.
+- **Ownership:** the applications file keeps one `RA` row per application with `application_purpose`, `status_code` and dates, and an `EN` owner row per application ([schema](https://www.fcc.gov/sites/default/files/asr_sql_table_definitions_3.txt); [codes](https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf)). Purpose `OC` is "Ownership change". Ordering granted applications for a registration by action date gives a sequence of owners, which can seed SCD2 rows tagged `backfill_application`.
+- **Status:** the same application rows give dated events: `NE` (new registration), `NT` (constructed), `DI` (dismantled), `CA` (cancelled). The `HS` table holds a dated history description per registration and application, whose wording has to be inspected before it can be parsed.
+- **Version flags:** `RA.archive_flag_code` (`C` current, `A` archive) and `version` suggest archived versions may appear in the files. Whether they do in practice is unverified.
+
+**Limits.** Backfilled history only covers changes that went through an application. Administrative updates (`AU`) and edits made without one, and the exact contact details at past dates, may be missing. Backfilled rows will be labelled, never mixed silently with observed ones. From the first load onward, history is complete at weekly grain; adding the daily files would make it daily.
+
+## 5. Google Cloud Public Datasets Program
+
+- **What it is.** Google "pays for the storage of these datasets"; users pay only for their queries beyond the free tier ([BigQuery public datasets](https://docs.cloud.google.com/bigquery/public-data)).
+- **How to get in.** There is no application form. The BigQuery page gives `bq-public-data@google.com`; the Cloud datasets page says "If there is a public dataset you would like to see onboarded, please contact public-data-help@google.com" ([Google Cloud datasets](https://cloud.google.com/datasets)).
+- **What Google looks for.** The program "works with public data providers to store copies of high-value, high-demand public datasets", with a stated interest in geospatial data that supports BigQuery GIS ([Google Cloud blog, Aug 2018](https://cloud.google.com/blog/products/data-analytics/expanding-our-public-datasets-geospatial-and-ml-based-analytics)). Onboarded datasets are maintained through Google's pipelines repository ([GoogleCloudPlatform/public-datasets-pipelines](https://github.com/GoogleCloudPlatform/public-datasets-pipelines)).
+- **Our case.** ASR is national, geospatial, weekly-refreshed and public domain, which fits the stated interest. Weaknesses: we are not the data provider, and demand is unproven. Acceptance is Google's decision and timing. A draft inquiry for the owner to send is in `docs/outreach/001-public-datasets-program-inquiry.md`.
+- **If accepted,** Google decides schema and refresh. Our self-hosted copy would remain the experiment's own record.
+
+## 6. Extra care for contact fields
+
+Including all data means republishing, among other things:
+
+- **`EN`:** names, phone, fax, email (`internet_address`), street address, PO box, city, state, ZIP, attention line and FRN, for owners, representatives and assignors. Entity type `I` marks individuals ([codes](https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf)).
+- **`RA`:** names and titles of signers (two sets).
+- **`DE`:** business, first and last names.
+- **`RE`, `SC`, `RS`, `DR`:** free text that may contain names or numbers (unverified).
+
+The FCC itself publishes these: Form 854 records "are publicly available and routinely used" under the Privacy Act, while taxpayer identification numbers and material granted confidential treatment under 47 CFR 0.459 are "not available for public inspection" ([Federal Register, 14 July 2021, OMB 3060-0139](https://www.federalregister.gov/documents/full_text/html/2021/07/14/2021-14937.html)). Republishing is therefore lawful in my reading, but it is not free of consequence:
+
+1. **SCD2 keeps what the FCC no longer shows.** When an individual updates a phone or address, the FCC's files show only the new value. Our ownership history keeps the old one indefinitely in a public, queryable table. That is the main new exposure this design creates.
+2. **Query-friendly copies widen access.** A SQL-accessible table of individuals' contact details is easier to harvest than a zip of pipe files.
+3. **Corrections and takedowns.** Someone may ask us to remove their details, or the FCC may redact a record (for example after a 0.459 confidentiality grant). We need a documented route: a contact in the dataset description, and a pipeline step that suppresses listed `unique_system_identifier` values in every layer, including history.
+4. **No enrichment.** Never join contact data with other sources.
+5. **Keep the FRN and nothing more.** The FRN is public; the TIN behind it is not, and is not in the files.
+
+**Recommended handling, given "include all data":** publish every field in bronze and silver, keep phone, fax, email, street address, PO box and signer names out of gold, and close superseded contact values in the SCD2 history only for organisations (entity type not `I`) unless the owner decides otherwise. The pipeline implements the gold rule and a suppression list; the individuals rule is a flag left off until the owner decides (decision 4).
+
+## 7. Upkeep and provenance
+
+1. **Acquire** a weekly `r_tower.zip`, `a_tower.zip` and `d_tower.zip`; record URL, retrieval time, HTTP `Last-Modified`, size and SHA-256 in `manifest.json`.
+2. **Bronze, silver, gold** are rebuilt deterministically from the raw zips for one snapshot date; SCD2 merges are append-only and refuse snapshots older than the latest one already merged.
+3. **Load** to BigQuery with batch load jobs: datasets `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` (gold) in `US`, partitioned by snapshot date where it applies.
+4. **No scheduled refresh yet.** The experiment needs one frozen corpus; a schedule adds CI credentials for no experimental benefit.
+5. **Archive** the raw zips used for results on Zenodo ([size limits](https://support.zenodo.org/help/en-gb/1-upload-deposit/80-what-are-the-size-limitations-of-zenodo)).
 
 ## Decisions for the owner
 
-1. **Billing.** Approve enabling billing on a Google Cloud project (which account and project ID). Expected cost $0/month; suggest a $5 budget alert.
-2. **Access route.** A (`allAuthenticatedUsers` grant, no organization needed; recommended) or B (catalog listing, requires a Cloud organization and a domain-restricted-sharing exception).
-3. **Minimisation.** Confirm dropping every personal-data field listed in section 4.
-4. **Licence.** Confirm CC0-1.0 for the derived tables, or choose CC-BY-4.0 if attribution must be enforceable.
-5. **Publishing.** Approve making the dataset public (this is an external publication).
-6. **Raw archive.** Approve a Zenodo deposit with DOI (also an external publication), or keep raw snapshots private with only the manifest public.
-7. **Later, optional.** Whether to contact the Public Datasets Program after findings are published.
+1. **Google Cloud project and billing.** Which account and project ID; approve enabling billing. Expected cost $1–3/month with full bronze history; suggest a $10 budget alert.
+2. **Access route.** A (recommended, no organization needed) or B (catalog listing, needs an organization and a policy exception).
+3. **Publishing.** Approve making the three datasets public (an external publication).
+4. **Contact history for individuals.** Keep superseded contact values for individual owners in public SCD2 history, or keep only the current values for individuals.
+5. **Licence.** CC0-1.0 (recommended) or CC-BY-4.0.
+6. **Raw archive.** Approve a Zenodo deposit with DOI (also an external publication).
+7. **Public Datasets Program.** Send the drafted inquiry now, or after first results.
 
 ## What this note did not verify
 
-- Uncompressed size and row counts of the ASR files (fcc.gov downloads were blocked from this environment).
-- Whether daily transaction files capture every change needed for replay.
-- Whether DHK's Google account already sits under a Cloud organization with domain-restricted sharing enforced.
+- Uncompressed sizes, row counts, the date format inside the `.dat` files, and whether records contain embedded line breaks (fcc.gov downloads were blocked here; the parser handles both cases).
+- Whether archived `RA` versions actually appear in the files, and the wording of `HS` descriptions.
+- Whether the Internet Archive holds past weekly files.
+- Whether DHK's Google account sits under a Cloud organization.
