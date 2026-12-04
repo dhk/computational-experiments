@@ -15,11 +15,11 @@ Medallion layers with a star schema in gold, built locally in DuckDB and loaded 
 Record layouts come from the FCC's published table definitions; see `src/fccasr/schema.py` for sources.
 
 ```
-python -m pip install -e '.[dev]'
-python -m pytest                      # runs on synthetic data, no network
-python -m fccasr sample && python -m fccasr rebuild   # try the whole pipeline on synthetic data
-python -m fccasr acquire              # real FCC files (about 300 MB compressed)
-python -m fccasr build <snapshot-date>
+uv sync --extra dev                   # uses uv.lock
+uv run pytest                         # runs on synthetic data, no network
+uv run fccasr sample && uv run fccasr rebuild   # try the whole pipeline on synthetic data
+uv run fccasr acquire                 # real FCC files (about 300 MB compressed)
+uv run fccasr build <snapshot-date>
 ```
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).

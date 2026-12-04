@@ -16,4 +16,4 @@ data/
 
 ## Suppressions
 
-`suppressions.csv` lists identifiers to remove from every layer, for corrections and takedown requests (design note, section 6). Columns: `key` (`unique_system_identifier`, `registration_number` or `faa_study_number`) and `value`. After adding a line, run `python -m fccasr rebuild` and reload every snapshot so the rows also leave BigQuery, including history. Record why in the pull request, not in this file.
+`suppressions.csv` lists identifiers to remove from every layer, for corrections and takedown requests (design note, section 6). Columns: `key` (`unique_system_identifier`, `registration_number` or `faa_study_number`) and `value`. After adding a line, run `uv run fccasr rebuild` and reload every snapshot so the rows also leave BigQuery, including history. Record why in the pull request, not in this file.

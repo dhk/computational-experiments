@@ -11,7 +11,7 @@ DDL_DIR = Path(__file__).resolve().parents[1] / "bigquery" / "ddl"
 def test_checked_in_ddl_matches_pipeline_output():
     rendered = bigquery.render_ddl("computational-experiments")
     for layer, sql in rendered.items():
-        assert (DDL_DIR / f"{layer}.sql").read_text() == sql, f"run `python -m fccasr ddl` ({layer})"
+        assert (DDL_DIR / f"{layer}.sql").read_text() == sql, f"run `uv run fccasr ddl` ({layer})"
 
 
 def test_type_mapping():

@@ -1,4 +1,4 @@
-"""Command line: ``python -m fccasr <command>``."""
+"""Command line: ``uv run fccasr <command>`` (or ``python -m fccasr <command>``)."""
 
 from __future__ import annotations
 
