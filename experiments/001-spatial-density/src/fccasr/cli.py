@@ -21,6 +21,8 @@ def main(argv=None) -> None:
     a = sub.add_parser("acquire", help="download the complete FCC ASR zips into raw/<date>/")
     a.add_argument("--snapshot-date", type=date.fromisoformat)
     a.add_argument("--families", default="reg,app,det")
+    a.add_argument("--via", choices=("auto", "curl", "python"), default="auto",
+                   help="downloader: curl if installed (default), or Python's urllib")
 
     r = sub.add_parser("register", help="write a manifest for zips already placed in raw/<date>/")
     r.add_argument("snapshot_date", type=date.fromisoformat)
@@ -62,7 +64,7 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
-                              families=tuple(args.families.split(","))))
+                              families=tuple(args.families.split(",")), via=args.via))
     elif args.cmd == "register":
         print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date))
     elif args.cmd in ("build", "rebuild"):

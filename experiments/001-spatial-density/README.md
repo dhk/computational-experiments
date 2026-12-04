@@ -18,9 +18,11 @@ Record layouts come from the FCC's published table definitions; see `src/fccasr/
 uv sync --extra dev                   # uses uv.lock
 uv run pytest                         # runs on synthetic data, no network
 uv run fccasr sample && uv run fccasr rebuild   # try the whole pipeline on synthetic data
-uv run fccasr acquire                 # real FCC files (about 300 MB compressed)
+uv run fccasr acquire                 # real FCC files (about 300 MB compressed), via curl if installed
 uv run fccasr build <snapshot-date>
 ```
+
+`acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date>`; use the files' own date (`curl -R` keeps it), not the download date.
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 

@@ -11,6 +11,7 @@ import email.utils
 import hashlib
 import json
 import shutil
+import subprocess
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -21,7 +22,39 @@ from .schema import COMPLETE_FILE_BASE_URL, FAMILIES
 CHUNK = 1 << 20
 
 
-def _fetch(url: str, dest: Path) -> dict:
+def _fetch(url: str, dest: Path, via: str = "auto") -> dict:
+    """Download ``url`` to ``dest`` with curl (when available) or Python's urllib.
+
+    data.fcc.gov has answered urllib with HTTP 403 while serving curl, so
+    ``auto`` prefers curl when it is on the PATH.
+    """
+    if via == "auto":
+        via = "curl" if shutil.which("curl") else "python"
+    print(f"downloading {url} with {via}", flush=True)
+    if via == "curl":
+        return _fetch_curl(url, dest)
+    if via != "python":
+        raise ValueError(f"unknown downloader {via!r}; use auto, curl or python")
+    return _fetch_python(url, dest)
+
+
+def _fetch_curl(url: str, dest: Path) -> dict:
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    # -f fails on HTTP errors, -L follows redirects, -R keeps the server's
+    # Last-Modified time on the file, which sets the snapshot date.
+    subprocess.run(["curl", "-fLR", "--retry", "3", "-o", str(tmp), url], check=True)
+    last_modified = email.utils.formatdate(tmp.stat().st_mtime, usegmt=True)
+    tmp.replace(dest)
+    return {
+        "url": url,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "last_modified": last_modified,
+        "bytes": dest.stat().st_size,
+        "sha256": sha256_file(dest),
+    }
+
+
+def _fetch_python(url: str, dest: Path) -> dict:
     tmp = dest.with_suffix(dest.suffix + ".part")
     sha = hashlib.sha256()
     size = 0
@@ -57,7 +90,8 @@ def sha256_file(path: Path) -> str:
 
 
 def acquire(raw_root: Path, base_url: str = COMPLETE_FILE_BASE_URL,
-            snapshot_date: date | None = None, families=("reg", "app", "det")) -> Path:
+            snapshot_date: date | None = None, families=("reg", "app", "det"),
+            via: str = "auto") -> Path:
     """Download each family's complete zip. Returns the snapshot directory."""
     raw_root = Path(raw_root)
     staging = raw_root / "_incoming"
@@ -65,7 +99,7 @@ def acquire(raw_root: Path, base_url: str = COMPLETE_FILE_BASE_URL,
     files = {}
     for fam in families:
         name = FAMILIES[fam]["zip"]
-        files[fam] = _fetch(base_url + name, staging / name)
+        files[fam] = _fetch(base_url + name, staging / name, via=via)
         files[fam]["file"] = name
 
     snap = snapshot_date or _last_modified_date(files.get("reg", {}).get("last_modified")) \
