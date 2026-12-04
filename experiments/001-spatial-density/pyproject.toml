@@ -5,7 +5,7 @@ description = "Experiment 001: FCC Antenna Structure Registration pipeline (bron
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
-    "duckdb>=1.2",
+    "duckdb>=1.5,<2",  # 2.x wheels crash on pre-AVX2 CPUs (Illegal instruction)
     "pyarrow>=15",
 ]
 
