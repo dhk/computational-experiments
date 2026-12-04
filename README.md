@@ -1,64 +1,61 @@
-# repo-template
+# Computational Experiments
 
-A starting point for new personal repos, distilled from patterns already
-working across dhk's other repos (`work-ledger`, `familiar-places`, `fossil`,
-`crucible`, `skill-map`). Three goals drove the shape:
+A laboratory for answering computational questions through reproducible experiments.
 
-- **Instructive** — a stranger, human or Claude, can orient fast.
-- **Build in public** — the repo's own files carry the argument; nothing
-  depends on private context to make sense.
-- **Workflow-visible** — session continuity is a file, not a lost thread.
+The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks research questions, evidence and publication decisions. This repository houses the executable experiments that test those questions.
 
-## Use it
+## Experiments
 
-```bash
-cp -r template/ ~/Documents/dev/<new-repo-name>
-cd ~/Documents/dev/<new-repo-name>
-# fill in the <placeholders> in README.md, CLAUDE.md, HANDOFF.md
-git init && git add -A && git commit -m "Initial scaffold from repo-template"
+| ID | Experiment | Research specification | Status |
+|---|---|---|---|
+| 001 | Incremental multiscale spatial density discovery | [Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3) | Planned |
+
+Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
+
+## Research principles
+
+- State the research question, hypothesis, comparators and evaluation criteria before running experiments.
+- Prefer reproducible measurements to anecdotes or claims. Record input provenance, dependency versions, random seeds, hardware and execution commands.
+- Compare equivalent workloads and disclose methodological differences, uncertainty and limitations.
+- Preserve raw results, including negative findings; distinguish observations from interpretation.
+- Keep each experiment independently executable with isolated dependencies.
+- Use public or explicitly authorized data; do not commit confidential material, credentials or unnecessary large datasets.
+- Build in public: the repository should be intelligible without access to private conversations.
+
+## Proposed layout
+
+```text
+experiments/
+  001-spatial-density/
+    README.md
+    pyproject.toml
+    src/
+    tests/
+    data/           # acquisition scripts and manifests
+    benchmarks/
+    results/
+    paper/
+framework/          # shared utilities, once demonstrated useful
+templates/          # reusable experiment conventions
 ```
 
-Then work through [`SETUP.md`](template/SETUP.md) — the repo *settings* a file
-copy cannot carry.
+This is a proposed layout, not a claim that these paths have been implemented. Start with the first experiment; extract shared infrastructure only when subsequent experiments establish a need.
 
-## What's in it, and why
+## Workflow
 
-| File | Answers | Pattern it's drawn from |
-|---|---|---|
-| `README.md` | What is this, why does it exist, what's actually done vs. planned | familiar-places (names its competitor), work-ledger (status honesty, links design issues instead of restating them), crucible ("check me out") |
-| `CLAUDE.md` | Stack, architecture, conventions, **workflow rules** | Every repo's CLAUDE.md; workflow rules specifically from fossil |
-| `HANDOFF.md` | Where did I leave off, what's next, known gotchas | familiar-places/handoff.md |
-| `docs/snapshots/` | Frozen record of a design session or pivot, dated | fossil/context-snapshot.md, reading-with-ears' dated snapshots (relocated out of repo root — see below) |
-| `SETUP.md` | The repo settings that a file copy cannot carry — branch protection, Actions permissions, Pages, secrets, and the local `gh` scope | Learned by hitting each one; see the file's closing note |
-| `docs/design/` | Why a decision was made, not just what it is | praxis's four-question CONTRIBUTING.md frame, crucible/docs/concepts |
-| `.scratch/` (gitignored) | Ephemeral working files — never committed | adventures-in-ai, work-ledger, crucible, reading-with-ears all already do this |
-| `LICENSE` | Building in public means someone else can actually use this | Present in nearly every repo already |
+1. Link each experiment to a research question in Open Research Ledger.
+2. Document the protocol and acceptance criteria in the experiment README.
+3. Implement and test correctness before benchmarking.
+4. Run small correctness and smoke tests in CI; run substantive performance comparisons on controlled, documented hardware.
+5. Record measurements and publish a reproducible analysis, preferably with Quarto where appropriate.
+6. Return findings to the Research Ledger and decide whether to publish, iterate or stop.
 
-## What's deliberately left out by default
+GitHub governs implementation and review. Google Drive may hold working research notes and literature synthesis; Todoist coordinates cross-agent handoffs. Keep durable technical decisions in the repository and link to relevant public research artifacts.
 
-`CONTRIBUTING.md` and `.github/ISSUE_TEMPLATE/` aren't in the base template —
-most of these repos are solo build-in-public, not soliciting outside PRs. Add
-them per-repo (skill-map's `CONTRIBUTING.md` is a good model) once a project
-actually wants contributors.
+Retain the repository-template conventions where applicable: a living `HANDOFF.md` for current execution context, dated immutable snapshots in `docs/snapshots/`, and design rationale in `docs/design/`. Follow existing repository guidance in `CLAUDE.md` or `AGENTS.md` where present.
 
-CI workflows (`.github/workflows/`) are project-specific by nature — copy the
-relevant one from `praxis`, `crucible`, `skill-map`, `tricorder`, or (for an
-Astro/Node static site — build + non-blocking `astro check`, since a
-type-check step usually needs to start informational until a codebase earns
-a hard gate) `DHK-website`, rather than templating a generic one that won't
-fit.
+## Current status
 
-## HANDOFF.md vs. docs/snapshots/ — the split that matters
+Research charter initialized. No experiment implementation or benchmark results yet.
 
-`HANDOFF.md` is **one file, always current, overwritten each session** — the
-first thing a fresh session (you or Claude) should read: where things stand,
-what's next, what to watch out for.
-
-`docs/snapshots/YYYY-MM-DD-<topic>.md` is the opposite: **write-once,
-permanent** — the output of a design sprint or the reasoning behind a pivot,
-worth keeping forever.
-
-Don't let one collapse into the other. reading-with-ears' dated snapshot
-files committed loose at the repo root are the cautionary example — right
-instinct (capture the session), wrong location (repo root, not `docs/`;
-accumulating, not superseding a living handoff doc).
+Next milestone: acquire and normalize the FCC dataset, implement overlapping-grid counting, and verify incremental updates against full recomputation before adding comparator algorithms.
