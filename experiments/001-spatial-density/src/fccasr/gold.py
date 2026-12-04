@@ -91,9 +91,9 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
                r.overall_height_above_ground, r.overall_height_amsl
         from registration r
         left join owner_h o on o.registration_number = r.registration_number
-             and o.valid_from <= r.snapshot_date and (o.valid_to is null or r.snapshot_date < o.valid_to)
+             and o.valid_from <= r.snapshot_date and r.snapshot_date < coalesce(o.valid_to, date '9999-12-31')
         left join status_h s on s.registration_number = r.registration_number
-             and s.valid_from <= r.snapshot_date and (s.valid_to is null or r.snapshot_date < s.valid_to)
+             and s.valid_from <= r.snapshot_date and r.snapshot_date < coalesce(s.valid_to, date '9999-12-31')
         order by snapshot_date, registration_number
     """)
     con.sql(f"""
