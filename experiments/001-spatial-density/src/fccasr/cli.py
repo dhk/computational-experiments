@@ -259,14 +259,16 @@ def _density(args) -> None:
 
 
 def _grids_for(args, towers: dict) -> dict | None:
-    """The density grid layer written by `fccasr density` for this snapshot, if there is one."""
-    if towers["meta"].get("synthetic") or not towers["meta"].get("snapshot_date"):
+    """The density grid layer for this snapshot: from a local `fccasr density` run if there is one,
+    otherwise the copy committed under results/<snapshot>/."""
+    snap = towers["meta"].get("snapshot_date")
+    if towers["meta"].get("synthetic") or not snap:
         return None
-    p = args.data / "density" / towers["meta"]["snapshot_date"] / "grids.json"
-    if not p.exists():
-        return None
-    print(f"grid layer: {p}")
-    return json.loads(p.read_text())
+    for p in (args.data / "density" / snap / "grids.json", HERE / "results" / snap / "grids.json"):
+        if p.exists():
+            print(f"grid layer: {p}")
+            return json.loads(p.read_text())
+    return None
 
 
 def _print_left_out(beams: dict) -> None:
