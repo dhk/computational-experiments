@@ -10,6 +10,7 @@ to republish (design note, section 4).
 
 from __future__ import annotations
 
+import json
 import shlex
 import subprocess
 import tempfile
@@ -19,6 +20,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .columns import describe
 from .gold import GOLD_TABLES
 from .silver import HISTORIES
 from .sources import SOURCES
@@ -130,19 +132,55 @@ def _partition(table: str, schema: pa.Schema) -> str:
     return "\n".join(clauses)
 
 
-def table_ddl(project: str, layer: str, table: str, schema: pa.Schema) -> str:
-    cols = ",\n".join(f"  `{f.name}` {bq_type(f.type)}" for f in schema)
+def _sql_str(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', "'")
+
+
+def table_description(layer: str, table: str) -> str:
     desc = DESCRIPTIONS.get(table)
     if desc is None and layer == "bronze":
         desc = f"As delivered, every field as text: {table}, per snapshot."
     elif desc is None:
         desc = f"SCD Type 2 history: {table.removesuffix('_history')}. valid_from/valid_to are observation dates."
-    desc = desc.replace('"', "'")
+    return desc
+
+
+def column_description(layer: str, table: str, column: str) -> str:
+    desc = describe(layer, table, column)
+    if not desc:
+        raise KeyError(f"no description for {layer}.{table}.{column}: add one to ndcx/columns.py")
+    return desc
+
+
+def table_ddl(project: str, layer: str, table: str, schema: pa.Schema) -> str:
+    cols = ",\n".join(
+        f'  `{f.name}` {bq_type(f.type)} OPTIONS (description = "{_sql_str(column_description(layer, table, f.name))}")'
+        for f in schema)
     parts = [f"CREATE TABLE IF NOT EXISTS `{project}.{DATASETS[layer]}.{table}` (\n{cols}\n)"]
     if p := _partition(table, schema):
         parts.append(p)
-    parts.append(f'OPTIONS (description = "{desc}");')
+    parts.append(f'OPTIONS (description = "{_sql_str(table_description(layer, table))}");')
     return "\n".join(parts)
+
+
+# BigQuery reports column types by their legacy names in `bq show`.
+_LEGACY = {"INT64": "INTEGER", "FLOAT64": "FLOAT", "BOOL": "BOOLEAN"}
+
+
+def table_definition(layer: str, table: str, schema: pa.Schema) -> dict:
+    """The repo's definition of one table: its description and every column, in order."""
+    return {
+        "description": table_description(layer, table),
+        "fields": [{"name": f.name, "type": _LEGACY.get(bq_type(f.type), bq_type(f.type)), "mode": "NULLABLE",
+                    "description": column_description(layer, table, f.name)} for f in schema],
+    }
+
+
+def render_definitions(schemas=None) -> dict[str, str]:
+    schemas = schemas or sample_schemas()
+    return {layer: json.dumps({t: table_definition(layer, t, s) for t, s in sorted(tables.items())},
+                              indent=2) + "\n"
+            for layer, tables in schemas.items()}
 
 
 def sample_schemas() -> dict[str, dict[str, pa.Schema]]:
@@ -183,13 +221,21 @@ def render_ddl(project: str = DEFAULT_PROJECT, schemas=None) -> dict[str, str]:
     }
 
 
-def write_ddl(out_dir: Path, project: str = DEFAULT_PROJECT) -> list[Path]:
+def write_ddl(out_dir: Path, project: str = DEFAULT_PROJECT, schema_dir: Path | None = None) -> list[Path]:
+    """Write ddl/*.sql and the table definitions bq-sync applies, schemas/*.json."""
     out_dir = Path(out_dir)
+    schema_dir = Path(schema_dir) if schema_dir else out_dir.parent / "schemas"
     out_dir.mkdir(parents=True, exist_ok=True)
+    schema_dir.mkdir(parents=True, exist_ok=True)
+    schemas = sample_schemas()
     written = []
-    for layer, sql in render_ddl(project).items():
+    for layer, sql in render_ddl(project, schemas).items():
         p = out_dir / f"{layer}.sql"
         p.write_text(sql)
+        written.append(p)
+    for layer, text in render_definitions(schemas).items():
+        p = schema_dir / f"{layer}.json"
+        p.write_text(text)
         written.append(p)
     return written
 
@@ -226,8 +272,9 @@ def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
     return cmds
 
 
-def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = False) -> None:
-    for layer in DATASETS:
+def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = False,
+              layers=tuple(DATASETS)) -> None:
+    for layer in layers:
         path = Path(ddl_dir) / f"{layer}.sql"
         cmd = ["bq", f"--project_id={project}", f"--location={LOCATION}", "query", "--use_legacy_sql=false"]
         print(shlex.join(cmd) + " < " + shlex.quote(str(path)))
@@ -257,6 +304,101 @@ def public_access_commands(project: str = DEFAULT_PROJECT, revoke: bool = False)
         cmds.append(["bq", f"--project_id={project}", f"--location={LOCATION}", "query",
                      "--use_legacy_sql=false", sql])
     return cmds
+
+
+# -- schema sync: apply only what differs between the repo's definitions and BigQuery ----------
+
+def load_definitions(schema_dir: Path) -> dict[str, dict[str, dict]]:
+    return {layer: json.loads((Path(schema_dir) / f"{layer}.json").read_text()) for layer in DATASETS}
+
+
+def table_delta(want: dict, live: dict | None) -> dict:
+    """What it takes to bring one live table to the repo's definition.
+
+    ``live`` is the table resource from ``bq show --format=json``, or None if the
+    table does not exist. Columns are only ever added or described, never dropped
+    or retyped: those are reported for a person to decide.
+    """
+    if live is None:
+        return {"create": True}
+    live_fields = {f["name"]: f for f in live.get("schema", {}).get("fields", [])}
+    want_names = [f["name"] for f in want["fields"]]
+    delta = {
+        "add": [f["name"] for f in want["fields"] if f["name"] not in live_fields],
+        "describe": [f["name"] for f in want["fields"]
+                     if f["name"] in live_fields and live_fields[f["name"]].get("description", "") != f["description"]],
+        "retype": [f"{f['name']}: {live_fields[f['name']]['type']} -> {f['type']}" for f in want["fields"]
+                   if f["name"] in live_fields and live_fields[f["name"]]["type"] != f["type"]],
+        "unexpected": [n for n in live_fields if n not in want_names],
+        "table_description": live.get("description", "") != want["description"],
+    }
+    return {k: v for k, v in delta.items() if v}
+
+
+def merged_schema(want: dict, live: dict) -> list[dict]:
+    """Live columns first, as they are, with the repo's descriptions; new columns appended."""
+    by_name = {f["name"]: f for f in want["fields"]}
+    out = []
+    for f in live["schema"]["fields"]:
+        f = dict(f)
+        if f["name"] in by_name:
+            f["description"] = by_name[f["name"]]["description"]
+        out.append(f)
+    live_names = {f["name"] for f in out}
+    out += [dict(f) for f in want["fields"] if f["name"] not in live_names]
+    return out
+
+
+def _bq_show(project: str, dataset: str, table: str) -> dict | None:
+    r = subprocess.run(["bq", f"--project_id={project}", "show", "--format=json", f"{project}:{dataset}.{table}"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        if "Not found" in (r.stdout + r.stderr):
+            return None
+        raise RuntimeError(f"bq show {dataset}.{table} failed: {(r.stderr or r.stdout).strip()}")
+    return json.loads(r.stdout)
+
+
+def sync(schema_dir: Path, ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = False,
+         layers=tuple(DATASETS), show=_bq_show) -> dict:
+    """Compare every table with the repo's definition and apply only the differences.
+
+    Reads live tables with ``bq show`` (read-only) and prints each delta. With
+    ``execute`` it creates missing tables from ``ddl/*.sql`` and updates the rest
+    with ``bq update``: new nullable columns, column and table descriptions.
+    Columns that would need dropping or retyping are reported and left alone.
+    """
+    defs = load_definitions(schema_dir)
+    report: dict[str, dict] = {}
+    missing_layers = set()
+    with tempfile.TemporaryDirectory() as tmp:
+        for layer in layers:
+            for table, want in defs[layer].items():
+                live = show(project, DATASETS[layer], table)
+                delta = table_delta(want, live)
+                if not delta:
+                    continue
+                name = f"{DATASETS[layer]}.{table}"
+                report[name] = delta
+                print(f"{name}: " + "; ".join(f"{k} {v if v is not True else ''}".strip() for k, v in delta.items()))
+                if delta.get("create"):
+                    missing_layers.add(layer)
+                    continue
+                cmds = []
+                if delta.keys() & {"add", "describe"}:
+                    path = Path(tmp) / f"{name}.json"
+                    path.write_text(json.dumps(merged_schema(want, live), indent=2))
+                    cmds.append(["bq", f"--project_id={project}", "update", f"{project}:{name}", str(path)])
+                if delta.get("table_description"):
+                    cmds.append(["bq", f"--project_id={project}", "update", "--description", want["description"],
+                                 f"{project}:{name}"])
+                run(cmds, execute=execute)
+        for layer in sorted(missing_layers):
+            # CREATE TABLE IF NOT EXISTS: tables that already exist are left as they are.
+            apply_ddl(ddl_dir, project, execute=execute, layers=(layer,))
+    if not report:
+        print("BigQuery matches the repo's definitions; nothing to do.")
+    return report
 
 
 def run(cmds: list[list[str]], execute: bool = False) -> None:
