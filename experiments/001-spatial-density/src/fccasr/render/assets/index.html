@@ -335,7 +335,7 @@ async function getJSON(url, label) {
   return JSON.parse(new TextDecoder().decode(all));
 }
 
-let T, B, N, deckgl, states;
+let T, B, N, deckgl, states, beamErr = null;
 const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false,
            near: null, area: null};  // near and area are per-structure masks, built once per search or loop
 let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null, hTopAll = 700;
@@ -682,6 +682,7 @@ function layers() {
     onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.index >= 0 && showCard(shown[info.index])}));
   $('beamHint').textContent = A.az.length
     ? `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.')
+    : beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
     : 'No licence data is loaded yet, so there are no beams to draw.';
   legend(mode);
   return out;
@@ -753,7 +754,7 @@ function filterStateList() {
 async function main() {
   [T, B, states] = await Promise.all([
     getJSON('towers.json', 'structures'),
-    getJSON('beams.json', 'beams').catch(() => null),
+    getJSON('beams.json', 'beams').catch(e => { beamErr = e.message; return null; }),
     getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
   ]);
   B = B || {dict: {svc: []}, ant: {az: [], tower: []}, path: {lat0: []}};

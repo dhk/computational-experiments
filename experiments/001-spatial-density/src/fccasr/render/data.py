@@ -167,6 +167,7 @@ order by a.unique_system_identifier, a.location_number, a.antenna_number
 """
 PATH_SQL = """
 select p.transmit_registration_number as registration_number,
+       p.receiver_registration_number as receiver_registration_number,
        p.transmit_latitude as lat0, p.transmit_longitude as lon0,
        p.receiver_latitude as lat1, p.receiver_longitude as lon1,
        cast(p.frequency_min_mhz as float64) as f, p.service_group, p.radio_service_code, p.call_sign
@@ -208,24 +209,34 @@ def _num(v, nd=1):
 
 
 def pack_beams(antennas: pa.Table, paths: pa.Table, tower_pack: dict, source: str) -> dict:
-    """Columnar JSON in the shape the viewer reads; ``tower`` indexes the tower pack (-1: not linked)."""
+    """Columnar JSON in the shape the viewer reads; ``tower`` indexes the tower pack.
+
+    Only antennas on a structure in the tower pack, and paths with either end on one, are kept.
+    The rest (most licensed locations cite no ASR number) cannot be filtered by any tower facet,
+    and nationwide they run to millions of rows: hundreds of megabytes that a browser cannot
+    parse or draw. ``meta`` counts what was left out."""
     tower_ix = {r: i for i, r in enumerate(tower_pack["reg"])}
-    a_rows, p_rows = antennas.to_pylist(), paths.to_pylist()
+    a_all, p_all = antennas.to_pylist(), paths.to_pylist()
+    a_rows = [r for r in a_all if r["registration_number"] in tower_ix]
+    p_tower = lambda r: tower_ix.get(r["registration_number"], tower_ix.get(r.get("receiver_registration_number"), -1))
+    p_rows = [r for r in p_all if p_tower(r) >= 0]
     label = lambda r: f"{r.get('service_group') or 'Unknown service'} ({r.get('radio_service_code') or '??'})"
     svc, _ = _dict_encode([label(r) for r in a_rows + p_rows])
     svc_ix = {v: i for i, v in enumerate(svc)}
-    ant = {"tower": [tower_ix.get(r["registration_number"], -1) for r in a_rows],
+    ant = {"tower": [tower_ix[r["registration_number"]] for r in a_rows],
            "lat": [round(float(r["latitude"]), 5) for r in a_rows],
            "lon": [round(float(r["longitude"]), 5) for r in a_rows],
            "az": [_num(r["az"]) for r in a_rows], "bw": [_num(r["bw"]) for r in a_rows],
            "gain": [_num(r["gain"]) for r in a_rows], "erp": [_num(r["erp"]) for r in a_rows],
            "f": [_num(r["f"], 3) for r in a_rows], "svc": [svc_ix[label(r)] for r in a_rows],
            "call": [r["call_sign"] for r in a_rows]}
-    path = {"tower": [tower_ix.get(r["registration_number"], -1) for r in p_rows],
+    path = {"tower": [p_tower(r) for r in p_rows],
             "lat0": [round(float(r["lat0"]), 5) for r in p_rows], "lon0": [round(float(r["lon0"]), 5) for r in p_rows],
             "lat1": [round(float(r["lat1"]), 5) for r in p_rows], "lon1": [round(float(r["lon1"]), 5) for r in p_rows],
             "f": [_num(r["f"], 3) for r in p_rows], "svc": [svc_ix[label(r)] for r in p_rows],
             "call": [r["call_sign"] for r in p_rows]}
     return {"meta": {"source": source, "synthetic": False, "note": NOMINAL_NOTE,
-                     "linked_antennas": sum(t >= 0 for t in ant["tower"]), "antennas": len(a_rows)},
+                     "linked_antennas": len(a_rows), "antennas": len(a_rows),
+                     "antennas_not_on_a_structure": len(a_all) - len(a_rows),
+                     "paths_not_on_a_structure": len(p_all) - len(p_rows)},
             "dict": {"svc": svc}, "ant": ant, "path": path}
