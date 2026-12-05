@@ -1,0 +1,27 @@
+[project]
+name = "ndcx"
+version = "0.1.0"
+description = "Experiment 002: an integrated, public NDC drug dataset (bronze, silver SCD2, gold star) for DuckDB and BigQuery"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "duckdb>=1.5,<2",  # 2.x wheels crash on pre-AVX2 CPUs (Illegal instruction), as in Experiment 001
+    "pyarrow>=15",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+ndcx = "ndcx.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

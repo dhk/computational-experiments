@@ -1,0 +1,86 @@
+[
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "snapshot_date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "snapshot_date as an integer YYYYMMDD, to join dim_date."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "asr_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."
+  },
+  {
+    "name": "structure_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the structure (a hash of the registration number)."
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude of the ULS location."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude of the ULS location."
+  },
+  {
+    "name": "asr_latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude of the cited ASR structure"
+  },
+  {
+    "name": "asr_longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude of the cited ASR structure"
+  },
+  {
+    "name": "distance_m",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Great-circle distance between the ULS and ASR coordinates"
+  },
+  {
+    "name": "match_quality",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates, no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."
+  }
+]

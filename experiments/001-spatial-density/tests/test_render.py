@@ -1,0 +1,164 @@
+"""Renderer: gold export, packing, the synthetic demo, wedge geometry and the BigQuery view."""
+
+import json
+import math
+from datetime import date
+
+import pytest
+
+from fccasr import sample
+from fccasr.render import data, demo, site, views
+from fccasr.schema import structure_type_label
+
+
+@pytest.fixture
+def gold(built):
+    return built / "gold"
+
+
+def test_towers_from_parquet_latest_snapshot(gold):
+    tbl = data.towers_from_parquet(gold)
+    rows = tbl.to_pylist()
+    assert rows, "sample gold should yield structures"
+    assert {r["snapshot_date"] for r in rows} == {max(sample.SNAPSHOTS)}
+    assert {"registration_number", "latitude", "longitude", "owner", "status", "structure_type",
+            "state", "height_agl_m"} <= set(tbl.column_names)
+    # Only gold columns: no contact details can reach a page.
+    assert not {"phone", "fax", "street_address", "internet_address"} & set(tbl.column_names)
+
+
+def test_towers_from_parquet_named_snapshot(gold):
+    first = min(sample.SNAPSHOTS)
+    rows = data.towers_from_parquet(gold, first).to_pylist()
+    assert {r["snapshot_date"] for r in rows} == {first}
+
+
+def test_pack_is_columnar_and_consistent(gold):
+    packed = data.pack_towers(data.towers_from_parquet(gold), date(2026, 11, 29), "test")
+    n = packed["meta"]["count"]
+    for key in ("reg", "lat", "lon", "h", "o", "s", "t", "st"):
+        assert len(packed[key]) == n
+    for key, col in (("owner", "o"), ("state", "s"), ("type", "t"), ("status", "st")):
+        assert max(packed[col]) < len(packed["dict"][key])
+    assert packed["meta"]["snapshot_date"] == "2026-11-29"
+    assert "CC BY 4.0" in packed["meta"]["credit"]
+    d = packed["dict"]
+    assert len(d["type_group"]) == len(d["type"]) and max(d["type_group"]) < len(d["group"])
+
+
+def test_dictionary_most_frequent_first():
+    order, idx = data._dict_encode(["b", "a", "b", "c", "b", "a"])
+    assert order == ["b", "a", "c"]
+    assert [order[i] for i in idx] == ["b", "a", "b", "c", "b", "a"]
+
+
+def test_structure_type_labels():
+    assert structure_type_label("MTOWER") == "Monopole"
+    # FCC codes: "3TA2" is the second tower of a three-tower array; the position is optional.
+    assert structure_type_label("3TA2") == "Antenna tower array"
+    assert structure_type_label("4TA") == "Antenna tower array"
+    assert structure_type_label("3GTA1") == "Guyed tower array"
+    assert structure_type_label("12MTA10") == "Monopole array"
+    assert structure_type_label("3TANK") == "Multiple structures"
+    assert structure_type_label("2TOWER") == "Multiple structures"
+    assert structure_type_label(None) == "Unknown"
+
+
+def test_structure_groups_cover_every_label():
+    from fccasr.schema import STRUCTURE_GROUPS, STRUCTURE_TYPES, structure_group
+    assert structure_group("Monopole") == "Towers"
+    assert structure_group("Lattice tower array") == "Tower arrays"
+    assert structure_group("Building with antenna on top") == "On buildings"
+    assert structure_group("Utility pole or tower") == "Poles and masts"
+    assert structure_group("Other (XYZ)") == "Other structures"
+    assert structure_group("Unknown") == "Unknown"
+    assert all(structure_group(v) in STRUCTURE_GROUPS for v in STRUCTURE_TYPES.values())
+
+
+def test_wedge_geometry():
+    pts = data.wedge(40.0, -100.0, azimuth=90.0, beamwidth=60.0, length_km=10.0)
+    assert pts[0] == pts[-1] == (-100.0, 40.0)
+    mid = pts[1 + 4]  # centre of the arc, due east
+    assert mid[0] > -100.0 and abs(mid[1] - 40.0) < 0.01
+    # Every arc point sits 10 km from the apex (haversine).
+    for lon, lat in pts[1:-1]:
+        p1, p2 = math.radians(40.0), math.radians(lat)
+        a = (math.sin((p2 - p1) / 2) ** 2
+             + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon + 100.0) / 2) ** 2)
+        assert abs(2 * 6371.0088 * math.asin(math.sqrt(a)) - 10.0) < 1e-6
+
+
+def test_demo_is_marked_synthetic_and_deterministic():
+    t1 = data.pack_towers(demo.towers(2000, seed=3), demo.DEMO_SNAPSHOT, "synthetic", synthetic=True)
+    t2 = data.pack_towers(demo.towers(2000, seed=3), demo.DEMO_SNAPSHOT, "synthetic", synthetic=True)
+    assert t1["lat"] == t2["lat"] and t1["meta"]["synthetic"] is True
+    assert all(o.startswith("Sample Owner") for o in t1["dict"]["owner"])
+    b = demo.beams(t1)
+    assert b["meta"]["synthetic"] is True
+    n = len(b["ant"]["az"])
+    assert n and all(len(v) == n for v in b["ant"].values())
+    assert all(0 <= t < t1["meta"]["count"] for t in b["ant"]["tower"])
+    m = len(b["path"]["lat0"])
+    assert all(len(v) == m for v in b["path"].values())
+
+
+def test_write_site(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    paths = site.write_site(tmp_path / "site", towers, data.empty_beams())
+    names = {p.name for p in paths}
+    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams.json"}
+    html = (tmp_path / "site" / "index.html").read_text()
+    assert "towers.json" in html and "deck.gl@9.4.1" in html
+    assert json.loads((tmp_path / "site" / "towers.json").read_text())["meta"]["count"] == towers["meta"]["count"]
+    assert json.loads((tmp_path / "site" / "us-states-10m.json").read_text())["type"] == "Topology"
+
+
+def test_tower_map_view_sql():
+    sql = views.tower_map_view_sql("proj", "fcc_asr")
+    assert "create or replace view `proj.fcc_asr.v_tower_map`" in sql
+    assert "st_geogpoint(t.longitude, t.latitude)" in sql
+    assert "fcc_asr_bronze" not in sql and "bronze" not in sql.lower()
+    assert "(select max(snapshot_date) from `proj.fcc_asr.fact_registration_snapshot`)" in sql
+    assert views.view_commands("proj")[0][:3] == ["bq", "--project_id=proj", "--location=US"]
+
+
+def test_write_site_canonical_and_no_build_line(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "a", towers, data.empty_beams())
+    plain = (tmp_path / "a" / "index.html").read_text()
+    assert "<!--canonical-->" not in plain and 'rel="canonical"' not in plain
+    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fccasr.dhk.io/")
+    page = (tmp_path / "b" / "index.html").read_text()
+    assert '<link rel="canonical" href="https://fccasr.dhk.io/">' in page
+    assert "generated_at" not in page and "m.source" not in page  # the build line is gone
+    assert "https://www.dhk.io/" in page  # footer back to dhk.io
+
+
+def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
+    import subprocess
+
+    from fccasr.render import publish
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fccasr.dhk.io")
+    names = {n for n, _ in files}
+    assert {"index.html", "towers.json", "CNAME", ".nojekyll"} <= names
+    assert (tmp_path / "pages" / "CNAME").read_text() == "fccasr.dhk.io\n"
+    assert publish.check_sizes(files) == ([], [])
+    assert publish.check_sizes([("big.json", 101 * 1024 * 1024)])[0]
+
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(remote)], check=True)
+    for k, v in (("user.name", "Test"), ("user.email", "test@example.com")):
+        subprocess.run(["git", "-C", str(repo), "config", k, v], check=True)
+    for _ in range(2):  # a second publish replaces the first rather than stacking on it
+        publish.push(tmp_path / "pages", repo, "Publish", execute=True)
+    log = subprocess.run(["git", "--git-dir", str(remote), "log", "--format=%s", "gh-pages"],
+                         check=True, capture_output=True, text=True).stdout.split()
+    assert log == ["Publish"]
+    tree = subprocess.run(["git", "--git-dir", str(remote), "ls-tree", "--name-only", "gh-pages"],
+                          check=True, capture_output=True, text=True).stdout.split()
+    assert "CNAME" in tree and "index.html" in tree

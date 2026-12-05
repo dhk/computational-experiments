@@ -1,0 +1,122 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the antenna within its location."
+  },
+  {
+    "name": "frequency_assigned",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Assigned frequency, in MHz."
+  },
+  {
+    "name": "emission_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Action code of the filing that last touched this emission."
+  },
+  {
+    "name": "emission_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ITU emission designator"
+  },
+  {
+    "name": "digital_mod_rate",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Digital modulation rate"
+  },
+  {
+    "name": "digital_mod_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Digital modulation type"
+  },
+  {
+    "name": "frequency_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the frequency within its antenna"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "emission_sequence_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Sequence number of the emission record"
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

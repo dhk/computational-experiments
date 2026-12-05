@@ -34,7 +34,7 @@ class Field:
         m = re.fullmatch(r"numeric\((\d+),(\d+)\)", t)
         if m:
             return "int" if m.group(2) == "0" else "decimal"
-        if t == "char(10)" and "date" in self.name:
+        if t in ("char(10)", "varchar(10)") and "date" in self.name:
             return "date"
         return "string"
 
@@ -297,3 +297,56 @@ CODE_TABLES = {
     "specification_option": SPECIFICATION_OPTIONS, "signature_validity": SIGNATURE_VALIDITY,
     "reason_type": REASON_TYPES, "attachment_code": ATTACHMENT_CODES,
 }
+
+# Structure types, from the FCC Form 854 instructions (item 39),
+# https://www.fcc.gov/sites/default/files/form854.pdf. Array codes carry digits
+# on both sides: in "NNTANN" the first NN is the number of towers and the
+# optional second NN this tower's position, so "3TA2" is the second tower of a
+# three-tower array (FCC, https://wireless.fcc.gov/uls/releases/da99-1543.doc).
+# The guyed, lattice and monopole forms are "3GTA2", "3LTA2", "3MTA2".
+# "NTOWER" is written e.g. "2TOWER" (2 structures).
+STRUCTURE_TYPES = {
+    "B": "Building", "BANT": "Building with antenna on top", "BMAST": "Building with mast",
+    "BPIPE": "Building with pipe", "BPOLE": "Building with pole", "BRIDG": "Bridge",
+    "BTWR": "Building with tower", "GTOWER": "Guyed structure used for communication",
+    "LTOWER": "Lattice tower", "MAST": "Mast", "MTOWER": "Monopole", "PIPE": "Pipe",
+    "POLE": "Pole", "RIG": "Oil or other rig", "SIGN": "Sign or billboard", "SILO": "Silo",
+    "STACK": "Smoke stack", "TANK": "Tank", "TOWER": "Free-standing or guyed tower",
+    "TREE": "Tree", "UPOLE": "Utility pole or tower", "UTOWER": "Unguyed free-standing tower",
+}
+_ARRAY_TYPES = {"GTA": "Guyed tower array", "LTA": "Lattice tower array",
+                "MTA": "Monopole array", "TA": "Antenna tower array"}
+
+
+# Groups for the viewer's type filter, in display order. A label not listed here
+# (an "Other (CODE)" fallback) falls into "Other structures".
+STRUCTURE_GROUPS = ["Towers", "Tower arrays", "Poles and masts", "On buildings", "Other structures", "Unknown"]
+_GROUP_OF = {
+    **dict.fromkeys(["Free-standing or guyed tower", "Guyed structure used for communication", "Lattice tower",
+                     "Monopole", "Unguyed free-standing tower"], "Towers"),
+    **dict.fromkeys([*_ARRAY_TYPES.values(), "Multiple structures"], "Tower arrays"),
+    **dict.fromkeys(["Pole", "Mast", "Pipe", "Utility pole or tower"], "Poles and masts"),
+    **dict.fromkeys(["Building", "Building with antenna on top", "Building with mast", "Building with pipe",
+                     "Building with pole", "Building with tower"], "On buildings"),
+    "Unknown": "Unknown",
+}
+
+
+def structure_group(label: str) -> str:
+    """The viewer's group for a label from ``structure_type_label``."""
+    return _GROUP_OF.get(label, "Other structures")
+
+
+def structure_type_label(code: str | None) -> str:
+    """Readable structure type, folding array and multiple-structure codes together."""
+    if not code:
+        return "Unknown"
+    code = code.strip().upper()
+    if code in STRUCTURE_TYPES:
+        return STRUCTURE_TYPES[code]
+    m = re.fullmatch(r"\d+(GTA|LTA|MTA|TA)\d*", code)
+    if m:
+        return _ARRAY_TYPES[m.group(1)]
+    if re.fullmatch(r"\d+[A-Z]+", code):
+        return "Multiple structures"
+    return f"Other ({code})"

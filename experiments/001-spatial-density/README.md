@@ -26,12 +26,67 @@ uv run fccasr build <snapshot-date>
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
+## Renderers
+
+A filterable tower map: owner search, status, structure type, height and state, with counts that update as you filter. Licensed transmitters on each structure are drawn as nominal beam wedges (azimuth and horizontal beamwidth at a fixed length you choose) and microwave links as lines. **Wedges are not coverage**: no power, terrain or propagation model is applied.
+
+```
+uv run fccasr render --serve                    # latest snapshot from local gold Parquet, at http://127.0.0.1:8001/
+uv run fccasr render --source bigquery --serve  # the same from BigQuery (needs an authenticated bq CLI)
+uv run fccasr render --source demo --serve      # synthetic national-scale data, labelled as such on the page
+uv run fccasr views                             # print the Data Studio view DDL; --execute runs it
+```
+
+### Publishing
+
+The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fccasr.dhk.io](https://fccasr.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
+
+```
+uv run fccasr publish             # render with real data, build data/pages/, check GitHub's size limits, print the push
+uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single commit, replacing the last publish
+```
+
+`publish` refuses synthetic data and any file over GitHub's 100 MB limit. Each publish replaces `gh-pages` with one fresh commit, so map data never accumulates in history.
+
+One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
+
+`render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+
+The filters combine: owner, status, structure type (grouped into towers, tower arrays, poles and masts, on buildings, and other structures), height, state, a radius round an address, and an area drawn on the map. Address search sends the typed text, and nothing else, to OpenStreetMap's [Nominatim](https://nominatim.org/) geocoder, whose [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows searches a person triggers at up to one a second with attribution; the page waits a second between searches and caches answers. The geocoder is one constant, `GEOCODER`, in `index.html`, so it can be swapped.
+
+Beam data comes from the FCC's ULS licence files (next section). Without them a real-data render shows structures only; the demo shows synthetic beams.
+
+## Licences and beams (ULS)
+
+The FCC's Universal Licensing System says what transmits from each structure: its antennas' bearings and beamwidths, frequencies and microwave paths. The licence pipeline runs alongside the ASR one, under `data/uls/`, and links each licensed site to an ASR structure by the registration number the licence cites, checked against distance.
+
+- **Bronze:** record types HD, EN, LO, AN, FR, PA and EM from the micro, cell, private and commercial land mobile and paging complete files, every field as text with lineage. Layouts are generated from the FCC's own table definitions (edition 2026-07-07), cited in `src/fccasr/uls/layouts.py`.
+- **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Individuals' names and every contact detail, and the HD demographic and qualification answers, stay only in bronze.
+- **Gold:** `uls_dim_licence`, `uls_bridge_structure_location` (with match quality and distance), `uls_fact_antenna_snapshot` and `uls_fact_microwave_path`.
+
+Build ASR first, because the licence gold reads ASR gold:
+
+```
+uv run fccasr acquire && uv run fccasr build <snapshot-date>
+uv run fccasr uls-acquire                 # real ULS complete files, via curl
+uv run fccasr uls-build <snapshot-date>   # bronze, silver, gold and data/uls/reports/<date>.json
+uv run fccasr uls-ddl --apply --execute   # BigQuery tables, prefixed uls_
+uv run fccasr uls-bq-load <snapshot-date> --execute
+uv run fccasr views --beams --execute     # v_beam_wedge and v_microwave_path for Data Studio
+uv run fccasr render --serve              # the map, now with beams
+```
+
+`uv run fccasr uls-sample && uv run fccasr uls-rebuild` tries it on synthetic data. Column descriptions: [`docs/uls-data-dictionary.md`](docs/uls-data-dictionary.md).
+
+For dashboards, `fccasr views` creates `fcc_asr.v_tower_map` in BigQuery: one row per structure at the latest snapshot with a `position` GEOGRAPHY, readable structure type and the filter fields, shaped for Data Studio's Google Maps chart (up to 1 million latitude/longitude bubbles, or 1 million GEOGRAPHY vertices per layer, per [Google's reference](https://docs.cloud.google.com/looker/docs/studio/google-maps-reference)). `fccasr views --beams` adds `v_beam_wedge` and `v_microwave_path`.
+
 ## Access and licence
 
 Bronze stays private because it holds owners' contact details. Silver and gold are published in BigQuery under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crediting the FCC as the source; details in [`bigquery/README.md`](bigquery/README.md#licence). The code is [MIT](LICENSE).
 
 ## Known limits
 
+- The licence pipeline was also written without the real files. Check `data/uls/reports/<date>.json` on the first run for link rates, duplicate keys and the service mix, and treat the BigQuery views as untested until they run.
 - Written without access to the real files (the build environment could not reach fcc.gov). The parser tolerates embedded line breaks, extra or missing trailing fields and non-UTF-8 bytes, and reports each in `data/reports/<date>.json`. The first real run should be checked against those counts.
 - The ownership backfill from the applications file assumes application statuses D, W, R and P never took effect. Verify on real data.
 - Status history has no backfill yet; the `HS` history wording needs inspecting first.

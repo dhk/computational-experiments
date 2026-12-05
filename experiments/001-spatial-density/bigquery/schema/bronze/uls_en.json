@@ -1,0 +1,224 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "entity_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."
+  },
+  {
+    "name": "licensee_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS licensee identifier"
+  },
+  {
+    "name": "entity_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name of the entity. In silver and gold, null when the licensee is an individual (applicant type I)."
+  },
+  {
+    "name": "first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. First name of an individual entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "mi",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Middle initial of an individual entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Last name of an individual entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name suffix of an individual entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "phone",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Phone number of the entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "fax",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Fax number of the entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "email",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Email address of the entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "street_address",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Street address of the entity. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. City of the entity's address."
+  },
+  {
+    "name": "state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. State of the entity's address."
+  },
+  {
+    "name": "zip_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ZIP code of the entity's address. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "po_box",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. PO box of the entity's address. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "attention_line",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Attention line of the entity's address. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "sgin",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. SGIN code"
+  },
+  {
+    "name": "frn",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC Registration Number of the entity."
+  },
+  {
+    "name": "applicant_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Applicant type, as filed. I is an individual; silver nulls the entity name of individuals."
+  },
+  {
+    "name": "applicant_type_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Applicant type described in words when the code is other."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date and time of the record's status, as filed."
+  },
+  {
+    "name": "lic_category_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licence category code"
+  },
+  {
+    "name": "linked_license_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS system identifier of a linked licence"
+  },
+  {
+    "name": "linked_callsign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of a linked licence"
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

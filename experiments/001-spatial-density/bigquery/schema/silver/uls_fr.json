@@ -1,0 +1,206 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "frequency_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Action code of the filing that last touched this frequency."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the antenna within its location."
+  },
+  {
+    "name": "class_station_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC class of station code"
+  },
+  {
+    "name": "op_altitude_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Operating altitude code"
+  },
+  {
+    "name": "frequency_assigned",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Assigned frequency, in MHz."
+  },
+  {
+    "name": "frequency_upper_band",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Upper edge of an assigned band"
+  },
+  {
+    "name": "frequency_carrier",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Carrier frequency"
+  },
+  {
+    "name": "time_begin_operations",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Start of operating hours"
+  },
+  {
+    "name": "time_end_operations",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "End of operating hours"
+  },
+  {
+    "name": "power_output",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Transmitter output power"
+  },
+  {
+    "name": "power_erp",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Effective radiated power"
+  },
+  {
+    "name": "tolerance",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Frequency tolerance"
+  },
+  {
+    "name": "frequency_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Frequency indicator"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Frequency status"
+  },
+  {
+    "name": "eirp",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Effective isotropic radiated power"
+  },
+  {
+    "name": "transmitter_make",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Transmitter manufacturer"
+  },
+  {
+    "name": "transmitter_model",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Transmitter model"
+  },
+  {
+    "name": "auto_transmitter_power_control",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Automatic transmitter power control indicator"
+  },
+  {
+    "name": "cnt_mobile_units",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of mobile units on the frequency."
+  },
+  {
+    "name": "cnt_mob_pagers",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pagers on the frequency."
+  },
+  {
+    "name": "freq_seq_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Sequence number of the frequency record"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "date_first_used",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date the frequency was first used"
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

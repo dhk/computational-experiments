@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from . import acquire, bigquery, pipeline, sample
+from .uls import acquire as uls_acquire
 
 HERE = Path(__file__).resolve().parents[2]  # experiments/001-spatial-density
 DEFAULT_DATA = HERE / "data"
@@ -68,6 +69,63 @@ def main(argv=None) -> None:
     pa_.add_argument("--revoke", action="store_true", help="remove public read instead")
     pa_.add_argument("--execute", action="store_true")
 
+    rn = sub.add_parser("render", help="write the tower map viewer and its data into a folder")
+    rn.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
+    rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
+                    help="gold Parquet under --data (default), the BigQuery gold dataset, or synthetic data")
+    rn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rn.add_argument("--dataset", default="fcc_asr")
+    rn.add_argument("--out", type=Path, help="default: <data>/site")
+    rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
+                    help="serve the folder over HTTP afterwards (default port 8001)")
+
+    pb = sub.add_parser("publish", help="render the map from real data and push it to GitHub Pages "
+                        "(the gh-pages branch); prints the push unless --execute")
+    pb.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
+    pb.add_argument("--source", choices=("parquet", "bigquery"), default="parquet")
+    pb.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    pb.add_argument("--dataset", default="fcc_asr")
+    pb.add_argument("--domain", default="fccasr.dhk.io",
+                    help="custom domain for the Pages site, written to CNAME (default fccasr.dhk.io); '' for none")
+    pb.add_argument("--execute", action="store_true", help="push to gh-pages; without it, build and print only")
+
+    vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
+    vw.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    vw.add_argument("--dataset", default="fcc_asr")
+    vw.add_argument("--beams", action="store_true",
+                    help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
+    vw.add_argument("--execute", action="store_true")
+
+    # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
+    ua = sub.add_parser("uls-acquire", help="download the complete FCC ULS licence zips into uls/raw/<date>/")
+    ua.add_argument("--snapshot-date", type=date.fromisoformat)
+    ua.add_argument("--families", default=",".join(uls_acquire.DEFAULT_FAMILIES),
+                    help="comma-separated, from: %(default)s")
+    ua.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
+    ur = sub.add_parser("uls-register", help="write a manifest for licence zips already placed in uls/raw/<date>/")
+    ur.add_argument("snapshot_date", type=date.fromisoformat)
+    sub.add_parser("uls-sample", help="write the synthetic ULS sample snapshots into uls/raw/")
+    for name, help_ in (("uls-build", "build ULS bronze, silver and gold for one snapshot (build ASR first)"),
+                        ("uls-rebuild", "rebuild every ULS layer from all raw ULS snapshots, oldest first")):
+        b = sub.add_parser(name, help=help_)
+        if name == "uls-build":
+            b.add_argument("snapshot_date", type=date.fromisoformat)
+        b.add_argument("--suppressions", type=Path, default=HERE / "data" / "uls_suppressions.csv")
+    ud = sub.add_parser("uls-ddl", help="regenerate bigquery/ddl/uls_*.sql, the ULS schema files and "
+                        "docs/uls-data-dictionary.md")
+    ud.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ud.add_argument("--apply", action="store_true", help="print (or with --execute run) the bq commands")
+    ud.add_argument("--execute", action="store_true")
+    ude = sub.add_parser("uls-describe", help="print (or with --execute run) bq update commands for ULS descriptions")
+    ude.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ude.add_argument("--layers", default="bronze,silver,gold")
+    ude.add_argument("--execute", action="store_true")
+    ul = sub.add_parser("uls-bq-load", help="print (or with --execute run) bq load commands for a ULS snapshot")
+    ul.add_argument("snapshot_date", type=date.fromisoformat)
+    ul.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ul.add_argument("--layers", default="bronze,silver,gold")
+    ul.add_argument("--execute", action="store_true")
+
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
@@ -99,9 +157,111 @@ def main(argv=None) -> None:
         bigquery.run(cmds, execute=args.execute)
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
+    elif args.cmd == "render":
+        from .render import site
+        out = args.out or args.data / "site"
+        towers, beams = _render_data(args)
+        for p in site.write_site(out, towers, beams):
+            print(p)
+        print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
+              f"{len(beams['path']['lat0'])} microwave paths")
+        if args.serve:
+            site.serve(out, args.serve)
+    elif args.cmd == "publish":
+        _publish(args)
+    elif args.cmd == "views":
+        from .render import views
+        bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)
+    elif args.cmd.startswith("uls-"):
+        _uls(args)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
 
 
+
+def _uls(args) -> None:
+    from .uls import bigquery as uls_bq, pipeline as uls_pipeline, sample as uls_sample
+    raw = uls_pipeline.paths(args.data)["raw"]
+    if args.cmd == "uls-acquire":
+        print(uls_acquire.acquire(raw, snapshot_date=args.snapshot_date,
+                                  families=tuple(args.families.split(",")), via=args.via))
+    elif args.cmd == "uls-register":
+        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date))
+    elif args.cmd == "uls-sample":
+        for p in uls_sample.write_sample(raw):
+            print(p)
+    elif args.cmd == "uls-build":
+        print(json.dumps(uls_pipeline.build_snapshot(args.data, args.snapshot_date, args.suppressions),
+                         indent=2, default=str))
+    elif args.cmd == "uls-rebuild":
+        print(json.dumps(uls_pipeline.rebuild(args.data, suppressions=args.suppressions), indent=2, default=str))
+    elif args.cmd == "uls-ddl":
+        if args.apply:
+            uls_bq.apply_ddl(project=args.project, execute=args.execute)
+        else:
+            for p in uls_bq.write_ddl(project=args.project):
+                print(p)
+    elif args.cmd == "uls-describe":
+        bigquery.run(uls_bq.describe_commands(args.project, tuple(args.layers.split(","))), execute=args.execute)
+    elif args.cmd == "uls-bq-load":
+        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project,
+                                          tuple(args.layers.split(","))), execute=args.execute)
+
+
 if __name__ == "__main__":
     main()
+
+
+def _render_data(args) -> tuple[dict, dict]:
+    """The towers and beams payloads for ``render`` and ``publish``."""
+    from .render import data as rdata
+    from .render import demo
+    if args.source == "demo":
+        towers = rdata.pack_towers(demo.towers(), demo.DEMO_SNAPSHOT, "synthetic sample", synthetic=True)
+        return towers, demo.beams(towers)
+    if args.source == "parquet":
+        tbl = rdata.towers_from_parquet(args.data / "gold", args.snapshot_date)
+        where = "ASR gold Parquet"  # no local path: this label is published with the data
+    else:
+        tbl = rdata.towers_from_bigquery(args.project, args.dataset, args.snapshot_date)
+        where = f"BigQuery {args.project}.{args.dataset}"
+    snap = args.snapshot_date or (max(tbl.column("snapshot_date").to_pylist())
+                                  if "snapshot_date" in tbl.column_names else None)
+    towers = rdata.pack_towers(tbl, snap, where)
+    beams = rdata.empty_beams()
+    uls_gold = args.data / "uls" / "gold"
+    if args.source == "parquet" and (uls_gold / "uls_fact_antenna_snapshot.parquet").exists():
+        ants, paths_ = rdata.beams_from_parquet(uls_gold)
+        beams = rdata.pack_beams(ants, paths_, towers, "ULS gold Parquet")
+    elif args.source == "bigquery":
+        try:
+            ants, paths_ = rdata.beams_from_bigquery(args.project, args.dataset)
+            beams = rdata.pack_beams(ants, paths_, towers, f"BigQuery {args.project}.{args.dataset}")
+        except Exception as exc:  # noqa: BLE001 - the ULS tables may not be loaded yet
+            print(f"no beams from BigQuery ({exc.__class__.__name__}); drawing towers only")
+    return towers, beams
+
+
+def _publish(args) -> None:
+    from .render import publish, site
+    towers, beams = _render_data(args)
+    if towers["meta"].get("synthetic"):
+        raise SystemExit("refusing to publish synthetic data")
+    domain = args.domain or None
+    canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
+    site_dir, pages_dir = args.data / "site", args.data / "pages"
+    site.write_site(site_dir, towers, beams, canonical=canonical)
+    files = publish.build_pages(site_dir, pages_dir, domain)
+    for name, size in files:
+        print(f"{size / 1048576:10.1f} MB  {name}")
+    print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
+          f"{len(beams['path']['lat0'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
+    errors, warnings = publish.check_sizes(files)
+    for w in warnings:
+        print("warning:", w)
+    if errors:
+        raise SystemExit("not publishing: " + "; ".join(errors))
+    repo = Path(__file__).resolve().parents[4]
+    publish.push(pages_dir, repo, f"Publish the tower map, FCC snapshot {towers['meta']['snapshot_date']}",
+                 execute=args.execute)
+

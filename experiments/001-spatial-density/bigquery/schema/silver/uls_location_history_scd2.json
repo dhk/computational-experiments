@@ -1,0 +1,116 @@
+[
+  {
+    "name": "uls_location_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of one version of a location."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "location_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Location type code"
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude from the filed degrees, minutes and seconds (south negative)."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude from the filed degrees, minutes and seconds (west negative)."
+  },
+  {
+    "name": "asr_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."
+  },
+  {
+    "name": "ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation at the site"
+  },
+  {
+    "name": "height_of_support_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the supporting structure"
+  },
+  {
+    "name": "overall_height_of_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height of the structure including appurtenances"
+  },
+  {
+    "name": "structure_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."
+  },
+  {
+    "name": "location_state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "State of the site."
+  },
+  {
+    "name": "location_county",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "County of the site."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "attr_hash",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Hash of the tracked attributes. A new version opens when it changes."
+  },
+  {
+    "name": "valid_from",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date."
+  },
+  {
+    "name": "valid_to",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was no longer seen (exclusive). Null while current."
+  },
+  {
+    "name": "is_current",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True for the version in force in the latest snapshot."
+  },
+  {
+    "name": "history_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Where the version came from: observed (seen in a weekly snapshot) or backfill_application (rebuilt from past applications, before the first snapshot)."
+  }
+]
