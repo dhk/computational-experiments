@@ -2,7 +2,7 @@
 
 Research specification: [Open Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3). Tracking issue: #2.
 
-This directory currently holds the data pipeline for the experiment's point corpus, the FCC Antenna Structure Registration (ASR) database. The density experiment itself comes next.
+This directory holds the data pipeline for the experiment's point corpus, the FCC Antenna Structure Registration (ASR) database, and the density methods compared on it.
 
 ## Data pipeline
 
@@ -25,6 +25,19 @@ uv run fccasr build <snapshot-date>
 `acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date>`; use the files' own date (`curl -R` keeps it), not the download date.
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
+
+## Grid overlays and comparators
+
+The reference method and its comparators, as the specification defines them: overlapping square windows 100, 10 and 3 miles wide at half-width stride (twelve memberships per point), plain grids at the same widths, native H3 cells, H3 k=1 neighbourhoods, and K-means and MiniBatch K-means. All are built on the contiguous-US corpus in an equal-area plane (EPSG:5070, miles), incremental counts are checked against a full recount under a simulated update stream, and every method is scored on a common fixed-area objective. Choices and definitions: [`docs/design/001-grid-overlays.md`](docs/design/001-grid-overlays.md).
+
+```
+uv sync --extra dev --extra density
+uv run fccasr density                          # from local gold Parquet; writes results/<snapshot>/grid-overlays.{md,json}
+uv run fccasr density --source bigquery        # from the published fcc_asr dataset
+uv run fccasr density --source pack --pack towers.json   # from the published map's data
+```
+
+First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md). Timings there come from a development container, not the controlled benchmark the specification calls for.
 
 ## Renderers
 

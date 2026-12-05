@@ -96,6 +96,21 @@ def main(argv=None) -> None:
                     help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
     vw.add_argument("--execute", action="store_true")
 
+    dn = sub.add_parser("density", help="build the overlapping windows and every comparator on the corpus, "
+                        "replay an update stream and score them (needs: uv sync --extra density)")
+    dn.add_argument("--source", choices=("parquet", "bigquery", "pack"), default="parquet",
+                    help="gold Parquet under --data (default), BigQuery, or a towers.json from render/publish")
+    dn.add_argument("--pack", type=Path, help="towers.json path, with --source pack")
+    dn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    dn.add_argument("--dataset", default="fcc_asr")
+    dn.add_argument("--snapshot-date", type=date.fromisoformat)
+    dn.add_argument("--out", type=Path, help="results folder (default: results/<snapshot-date>)")
+    dn.add_argument("--seed", type=int, default=1)
+    dn.add_argument("--stream-ops", type=int, default=20000)
+    dn.add_argument("--k", default=None, help="comma-separated K-means k values (default: the sweep in clusters.py)")
+    dn.add_argument("--full-kmeans-max-k", type=int, default=3000,
+                    help="largest k for full K-means; MiniBatch runs every k (default: %(default)s)")
+
     # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
     ua = sub.add_parser("uls-acquire", help="download the complete FCC ULS licence zips into uls/raw/<date>/")
     ua.add_argument("--snapshot-date", type=date.fromisoformat)
@@ -172,6 +187,8 @@ def main(argv=None) -> None:
     elif args.cmd == "views":
         from .render import views
         bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)
+    elif args.cmd == "density":
+        _density(args)
     elif args.cmd.startswith("uls-"):
         _uls(args)
     elif args.cmd == "bq-public":
@@ -210,6 +227,17 @@ def _uls(args) -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def _density(args) -> None:
+    from .density import clusters, corpus, run
+    c = corpus.load(args.source, data_root=args.data, pack=args.pack, project_id=args.project,
+                    dataset=args.dataset, snapshot_date=args.snapshot_date)
+    out = args.out or HERE / "results" / (c.snapshot_date or "undated")
+    ks = tuple(int(k) for k in args.k.split(",")) if args.k else clusters.K_SWEEP
+    r = run.run(c, out, seed=args.seed, stream_ops=args.stream_ops, k_sweep=ks,
+                full_kmeans_max_k=args.full_kmeans_max_k)
+    print(f"{r['corpus']['points']:,} points, {r['total_seconds']:.0f} s; wrote {out}/grid-overlays.md and .json")
 
 
 def _render_data(args) -> tuple[dict, dict]:
