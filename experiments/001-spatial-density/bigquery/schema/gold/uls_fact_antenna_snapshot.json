@@ -1,0 +1,182 @@
+[
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "snapshot_date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "snapshot_date as an integer YYYYMMDD, to join dim_date."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "licence_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the licence version in force at the snapshot (uls_dim_licence)."
+  },
+  {
+    "name": "service_group",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Service group from the FCC file the licence came from."
+  },
+  {
+    "name": "radio_service_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC radio service code of the licence."
+  },
+  {
+    "name": "license_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Licence status code. A is active; other codes cover cancelled, expired and terminated licences."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the antenna within its location."
+  },
+  {
+    "name": "antenna_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the antenna version in force at the snapshot."
+  },
+  {
+    "name": "structure_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the structure (a hash of the registration number)."
+  },
+  {
+    "name": "asr_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."
+  },
+  {
+    "name": "match_quality",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Evidence for the structure link; see uls_bridge_structure_location."
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude of the antenna's location."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude of the antenna's location."
+  },
+  {
+    "name": "antenna_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna type code, as filed (for example transmit or receive)."
+  },
+  {
+    "name": "azimuth",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Direction the antenna points, in degrees clockwise from true north, as filed."
+  },
+  {
+    "name": "beamwidth",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Horizontal beamwidth of the main lobe, in degrees, as filed."
+  },
+  {
+    "name": "tilt",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Antenna tilt in degrees"
+  },
+  {
+    "name": "gain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Antenna gain"
+  },
+  {
+    "name": "height_to_tip",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the antenna's tip above ground"
+  },
+  {
+    "name": "height_to_center_raat",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the antenna's centre of radiation above ground"
+  },
+  {
+    "name": "polarization_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Polarisation code"
+  },
+  {
+    "name": "path_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the microwave path within the licence."
+  },
+  {
+    "name": "frequency_min_mhz",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Lowest assigned frequency on the antenna"
+  },
+  {
+    "name": "frequency_max_mhz",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Highest assigned frequency or band edge on the antenna"
+  },
+  {
+    "name": "frequency_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of frequency records on the antenna."
+  },
+  {
+    "name": "max_erp_w",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Highest effective radiated power filed for the antenna or its frequencies, in watts."
+  },
+  {
+    "name": "max_eirp_dbm",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Highest EIRP filed for the antenna's frequencies"
+  }
+]

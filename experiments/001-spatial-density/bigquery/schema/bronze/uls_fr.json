@@ -1,0 +1,224 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "frequency_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Action code of the filing that last touched this frequency."
+  },
+  {
+    "name": "location_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "antenna_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the antenna within its location."
+  },
+  {
+    "name": "class_station_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC class of station code"
+  },
+  {
+    "name": "op_altitude_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Operating altitude code"
+  },
+  {
+    "name": "frequency_assigned",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Assigned frequency, in MHz."
+  },
+  {
+    "name": "frequency_upper_band",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Upper edge of an assigned band"
+  },
+  {
+    "name": "frequency_carrier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Carrier frequency"
+  },
+  {
+    "name": "time_begin_operations",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Start of operating hours"
+  },
+  {
+    "name": "time_end_operations",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. End of operating hours"
+  },
+  {
+    "name": "power_output",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Transmitter output power"
+  },
+  {
+    "name": "power_erp",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Effective radiated power"
+  },
+  {
+    "name": "tolerance",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Frequency tolerance"
+  },
+  {
+    "name": "frequency_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Frequency indicator"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Frequency status"
+  },
+  {
+    "name": "eirp",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Effective isotropic radiated power"
+  },
+  {
+    "name": "transmitter_make",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Transmitter manufacturer"
+  },
+  {
+    "name": "transmitter_model",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Transmitter model"
+  },
+  {
+    "name": "auto_transmitter_power_control",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Automatic transmitter power control indicator"
+  },
+  {
+    "name": "cnt_mobile_units",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of mobile units on the frequency."
+  },
+  {
+    "name": "cnt_mob_pagers",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of pagers on the frequency."
+  },
+  {
+    "name": "freq_seq_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Sequence number of the frequency record"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date and time of the record's status, as filed."
+  },
+  {
+    "name": "date_first_used",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date the frequency was first used"
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

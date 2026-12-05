@@ -1,0 +1,254 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "antenna_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Action code of the filing that last touched this antenna."
+  },
+  {
+    "name": "antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the antenna within its location."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "receive_zone_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Receive zone code"
+  },
+  {
+    "name": "antenna_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna type code, as filed (for example transmit or receive)."
+  },
+  {
+    "name": "height_to_tip",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the antenna's tip above ground"
+  },
+  {
+    "name": "height_to_center_raat",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the antenna's centre of radiation above ground"
+  },
+  {
+    "name": "antenna_make",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna manufacturer"
+  },
+  {
+    "name": "antenna_model",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna model"
+  },
+  {
+    "name": "tilt",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Antenna tilt in degrees"
+  },
+  {
+    "name": "polarization_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Polarisation code"
+  },
+  {
+    "name": "beamwidth",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Horizontal beamwidth of the main lobe, in degrees, as filed."
+  },
+  {
+    "name": "gain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Antenna gain"
+  },
+  {
+    "name": "azimuth",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Direction the antenna points, in degrees clockwise from true north, as filed."
+  },
+  {
+    "name": "height_above_avg_terrain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Antenna height above average terrain"
+  },
+  {
+    "name": "diversity_height",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of a diversity antenna"
+  },
+  {
+    "name": "diversity_gain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Gain of a diversity antenna"
+  },
+  {
+    "name": "diversity_beam",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Beamwidth of a diversity antenna"
+  },
+  {
+    "name": "reflector_height",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of a passive reflector"
+  },
+  {
+    "name": "reflector_width",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Width of a passive reflector"
+  },
+  {
+    "name": "reflector_separation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Separation of a passive reflector"
+  },
+  {
+    "name": "repeater_seq_num",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Sequence number of a passive repeater"
+  },
+  {
+    "name": "back_to_back_tx_dish_gain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Transmit dish gain of a back-to-back passive repeater"
+  },
+  {
+    "name": "back_to_back_rx_dish_gain",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Receive dish gain of a back-to-back passive repeater"
+  },
+  {
+    "name": "location_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name given to the location in the filing."
+  },
+  {
+    "name": "passive_repeater_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Identifier of a passive repeater"
+  },
+  {
+    "name": "alternative_cgsa_method",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Alternative cellular service area method indicator"
+  },
+  {
+    "name": "path_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the microwave path within the licence."
+  },
+  {
+    "name": "line_loss",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Transmission line loss"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "psd_nonpsd_methodology",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Power spectral density methodology"
+  },
+  {
+    "name": "maximum_erp",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Maximum effective radiated power for the antenna, as filed (watts)."
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

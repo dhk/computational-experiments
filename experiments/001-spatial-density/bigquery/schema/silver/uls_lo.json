@@ -1,0 +1,350 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "location_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Action code of the filing that last touched this location."
+  },
+  {
+    "name": "location_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Location type code"
+  },
+  {
+    "name": "location_class_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Location class code"
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "site_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Site status code"
+  },
+  {
+    "name": "corresponding_fixed_location",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the fixed location this location corresponds to"
+  },
+  {
+    "name": "location_address",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Street address of the site"
+  },
+  {
+    "name": "location_city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the site."
+  },
+  {
+    "name": "location_county",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "County of the site."
+  },
+  {
+    "name": "location_state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "State of the site."
+  },
+  {
+    "name": "radius_of_operation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Radius of operation for an area location"
+  },
+  {
+    "name": "area_of_operation_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Area of operation code"
+  },
+  {
+    "name": "clearance_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Clearance indicator"
+  },
+  {
+    "name": "ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation at the site"
+  },
+  {
+    "name": "lat_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Latitude degrees of the site."
+  },
+  {
+    "name": "lat_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Latitude minutes of the site."
+  },
+  {
+    "name": "lat_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Latitude seconds of the site"
+  },
+  {
+    "name": "lat_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "N or S."
+  },
+  {
+    "name": "long_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Longitude degrees of the site."
+  },
+  {
+    "name": "long_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Longitude minutes of the site."
+  },
+  {
+    "name": "long_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Longitude seconds of the site"
+  },
+  {
+    "name": "long_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "E or W."
+  },
+  {
+    "name": "max_lat_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Latitude degrees of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Latitude minutes of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Latitude seconds of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "N or S"
+  },
+  {
+    "name": "max_long_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Longitude degrees of the far corner of an area location."
+  },
+  {
+    "name": "max_long_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Longitude minutes of the far corner of an area location."
+  },
+  {
+    "name": "max_long_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Longitude seconds of the far corner of an area location."
+  },
+  {
+    "name": "max_long_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "E or W"
+  },
+  {
+    "name": "nepa",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Environmental (NEPA) indicator"
+  },
+  {
+    "name": "quiet_zone_notification_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date a radio quiet zone was notified"
+  },
+  {
+    "name": "tower_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ASR registration number of the structure the site is on"
+  },
+  {
+    "name": "height_of_support_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the supporting structure"
+  },
+  {
+    "name": "overall_height_of_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height of the structure including appurtenances"
+  },
+  {
+    "name": "structure_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."
+  },
+  {
+    "name": "airport_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Nearby airport identifier"
+  },
+  {
+    "name": "location_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name given to the location in the filing."
+  },
+  {
+    "name": "units_hand_held",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of hand-held units at the location."
+  },
+  {
+    "name": "units_mobile",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of mobile units at the location."
+  },
+  {
+    "name": "units_temp_fixed",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of temporary fixed units at the location."
+  },
+  {
+    "name": "units_aircraft",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of aircraft units at the location."
+  },
+  {
+    "name": "units_itinerant",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of itinerant units at the location."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "earth_agree",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Earth station agreement indicator"
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude from the filed degrees, minutes and seconds (south negative)."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude from the filed degrees, minutes and seconds (west negative)."
+  },
+  {
+    "name": "asr_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

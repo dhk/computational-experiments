@@ -1,0 +1,260 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "license_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Licence status code. A is active; other codes cover cancelled, expired and terminated licences."
+  },
+  {
+    "name": "radio_service_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC radio service code of the licence."
+  },
+  {
+    "name": "grant_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the licence was granted."
+  },
+  {
+    "name": "expired_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the licence expires or expired."
+  },
+  {
+    "name": "cancellation_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the licence was cancelled"
+  },
+  {
+    "name": "eligibility_rule_num",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Rule section under which the licensee is eligible"
+  },
+  {
+    "name": "applicant_type_code_reserved",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field applicant_type_code_reserved (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "involved_reserved",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field involved_reserved (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "common_carrier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field common_carrier (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "non_common_carrier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field non_common_carrier (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "private_comm",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field private_comm (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "fixed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field fixed (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "mobile",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field mobile (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "radiolocation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field radiolocation (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "satellite",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field satellite (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "developmental_or_sta",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field developmental_or_sta (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "interconnected_service",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field interconnected_service (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "effective_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Effective date of the licence's latest action."
+  },
+  {
+    "name": "last_action_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the latest action on the licence."
+  },
+  {
+    "name": "auction_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC auction number"
+  },
+  {
+    "name": "reg_stat_broad_serv",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field reg_stat_broad_serv (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "band_manager",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field band_manager (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "type_serv_broad_serv",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field type_serv_broad_serv (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "alien_ruling",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field alien_ruling (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "licensee_name_change",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field licensee_name_change (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "whitespace_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field whitespace_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "additional_cert_choice",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field additional_cert_choice (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "additional_cert_answer",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field additional_cert_answer (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "discontinuation_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field discontinuation_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "regulatory_compliance_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field regulatory_compliance_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "eligibility_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field eligibility_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "transition_plan_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field transition_plan_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "return_spectrum_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field return_spectrum_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "payment_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC ULS HD field payment_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

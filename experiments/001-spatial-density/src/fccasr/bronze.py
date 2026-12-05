@@ -34,8 +34,8 @@ LINEAGE = ("snapshot_date", "_source_family", "_source_member", "_source_sha256"
 SUPPRESSION_KEYS = ("unique_system_identifier", "registration_number", "faa_study_number")
 
 
-def bronze_schema(record_type: str) -> pa.Schema:
-    fields = [pa.field(f.name, pa.string()) for f in LAYOUTS[record_type]]
+def bronze_schema(record_type: str, layout=None) -> pa.Schema:
+    fields = [pa.field(f.name, pa.string()) for f in (layout or LAYOUTS[record_type])]
     fields += [
         pa.field("snapshot_date", pa.date32(), nullable=False),
         pa.field("_source_family", pa.string(), nullable=False),
@@ -54,14 +54,14 @@ class Suppressions:
     values: dict[str, set[str]] = field(default_factory=lambda: {k: set() for k in SUPPRESSION_KEYS})
 
     @classmethod
-    def load(cls, path: Path | None) -> "Suppressions":
-        s = cls()
+    def load(cls, path: Path | None, keys=SUPPRESSION_KEYS) -> "Suppressions":
+        s = cls({k: set() for k in keys})
         if path and Path(path).exists():
             with open(path, newline="") as fh:
                 for row in csv.DictReader(fh):
                     key, value = row["key"].strip(), row["value"].strip()
                     if key not in s.values:
-                        raise ValueError(f"unknown suppression key {key!r}; use one of {SUPPRESSION_KEYS}")
+                        raise ValueError(f"unknown suppression key {key!r}; use one of {tuple(keys)}")
                     s.values[key].add(value)
         return s
 
@@ -106,10 +106,11 @@ def split_record(text: str, n_fields: int) -> tuple[list[str | None], int, str |
 
 
 def write_member(member_lines, family: str, record_type: str, snapshot_date: date,
-                 source_sha256: str | None, out_path: Path, suppressions: Suppressions) -> dict:
-    layout = LAYOUTS[record_type]
+                 source_sha256: str | None, out_path: Path, suppressions: Suppressions,
+                 layout=None) -> dict:
+    layout = layout or LAYOUTS[record_type]
     names = [f.name for f in layout]
-    schema = bronze_schema(record_type)
+    schema = bronze_schema(record_type, layout)
     stats = {"rows": 0, "suppressed": 0, "short_rows": 0, "long_rows": 0,
              "continuation_lines": 0, "orphan_lines": 0, "latin1_lines": 0}
     out_path.parent.mkdir(parents=True, exist_ok=True)
