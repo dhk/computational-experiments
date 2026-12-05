@@ -114,6 +114,33 @@ def test_asr_number_normalised_to_seven_digits():
         assert got == want, raw
 
 
+def test_not_applicable_tower_numbers_are_null_and_not_rejected(sql):
+    con = duckdb.connect()
+    expr = silver.NOT_APPLICABLE.format(col="x")
+    cases = {"N/A": True, "NA": True, "n/a": True, " N / A ": True, "N.A.": True,
+             "12345678": False, "1000001": False, "NAB": False, "": False}
+    for raw, want in cases.items():
+        assert con.execute(f"select {expr} from (select ?::varchar as x)", [raw]).fetchone()[0] is want, raw
+    rows = sql(f"select tower_registration_number, asr_registration_number from '$silver/uls_lo/{LAST}/data.parquet' "
+               "where unique_system_identifier = 5002 and location_number = 1")
+    assert rows == [(None, None)]
+    assert sql(f"select count(*) from '$silver/uls_rejects/{LAST}/data.parquet' "
+               "where column_name = 'tower_registration_number'")[0][0] == 0
+
+
+def test_timestamps_with_fractional_seconds_parse(sql):
+    con = duckdb.connect()
+    expr = silver.typed_expr(next(f for f in LAYOUTS["EM"] if f.name == "status_date"))
+    for raw in ("2006-06-23 14:59:05.186", "2025-01-18 15:08:05.373", "2006-06-23 14:59:05",
+                "06/23/2006 14:59:05.1", "06/23/2006"):
+        assert con.execute(f"select {expr} from (select ?::varchar as status_date)", [raw]).fetchone()[0], raw
+    rows = sql(f"select cast(status_date as varchar) from '$silver/uls_em/{LAST}/data.parquet' "
+               "where unique_system_identifier = 5001")
+    assert rows == [("2006-06-23 14:59:05.186",)]
+    assert sql(f"select count(*) from '$silver/uls_rejects/{LAST}/data.parquet' "
+               "where column_name = 'status_date'")[0][0] == 0
+
+
 def test_scd2_tracks_a_turned_antenna_and_a_cancelled_licence(sql):
     rows = sql("select azimuth, valid_from, valid_to from '$silver/uls_antenna_history_scd2.parquet' "
                "where unique_system_identifier = 5001 and location_number = 1 order by valid_from")

@@ -276,7 +276,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.uls_lo` (
   `max_long_direction` STRING OPTIONS (description = "As delivered, text. E or W"),
   `nepa` STRING OPTIONS (description = "As delivered, text. Environmental (NEPA) indicator"),
   `quiet_zone_notification_date` STRING OPTIONS (description = "As delivered, text, a date as mm/dd/yyyy. Date a radio quiet zone was notified"),
-  `tower_registration_number` STRING OPTIONS (description = "As delivered, text. ASR registration number of the structure the site is on"),
+  `tower_registration_number` STRING OPTIONS (description = "As delivered, text. ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null."),
   `height_of_support_structure` STRING OPTIONS (description = "As delivered, text. Height of the supporting structure"),
   `overall_height_of_structure` STRING OPTIONS (description = "As delivered, text. Overall height of the structure including appurtenances"),
   `structure_type` STRING OPTIONS (description = "As delivered, text. FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."),
