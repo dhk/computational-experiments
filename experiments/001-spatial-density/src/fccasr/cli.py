@@ -110,6 +110,9 @@ def main(argv=None) -> None:
     dn.add_argument("--k", default=None, help="comma-separated K-means k values (default: the sweep in clusters.py)")
     dn.add_argument("--full-kmeans-max-k", type=int, default=3000,
                     help="largest k for full K-means; MiniBatch runs every k (default: %(default)s)")
+    dn.add_argument("--squares", choices=("north-up", "plane"), default="north-up",
+                    help="north-up cells along meridians and parallels (default), or the first run's squares "
+                         "on the Albers plane, to reproduce the 2026-11-29 results")
 
     dq = sub.add_parser("density-bq", help="print (or with --execute run) the bq commands that load the grid "
                         "cells written by `density` and create the v_grid_cells view")
@@ -183,7 +186,8 @@ def main(argv=None) -> None:
         from .render import site
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
-        for p in site.write_site(out, towers, beams, grids=_grids_for(args, towers)):
+        grids, grid_cells = _grids_for(args, towers)
+        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells):
             print(p)
         print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
               f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
@@ -250,25 +254,32 @@ def _density(args) -> None:
     ks = tuple(int(k) for k in args.k.split(",")) if args.k else clusters.K_SWEEP
     grids_dir = args.data / "density" / (c.snapshot_date or "undated")
     r = run.run(c, out, seed=args.seed, stream_ops=args.stream_ops, k_sweep=ks,
-                full_kmeans_max_k=args.full_kmeans_max_k, data_dir=grids_dir)
+                full_kmeans_max_k=args.full_kmeans_max_k, data_dir=grids_dir,
+                frame="plane" if args.squares == "plane" else "geo")
     print(f"{r['corpus']['points']:,} points, {r['total_seconds']:.0f} s; wrote {out}/grid-overlays.md and .json")
     e = r["exports"]
     print(f"grids: {grids_dir}/grid_cells.parquet ({e['grid_cells.parquet']['rows']:,} cells), "
-          f"grids.json for the map ({e['grids.json']['bytes'] / 1048576:.1f} MB); "
+          f"grids.json for the map ({e['grids.json']['bytes'] / 1048576:.1f} MB) and every cell of "
+          f"{len(e['grids/']['layers'])} layers in grids/ ({e['grids/']['bytes'] / 1048576:.1f} MB); "
           "`fccasr render` picks it up, `fccasr density-bq` loads the cells to BigQuery")
 
 
-def _grids_for(args, towers: dict) -> dict | None:
-    """The density grid layer for this snapshot: from a local `fccasr density` run if there is one,
-    otherwise the copy committed under results/<snapshot>/."""
+def _grids_for(args, towers: dict) -> tuple[dict | None, dict]:
+    """The density grid layer for this snapshot, and every cell of its north-up square layers: from a
+    local `fccasr density` run if there is one, otherwise the copy committed under results/<snapshot>/."""
+    from .density import export
     snap = towers["meta"].get("snapshot_date")
     if towers["meta"].get("synthetic") or not snap:
-        return None
+        return None, {}
     for p in (args.data / "density" / snap / "grids.json", HERE / "results" / snap / "grids.json"):
         if p.exists():
-            print(f"grid layer: {p}")
-            return json.loads(p.read_text())
-    return None
+            grids = json.loads(p.read_text())
+            cells = export.read_all_cells(p.parent / "grids")
+            note = "" if grids.get("meta", {}).get("squares") else \
+                " (squares on the Albers plane, drawn tilted; rerun `fccasr density` for north-up squares)"
+            print(f"grid layer: {p}, all cells for {len(cells)} layers{note}")
+            return grids, cells
+    return None, {}
 
 
 def _print_left_out(beams: dict) -> None:
@@ -316,7 +327,8 @@ def _publish(args) -> None:
     domain = args.domain or None
     canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
     site_dir, pages_dir = args.data / "site", args.data / "pages"
-    site.write_site(site_dir, towers, beams, canonical=canonical, grids=_grids_for(args, towers))
+    grids, grid_cells = _grids_for(args, towers)
+    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells)
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")

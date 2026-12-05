@@ -1,6 +1,6 @@
 # Experiment 001: grid overlays and the first comparison
 
-Status: first implementation, 2026-12-05. Specification: [Open Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3). Code: `src/fccasr/density/`. Command: `uv run fccasr density`.
+Status: first implementation, 2026-12-05; north-up squares the same day (issue #28). Specification: [Open Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3). Code: `src/fccasr/density/`. Command: `uv run fccasr density`.
 
 This note records the choices the specification leaves open, so the results can be read and reproduced. Each is a default that can change; the results file records the settings it ran with.
 
@@ -13,9 +13,15 @@ This note records the choices the specification leaves open, so the results can 
 
 ## Reference windows
 
-Widths 100, 10 and 3 miles at stride half the width. Window `(i, j)` covers the half-open square `[i·s, i·s + 2s) × [j·s, j·s + 2s)`, so a point on a stride line belongs to the windows that start there. Each point belongs to four windows per scale, twelve in all. Inserts and deletes change exactly twelve counters; a relocation changes at most twenty-four, fewer when the old and new positions share windows. Both bounds are checked in the tests and on the update stream.
+Widths 100, 10 and 3 miles at stride half the width. Each point belongs to four windows per scale, twelve in all. Inserts and deletes change exactly twelve counters; a relocation changes at most twenty-four, fewer when the old and new positions share windows. Both bounds are checked in the tests and on the update stream. The plain grid uses the same widths with stride equal to width.
 
-The plain grid uses the same widths with stride equal to width.
+**North-up squares (the default since issue #28).** The first run's squares sat on the Albers plane, so the map drew them turned by the projection's meridian convergence: about 0° near 96°W, 9.5° at Miami, 15° at Boston and 16° at San Francisco and Seattle (pyproj `get_factors`). Rotating the drawing would have broken the match between outlines and counts, so the cells themselves changed:
+
+- Rows are bands of meridian arc on GRS80, the NAD83 ellipsoid: window row `j` covers `[j·s, j·s + w)` miles north of the equator, so every row is exactly `w` miles tall on the ground. Band edges are tabulated once as latitudes (Snyder 1987, eqs. 3-21 and 3-26), and points are assigned by comparing against that table, so the edges a point is counted by and the edges the map draws are the same numbers.
+- Within a row, column `i` covers longitudes from `96°W + i·sλ` for `w/s` strides, where `sλ` is `s` miles of the row's middle parallel. A cell is `w` miles wide along its middle and within 0.01% of `w²` in area at 100 miles (pyproj `Geod.polygon_area_perimeter`), closer to nominal on the ground than the Albers squares, whose sides were 98.6 to 101.4 miles.
+- The price is that columns in neighbouring rows do not line up, so overlapping windows tile like bricks. A point still falls in two rows and two columns in each: four windows per scale.
+- The common objective below still scores every method with squares on the plane, as before, using each cell's centre projected to the plane, like the H3 centres.
+- `fccasr density --squares plane` runs the first implementation's squares, to reproduce the 2026-11-29 results.
 
 ## Comparators
 
@@ -39,7 +45,7 @@ The corpus has one snapshot, so `fact_registration_change` is empty and there ar
 
 ## Outputs
 
-Each run writes `grid_cells.parquet`, every occupied cell of every layout (1,235,654 rows, about 120 MB, for 2026-11-29), and `grids.json` for the map. The table's `rank` is a dense rank by count within a layout, and `for_widths_mi` names the window widths an H3 layout is a comparator for. Outlines are densified (8 points per edge for squares 50 miles or wider) before they are taken back to latitude and longitude, so a 100-mile square keeps its true curved shape. The map shows the densest 4,000 cells of each layout rather than all of them, to keep the page near 4.5 MB; the outlined cells are the 10 most distinct by the same 25% overlap rule as the comparison. H3 neighbourhoods are in the table but not on the map, because 7-cell disks at the same resolution overlap and read as noise.
+Each run writes `grid_cells.parquet`, every occupied cell of every layout (1,235,654 rows, about 120 MB, for 2026-11-29), and `grids.json` for the map. The table's `rank` is a dense rank by count within a layout, and `for_widths_mi` names the window widths an H3 layout is a comparator for. Outlines are densified (8 points per edge for squares 50 miles or wider), so a north-up cell's east–west edges follow their parallel in a BigQuery GEOGRAPHY rather than a geodesic bowed towards the pole. The map's `grids.json` holds the densest 4,000 cells of each layout; north-up square layers carry each cell's row and column, and the page rebuilds the outline with the same geometry (a test checks the page's JavaScript against Python). Every occupied cell of the six square layouts goes in `grids/<layout>.json`, which the map loads only when "Every cell" is ticked: about 6 MB in all, 0.7 MB gzipped, on 200,000 synthetic structures. The map also has an opacity slider and a minimum count per cell; with every cell on and a minimum of 0 it outlines the empty cells in view. The outlined cells are the 10 most distinct by the same 25% overlap rule as the comparison. H3 neighbourhoods are in the table but not on the map, because 7-cell disks at the same resolution overlap and read as noise.
 
 ## Not yet done
 

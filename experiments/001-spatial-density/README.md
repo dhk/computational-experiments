@@ -28,22 +28,24 @@ BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
 ## Grid overlays and comparators
 
-The reference method and its comparators, as the specification defines them: overlapping square windows 100, 10 and 3 miles wide at half-width stride (twelve memberships per point), plain grids at the same widths, native H3 cells, H3 k=1 neighbourhoods, and K-means and MiniBatch K-means. All are built on the contiguous-US corpus in an equal-area plane (EPSG:5070, miles), incremental counts are checked against a full recount under a simulated update stream, and every method is scored on a common fixed-area objective. Choices and definitions: [`docs/design/001-grid-overlays.md`](docs/design/001-grid-overlays.md).
+The reference method and its comparators, as the specification defines them: overlapping square windows 100, 10 and 3 miles wide at half-width stride (twelve memberships per point), plain grids at the same widths, native H3 cells, H3 k=1 neighbourhoods, and K-means and MiniBatch K-means. All are built on the contiguous-US corpus; the squares run north–south and east–west and are exactly their width tall on the ground, and the common objective and K-means work in an equal-area plane (EPSG:5070, miles). Incremental counts are checked against a full recount under a simulated update stream, and every method is scored on a common fixed-area objective. Choices and definitions: [`docs/design/001-grid-overlays.md`](docs/design/001-grid-overlays.md).
 
 ```
 uv sync --extra dev --extra density
 uv run fccasr density                          # from local gold Parquet; writes results/<snapshot>/grid-overlays.{md,json}
 uv run fccasr density --source bigquery        # from the published fcc_asr dataset
 uv run fccasr density --source pack --pack towers.json   # from the published map's data
+uv run fccasr density --squares plane         # the first run's squares on the Albers plane (2026-11-29 results)
 uv run fccasr density-bq                       # print the bq commands that load the grid cells; --execute runs them
 ```
 
 `density` also writes every grid's cells to `data/density/<snapshot>/`:
 
 - `grid_cells.parquet`: one row per occupied cell of all 15 layouts, with its count, rank, centre, area and outline as WKT. `density-bq` loads it as `fcc_asr.exp001_grid_cells` and creates the view `fcc_asr.v_grid_cells`, which turns the outline into a GEOGRAPHY for Data Studio and GIS tools.
-- `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map. Counts cover every structure in the contiguous US, not the map's filters.
+- `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map, with an opacity slider and a minimum count per cell. Counts cover every structure in the contiguous US, not the map's filters.
+- `grids/<layout>.json`: every occupied cell of the six square layouts, for the map's "Every cell" option, loaded only when it is ticked.
 
-First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md). Timings there come from a development container, not the controlled benchmark the specification calls for.
+First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md), with squares on the Albers plane (rerun `fccasr density` for north-up squares). Timings there come from a development container, not the controlled benchmark the specification calls for.
 
 ## Renderers
 
