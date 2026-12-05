@@ -9,6 +9,7 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 | ID | Experiment | Research specification | Status |
 |---|---|---|---|
 | 001 | Incremental multiscale spatial density discovery | [Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3) | Planned |
+| 002 | NDC–CMS drug crosswalk: a public, integrated drug dataset and dashboard testbed | Not yet in the Research Ledger | Proposed |
 
 Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
 
