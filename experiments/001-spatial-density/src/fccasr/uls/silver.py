@@ -28,12 +28,10 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
-import pyarrow as pa
-import pyarrow.parquet as pq
 
-from .. import scd2
+from .. import duck, scd2
 from ..schema import Field
-from ..silver import _write, typed_expr
+from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
 
 BRONZE_ONLY = {
@@ -139,10 +137,9 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
             sql = (f"select * replace (case when applicant_type_code = '{INDIVIDUAL_APPLICANT}' then null "
                    f"else entity_name end as entity_name) from ({sql}) "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
-        typed = con.sql(f"{sql} order by source_family, _line_number").to_arrow_table()
-        con.register(tname, typed)
-        _write(typed, Path(silver_root) / tname / snap.isoformat() / "data.parquet")
-        counts[tname] = typed.num_rows
+        out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
+        counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
+        con.sql(f"create or replace view {tname} as select * from read_parquet('{out}')")
 
         usi = "try_cast(nullif(trim(unique_system_identifier), '') as bigint)"
         if rt in BRONZE_ONLY:
@@ -186,27 +183,29 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                 from {tname} where beamwidth <= 0 or beamwidth > 360
             """)
     if rejects:
-        rej = con.sql(" union all ".join(rejects) + " order by 1, 3, 4, 6").to_arrow_table()
-        _write(rej, Path(silver_root) / "uls_rejects" / snap.isoformat() / "data.parquet")
-        counts["uls_rejects"] = rej.num_rows
+        counts["uls_rejects"] = duck.copy_to(con, " union all ".join(rejects) + " order by 1, 3, 4, 6",
+                                             Path(silver_root) / "uls_rejects" / snap.isoformat() / "data.parquet")
     return counts
 
 
-def _dedup(con, table: str, key: tuple[str, ...], select: str, report: dict, label: str) -> pa.Table:
-    """One row per key. Duplicates should not exist in a complete file; count and keep the first."""
+def _dedup(con, table: str, key: tuple[str, ...], select: str, report: dict, label: str) -> str:
+    """One row per key, as a view; returns its name. Duplicates should not exist in a complete file;
+    count and keep the first."""
     k = ", ".join(key)
     report[f"{label}_duplicate_keys"] = con.sql(
         f"select count(*) from (select {k} from {table} where {' and '.join(f'{c} is not null' for c in key)}"
         f" group by all having count(*) > 1)").fetchall()[0][0]
-    return con.sql(f"""
+    con.sql(f"""
+        create or replace temp view snap_{label} as
         select {select} from {table}
         where {' and '.join(f'{c} is not null' for c in key)}
         qualify row_number() over (partition by {k} order by source_family, _line_number) = 1
         order by {k}
-    """).to_arrow_table()
+    """)
+    return f"snap_{label}"
 
 
-def snapshots(con, report: dict) -> dict[str, pa.Table]:
+def snapshots(con, report: dict) -> dict[str, str]:
     out = {}
     con.sql("""
         create or replace temp view licensee as
@@ -228,7 +227,7 @@ def snapshots(con, report: dict) -> dict[str, pa.Table]:
 
 
 def build_silver(bronze_root: Path, silver_root: Path, snap: date) -> dict:
-    con = duckdb.connect()
+    con = duck.connect(Path(silver_root).parent / ".duckdb_tmp")  # beside silver, so it never ships with it
     report = build_typed(con, bronze_root, silver_root, snap)
     if "uls_hd" not in report:
         raise FileNotFoundError(f"no licence headers (uls_hd) in ULS bronze for {snap}")
@@ -241,8 +240,5 @@ def build_silver(bronze_root: Path, silver_root: Path, snap: date) -> dict:
                     + ", null as source_family, null as _line_number where false")
     for name, snapshot in snapshots(con, report).items():
         spec = next(s for s in SPECS if s.name == name)
-        path = history_path(silver_root, spec)
-        history = scd2.merge(spec, pq.read_table(path) if path.exists() else None, snapshot, snap)
-        _write(history, path)
-        report[f"{name}_history_rows"] = history.num_rows
+        report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot, history_path(silver_root, spec), snap)
     return report
