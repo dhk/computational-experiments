@@ -101,3 +101,13 @@ def test_no_cpt_value_reaches_any_public_table(built):
             if str(t.schema.field(name).type) == "string":
                 vals = duckdb.sql(f"select count(*) from t where \"{name}\" in ('90999', 'A CPT-coded line')").fetchall()
                 assert vals == [(0,)], (f, name)
+
+
+def test_only_rxnorms_own_rows_reach_silver_and_gold(q, built):
+    for f in list((built / "silver").rglob("*.parquet")) + list((built / "gold").rglob("*.parquet")):
+        names = [r[0] for r in q(f"select column_name from (describe select * from '{f}')")]
+        if "sab" in names:
+            assert q(f"select count(*) from '{f}' where sab <> 'RXNORM'") == [(0,)], f
+        hits = q(f"select count(*) from (select * from '{f}') t where t::varchar like '%88888888888%' "
+                 f"or t::varchar like '%SPL-ONLY NAME%'")
+        assert hits == [(0,)], f

@@ -11,6 +11,7 @@ from .acquire import read_manifest
 from .bronze import build_bronze
 from .gold import build_gold
 from .silver import build_silver
+from .sources import check_licence_free
 
 
 def paths(data_root: Path) -> dict[str, Path]:
@@ -21,6 +22,7 @@ def paths(data_root: Path) -> dict[str, Path]:
 def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True) -> dict:
     p = paths(data_root)
     snap_dir = p["raw"] / snapshot_date.isoformat()
+    check_licence_free(snap_dir)
     manifest = read_manifest(snap_dir)
     if manifest["snapshot_date"] != snapshot_date.isoformat():
         raise ValueError(f"{snap_dir}/manifest.json is for {manifest['snapshot_date']}")

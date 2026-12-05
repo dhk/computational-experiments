@@ -22,6 +22,8 @@ data/
 | `ndc_excluded.zip` | FDA NDC Directory, excluded products |
 | `RxNorm_full_prescribe_*.zip` | NLM RxNorm Current Prescribable Content (no UMLS licence needed) |
 
+Only the licence-free part of RxNorm is used. `register` and `build` refuse any other RxNorm or UMLS file (the full RxNorm release, or a zip holding UMLS `MR*.RRF` files), and silver and gold keep only RxNorm's own rows (`SAB = 'RXNORM'`), not names or NDCs that other sources assert.
+
 The CMS and NSDE files have no stable download address, so download them by hand into the same folder, give them a name that starts as below, then run `uv run ndcx register <date>` to add them to the manifest. The build refuses any file that isn't in the manifest.
 
 | Name starts with | Source | Notes |

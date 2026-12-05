@@ -44,3 +44,31 @@ def test_build_refuses_files_missing_from_the_manifest(tmp_path):
     (root / "raw" / "2026-11-22" / "sdud_2024.csv").write_text(sample.sdud())
     with pytest.raises(ValueError, match="register"):
         pipeline.build_snapshot(root, date(2026, 11, 22))
+
+
+def test_licensed_rxnorm_and_umls_files_are_refused(tmp_path):
+    import zipfile
+    from datetime import date
+
+    import pytest
+
+    from ndcx.acquire import register_local
+    from ndcx.sources import LicensedSourceError, check_licence_free
+
+    snap = tmp_path / "2026-12-06"
+    snap.mkdir()
+    ok = snap / "RxNorm_full_prescribe_12012026.zip"
+    with zipfile.ZipFile(ok, "w") as z:
+        z.writestr("rrf/RXNCONSO.RRF", "")
+    check_licence_free(snap)
+
+    full = snap / "RxNorm_full_12012026.zip"
+    full.write_bytes(b"")
+    with pytest.raises(LicensedSourceError, match="RxNorm_full_12012026.zip"):
+        register_local(snap, date(2026, 12, 6))
+    full.unlink()
+
+    with zipfile.ZipFile(ok, "a") as z:
+        z.writestr("META/MRCONSO.RRF", "")
+    with pytest.raises(LicensedSourceError, match="MRCONSO"):
+        check_licence_free(snap)

@@ -150,11 +150,11 @@ def nsde() -> str:
 def rxnorm(snap: date) -> dict[str, str]:
     second = snap == SNAPSHOTS[1]
 
-    def conso(rxcui, rxaui, tty, s):
-        return [rxcui, "ENG", "", "", "", "", "", rxaui, "", "", "", "RXNORM", tty, rxcui, s, "", "N", "4096"]
+    def conso(rxcui, rxaui, tty, s, sab="RXNORM"):
+        return [rxcui, "ENG", "", "", "", "", "", rxaui, "", "", "", sab, tty, rxcui, s, "", "N", "4096"]
 
-    def sat(rxcui, atv, atn="NDC"):
-        return [rxcui, "", "", "", "CUI", "", "", "", atn, "RXNORM", atv, "N", "4096"]
+    def sat(rxcui, atv, atn="NDC", sab="RXNORM"):
+        return [rxcui, "", "", "", "CUI", "", "", "", atn, sab, atv, "N", "4096"]
 
     def rel(c1, rela, c2):
         return [c1, "", "CUI", "RO", c2, "", "CUI", rela, "", "", "RXNORM", "", "", "", "N", "4096"]
@@ -163,10 +163,13 @@ def rxnorm(snap: date) -> dict[str, str]:
                 conso("900001", "8000002", "SCD", "Examplol Hydrochloride 10 MG Oral Tablet"),
                 conso("900002", "8000003", "SCD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet"),
                 conso("900003", "8000004", "SBD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet [Madeupadol]"),
-                conso("900010", "8000005", "IN", "Examplol")]
+                conso("900010", "8000005", "IN", "Examplol"),
+                # A source-asserted name and NDC (FDA SPL): only RxNorm's own rows are used.
+                conso("900001", "8000006", "DP", "SPL-ONLY NAME", sab="MTHSPL")]
     ndcs = [sat("900001", "00999010130"), sat("900001", "00999010190"),
             sat("900003" if second else "900002", "12345067801"),
-            sat("900002", "1234")]  # not 11 digits: rejected
+            sat("900002", "1234"),  # not 11 digits: rejected
+            sat("900001", "88888888888", sab="MTHSPL")]  # source-asserted NDC: not used
     if second:
         ndcs.append(sat("900002", "12345067805"))
     rels = [rel("900010", "ingredient_of", "900001"), rel("900001", "has_ingredient", "900010"),

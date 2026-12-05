@@ -23,7 +23,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .sources import SOURCES, find_files
+from .sources import SOURCES, find_files, check_licence_free
 
 CHUNK = 1 << 20
 MANIFEST = "manifest.json"
@@ -92,6 +92,7 @@ def register_local(snap_dir: Path, snapshot_date: date) -> dict:
     pattern, which the build will ignore.
     """
     snap_dir = Path(snap_dir)
+    check_licence_free(snap_dir)
     files = read_manifest(snap_dir)["files"] if (snap_dir / MANIFEST).exists() else {}
     known = {p.name for s in SOURCES for p in find_files(snap_dir, s.pattern)}
     for p in sorted(snap_dir.iterdir()):

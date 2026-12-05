@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -167,3 +168,39 @@ def find_files(snap_dir: Path, pattern: str) -> list[Path]:
 
 def matched_patterns() -> set[str]:
     return {s.pattern for s in SOURCES}
+
+
+class LicensedSourceError(ValueError):
+    """A file from RxNorm's full release or the UMLS, which need a UMLS licence."""
+
+
+_RXNORM_LIKE = re.compile(r"(?i)^(rxnorm|umls|mrconso|mrsat|mrrel)")
+_UMLS_MEMBER = re.compile(r"(?i)(^|/)mr[a-z]+\.rrf$")
+
+
+def check_licence_free(snap_dir: Path) -> None:
+    """Refuse any RxNorm or UMLS file other than the Current Prescribable Content.
+
+    The owner's rule (2026-12-05): use only the licence-free part of RxNorm.
+    NLM releases the prescribable subset without licence restrictions; the full
+    RxNorm release and the UMLS need a UMLS licence and carry proprietary
+    sources (Multum, Gold Standard, FDB, Micromedex) that must not be
+    republished. Only ``RXNORM_ZIP`` is ever read, so a full release placed by
+    mistake would be ignored anyway; this makes the mistake loud instead.
+    """
+    snap_dir = Path(snap_dir)
+    if not snap_dir.exists():
+        return
+    bad = []
+    for p in sorted(snap_dir.iterdir()):
+        if not p.is_file() or not _RXNORM_LIKE.match(p.name):
+            continue
+        if not fnmatch.fnmatch(p.name.lower(), RXNORM_ZIP.lower()):
+            bad.append(p.name)
+            continue
+        with zipfile.ZipFile(p) as z:
+            bad += [f"{p.name}:{m}" for m in z.namelist() if _UMLS_MEMBER.search(m)]
+    if bad:
+        raise LicensedSourceError(
+            "only RxNorm's Current Prescribable Content (RxNorm_full_prescribe_*.zip) may be used; "
+            f"remove these licensed files: {bad}")
