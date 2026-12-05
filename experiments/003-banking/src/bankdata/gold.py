@@ -70,43 +70,161 @@ def _gaps(start: date, end: date, covered: list[tuple[date, date]]) -> list[tupl
     return gaps
 
 
+def _sccs(nodes: set[int], up: dict[int, list[int]]) -> list[list[int]]:
+    """Strongly connected components of the parent graph (iterative Tarjan), ignoring time."""
+    index: dict[int, int] = {}
+    low: dict[int, int] = {}
+    on_stack: set[int] = set()
+    stack: list[int] = []
+    out: list[list[int]] = []
+    counter = 0
+    for root in sorted(nodes):
+        if root in index:
+            continue
+        work = [(root, iter(up.get(root, ())))]
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on_stack.add(root)
+        while work:
+            v, it = work[-1]
+            advanced = False
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = counter
+                    counter += 1
+                    stack.append(w)
+                    on_stack.add(w)
+                    work.append((w, iter(up.get(w, ()))))
+                    advanced = True
+                    break
+                if w in on_stack:
+                    low[v] = min(low[v], index[w])
+            if advanced:
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+            if low[v] == index[v]:
+                comp = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    comp.append(w)
+                    if w == v:
+                        break
+                out.append(comp)
+    return out
+
+
+def _cut_temporal_cycles(parents: dict[int, list[tuple[int, date, date]]], comp: list[int]) -> set[int]:
+    """Find loops inside one component whose edges all hold at the same time.
+
+    Each such loop is reported and its closing edge is cut for the overlapping
+    window only, so control outside that window is kept. Repeats until none is left.
+    """
+    members = set(comp)
+    found: set[int] = set()
+
+    def search(node: int, lo: date, hi: date, path: tuple[int, ...]):
+        for i, (p, s, e) in enumerate(parents.get(node, [])):
+            if p not in members:
+                continue
+            a, b = max(s, lo), min(e, hi)
+            if a >= b:
+                continue
+            if p in path:
+                return node, i, a, b, path[path.index(p):]
+            hit = search(p, a, b, path + (p,))
+            if hit:
+                return hit
+        return None
+
+    changed = True
+    while changed:
+        changed = False
+        for start in sorted(members):
+            hit = search(start, date.min, FOREVER, (start,))
+            if not hit:
+                continue
+            node, i, a, b, loop = hit
+            found.update(loop)
+            p, s, e = parents[node].pop(i)
+            parents[node].extend((p, x, y) for x, y in ((s, a), (b, e)) if x < y)
+            changed = True
+            break
+    return found
+
+
 def top_holders(edges: list[tuple[int, int, date, date | None]]) -> tuple[list[tuple], list[int]]:
     """Top-tier controllers from direct controlling edges (parent, offspring, valid_from, valid_to).
 
     Returns (rows of (id_rssd, top_holder_rssd, depth, valid_from, valid_to), entities
     on a control cycle). ``valid_to`` is exclusive and None while open. An entity
     with no controlling parent over a range is its own top there and gets no row.
+
+    A loop counts as a cycle only when all its edges hold at the same time; a bank that
+    owned its holding company in one decade and was owned by it in a later one is not
+    a cycle. Edges in a true cycle are dropped for the overlapping window only.
     """
     parents: dict[int, list[tuple[int, date, date]]] = {}
     for p, o, s, e in edges:
         if p == o:
             continue
         parents.setdefault(o, []).append((p, s, e or FOREVER))
-    coverage = {o: _union([(s, e) for _, s, e in ps]) for o, ps in parents.items()}
-    memo: dict[int, list[Segment]] = {}
+    nodes = set(parents) | {p for ps in parents.values() for p, _, _ in ps}
+    up = {o: sorted({p for p, _, _ in ps}) for o, ps in parents.items()}
     cycles: set[int] = set()
+    looped: set[int] = set()
+    for comp in _sccs(nodes, up):
+        if len(comp) > 1:
+            looped.update(comp)
+            cycles |= _cut_temporal_cycles(parents, comp)
+    coverage = {o: _union([(s, e) for _, s, e in ps]) for o, ps in parents.items()}
 
-    def walk(node: int, visiting: frozenset[int]) -> list[Segment]:
-        if node in memo:
-            return memo[node]
+    # Nodes from which a component with a loop can be reached need windowed walks;
+    # every other node's ancestry is acyclic, so its full history is memoised once.
+    tainted: dict[int, bool] = {}
+
+    def is_tainted(n: int) -> bool:
+        if n in tainted:
+            return tainted[n]
+        tainted[n] = n in looped
+        if not tainted[n]:
+            tainted[n] = any(is_tainted(p) for p in up.get(n, ()))
+        return tainted[n]
+
+    full: dict[int, list[Segment]] = {}
+    windowed: dict[tuple[int, date, date], list[Segment]] = {}
+
+    def clip(segs: list[Segment], lo: date, hi: date) -> list[Segment]:
+        return [Segment(g.top, g.depth, max(g.start, lo), min(g.end, hi))
+                for g in segs if max(g.start, lo) < min(g.end, hi)]
+
+    def compute(node: int, lo: date, hi: date) -> list[Segment]:
         segs: list[Segment] = []
         for p, s, e in parents.get(node, []):
-            if p in visiting:
-                cycles.update((node, p))
+            a, b = max(s, lo), min(e, hi)
+            if a >= b:
                 continue
-            for seg in walk(p, visiting | {p}):
-                lo, hi = max(s, seg.start), min(e, seg.end)
-                if lo < hi:
-                    segs.append(Segment(seg.top, seg.depth + 1, lo, hi))
-            for lo, hi in _gaps(s, e, coverage.get(p, [])):
-                segs.append(Segment(p, 1, lo, hi))
-        memo[node] = segs
+            segs.extend(Segment(g.top, g.depth + 1, g.start, g.end) for g in walk(p, a, b))
+            segs.extend(Segment(p, 1, g_lo, g_hi) for g_lo, g_hi in _gaps(a, b, coverage.get(p, [])))
         return segs
+
+    def walk(node: int, lo: date, hi: date) -> list[Segment]:
+        if not is_tainted(node):
+            if node not in full:
+                full[node] = compute(node, date.min, FOREVER)
+            return clip(full[node], lo, hi)
+        key = (node, lo, hi)
+        if key not in windowed:
+            windowed[key] = compute(node, lo, hi)
+        return windowed[key]
 
     rows = []
     for node in sorted(parents):
         merged: dict[tuple[int, int], list[tuple[date, date]]] = {}
-        for seg in walk(node, frozenset({node})):
+        for seg in walk(node, date.min, FOREVER):
             merged.setdefault((seg.top, seg.depth), []).append((seg.start, seg.end))
         for (top, depth), ivs in sorted(merged.items()):
             for s, e in _union(ivs):
@@ -208,7 +326,8 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
     tables["fact_ownership"] = con.sql(f"""
         select relationship_key, parent_rssd, offspring_rssd, valid_from, valid_to, is_current,
                reln_lvl, reln_lvl_desc, ctrl_ind, ctrl_desc, controlled, pct_equity, pct_equity_bracket,
-               equity_ind, equity_ind_desc, reg_ind, fc_ind, snapshot_date
+               equity_ind, equity_ind_desc, reg_ind, reg_ind_desc, fc_ind, fc_ind_desc,
+               reason_term_reln, reason_term_reln_desc, other_basis_ind, other_basis_ind_desc, snapshot_date
         from read_parquet('{rel}') order by offspring_rssd, parent_rssd, valid_from
     """).to_arrow_table()
 

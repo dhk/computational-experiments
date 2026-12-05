@@ -9,7 +9,8 @@ Phase 1 pipeline built and tested on synthetic data only. No real NIC file has b
 - [x] Source, licence and schema proposal: [`docs/design/001-banking-public-dataset.md`](docs/design/001-banking-public-dataset.md)
 - [x] Phase 1 pipeline (register, bronze, silver, gold) on synthetic data, with tests
 - [x] Owner's decisions on licence, scope, project and dataset names, and when silver and gold go public (2026-12-04)
-- [ ] First real load from hand-saved NIC files, and checks (including the top-holder comparison with FDIC)
+- [x] First real local load: NIC files dated 2026-12-04, 0 rejected rows (see the design note's "First real load")
+- [ ] Top-holder comparison with FDIC (phase 1b)
 - [ ] Phase 1b: FDIC institutions and history
 - [ ] Dashboard demos
 

@@ -1,8 +1,8 @@
 """NIC bulk file families, column names and code lists.
 
-Sources, to be checked against the Federal Reserve's "Bulk Data Download - Data
-Dictionary and Reference Guide" on the first real download (it could not be
-opened from the build environment):
+Code lists were checked on 2026-12-05 against the FFIEC "NPW Data Dictionary"
+(https://www.ffiec.gov/npw/StaticData/DataDownload/NPW%20Data%20Dictionary.pdf)
+and the column names against the 2026-12-04 bulk files. Earlier sources:
 
 * File names: https://github.com/mplosser/data_nic and
   https://andenick.github.io/bank-data-dictionary/NIC_STRUCTURE_GUIDE/
@@ -89,6 +89,8 @@ REL = {
     "equity_ind": ("EQUITY_IND",),
     "reg_ind": ("REG_IND",),
     "fc_ind": ("FC_IND",),
+    "reason_term_reln": ("REASON_TERM_RELN",),
+    "other_basis_ind": ("OTHER_BASIS_IND",),
 }
 
 TRANS = {
@@ -111,17 +113,17 @@ DEPOSITORY_CHARTERS = (200, 250, 300, 310, 320, 330, 340)
 
 END_OF_TIME = "99991231"
 
-# Code lists (andenick guide; verify against the official dictionary).
+# Code lists, from the FFIEC NPW Data Dictionary (wording shortened).
 TRNSFM = {
-    1: "Merger or purchase and assumption, no failure",
+    1: "Charter discontinued (merger or purchase and assumption)",
     5: "Split",
     7: "Sale of assets",
-    9: "Charter retained under a new RSSD",
-    50: "Failure with government assistance",
+    9: "Charter retained (merger or purchase and assumption)",
+    50: "Failure, government assistance provided",
 }
-ACCT_METHOD = {1: "Pooling of interests", 2: "Purchase or acquisition"}
+ACCT_METHOD = {0: "Not applicable", 1: "Pooling of interests or entities under common control", 2: "Purchase or acquisition"}
 RELN_LVL = {1: "Direct", 2: "Indirect", 3: "2G3 (repealed 1996)", 4: "Debt previously contracted"}
-CTRL_IND = {1: "Controlled", 2: "Non-controlled"}
+CTRL_IND = {0: "Not applicable", 1: "Controlled", 2: "Non-controlled"}
 EQUITY_IND = {0: "Other basis", 1: "Exact percentage", 2: "Percentage bracket"}
 REASON_TERM = {
     0: "Not applicable or entity continues",
@@ -130,6 +132,30 @@ REASON_TERM = {
     3: "Inactive or no longer regulated",
     4: "Failure, entity continues",
     5: "Failure, entity ceases",
+}
+BHC_IND = {
+    0: "Not applicable (not a BHC)",
+    1: "Bank holding company",
+    2: "Not a BHC, but controls a grandfathered non-bank bank",
+}
+FHC_IND = {0: "Not applicable (not an FHC)", 1: "Financial holding company", 2: "SLHC designated as an FHC"}
+REG_IND = {1: "Regulated", 2: "Unregulated"}
+FC_IND = {0: "Not applicable", 1: "Consolidated", 2: "Not consolidated"}
+REASON_TERM_RELN = {
+    0: "Not applicable (relationship continues)",
+    1: "Ended for another reason, no remaining basis",
+    2: "Parent sold or transferred all control",
+    3: "Offspring liquidated or merged",
+    4: "Control fell below the reporting threshold",
+    5: "Parent ceased to be controlled or reportable",
+    6: "Change to regulatory reporting criteria",
+}
+OTHER_BASIS_IND = {
+    0: "Other is not a basis", 1: "Other basis of control (management contract, directors, fiduciary)",
+    2: "Non-voting equity", 3: "Voting securities in a merchant banking or insurance investment",
+    4: "Subordinated debt", 5: "Limited partnership", 6: "Subordinated debt and non-voting equity",
+    7: "Subordinated debt and limited partnership", 8: "Assets in a merchant banking or insurance investment",
+    9: "Total equity in a merchant banking or insurance investment",
 }
 CHARTER_TYPE = {
     0: "Not applicable (branch)",
@@ -154,7 +180,8 @@ EST_TYPE = {
     6: "Back-office money operation", 7: "Military facility", 8: "Super agency",
     9: "Limited super agency", 11: "Check processing center", 12: "Other non-deposit facility",
     13: "Loan production office", 14: "Foreign bank representative office",
-    15: "Non-U.S. branch managed by a U.S. branch or agency", 16: "Non-U.S. branch managed by a U.S. branch or agency",
+    15: "Non-U.S. branch managed by a U.S. branch or agency",
+    16: "Non-U.S. branch managed by several U.S. branches or agencies (pseudo branch)",
     17: "Non-bank office or division", 18: "Trust-only office", 19: "Electronic banking facility",
 }
 ENTITY_TYPE = {
@@ -183,7 +210,8 @@ ENTITY_TYPE = {
 CODE_TABLES = {
     "trnsfm": TRNSFM, "acct_method": ACCT_METHOD, "reln_lvl": RELN_LVL, "ctrl_ind": CTRL_IND,
     "equity_ind": EQUITY_IND, "reason_term": REASON_TERM, "charter_type": CHARTER_TYPE,
-    "est_type": EST_TYPE, "entity_type": ENTITY_TYPE,
+    "est_type": EST_TYPE, "entity_type": ENTITY_TYPE, "bhc_ind": BHC_IND, "fhc_ind": FHC_IND,
+    "reg_ind": REG_IND, "fc_ind": FC_IND, "reason_term_reln": REASON_TERM_RELN, "other_basis_ind": OTHER_BASIS_IND,
 }
 
 

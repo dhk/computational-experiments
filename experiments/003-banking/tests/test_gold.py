@@ -40,6 +40,33 @@ def test_top_holder_cycle_is_reported_not_looped():
     assert cycles == [1, 2]
 
 
+def test_reversed_control_in_different_years_is_not_a_cycle():
+    # 1 controls 2 in the 1990s; after a reorganisation 2 controls 1. Seen in the 2026-12-04 NIC files.
+    edges = [(1, 2, D(1990, 1, 1), D(2000, 1, 1)), (2, 1, D(2005, 1, 1), None), (3, 1, D(1985, 1, 1), D(1995, 1, 1))]
+    rows, cycles = top_holders(edges)
+    assert cycles == []
+    assert rows == [
+        (1, 3, 1, D(1985, 1, 1), D(1995, 1, 1)),
+        (1, 2, 1, D(2005, 1, 1), None),
+        (2, 3, 2, D(1990, 1, 1), D(1995, 1, 1)),
+        (2, 1, 1, D(1995, 1, 1), D(2000, 1, 1)),
+    ]
+
+
+def test_cycle_in_one_window_leaves_other_windows_intact():
+    # 1 and 2 control each other only in 2003-2004; outside that, 2 is 1's top holder.
+    edges = [(2, 1, D(2000, 1, 1), None), (1, 2, D(2003, 1, 1), D(2004, 1, 1))]
+    rows, cycles = top_holders(edges)
+    assert cycles == [1, 2]
+
+    def tops(node, on):
+        return {r[1] for r in rows if r[0] == node and r[3] <= on and (r[4] is None or on < r[4])}
+
+    assert tops(1, D(2001, 6, 1)) == {2}
+    assert tops(1, D(2010, 6, 1)) == {2}
+    assert tops(2, D(2001, 6, 1)) == set()
+
+
 def test_entity_change_types(q):
     rows = q("select change_type, id_rssd, column_name, old_value, new_value "
              "from '{root}/gold/fact_entity_change.parquet' order by change_type, id_rssd")

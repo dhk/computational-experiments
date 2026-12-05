@@ -52,6 +52,6 @@ def test_transformation_decoded(q):
     rows = q("select predecessor_rssd, successor_rssd, event_date, trnsfm_desc, is_failure "
              "from '{root}/silver/transformation/2026-08-12.parquet' order by event_date")
     assert rows == [
-        (1003, 1001, date(2009, 10, 30), "Failure with government assistance", True),
-        (1002, 1001, date(2026, 7, 15), "Merger or purchase and assumption, no failure", False),
+        (1003, 1001, date(2009, 10, 30), "Failure, government assistance provided", True),
+        (1002, 1001, date(2026, 7, 15), "Charter discontinued (merger or purchase and assumption)", False),
     ]

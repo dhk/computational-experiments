@@ -171,8 +171,8 @@ def build_entity(con, bronze: Path) -> tuple[pa.Table, pa.Table, dict]:
         _int_spec(c, "charter_type_cd", "charter_type_cd"),
         ("primary_federal_regulator", c("primary_federal_regulator"),
          f"upper(nullif(trim({c('primary_federal_regulator')}), ''))"),
-        _int_spec(c, "bhc_ind", "bhc_ind", t_bool),
-        _int_spec(c, "fhc_ind", "fhc_ind", t_bool),
+        _int_spec(c, "bhc_ind", "bhc_ind"),
+        _int_spec(c, "fhc_ind", "fhc_ind"),
         _int_spec(c, "broad_reg_cd", "broad_reg_cd"),
         _int_spec(c, "est_type_cd", "est_type_cd"),
         _int_spec(c, "org_type_cd", "org_type_cd"),
@@ -213,12 +213,15 @@ def build_entity(con, bronze: Path) -> tuple[pa.Table, pa.Table, dict]:
         )
         select r.* exclude ({', '.join(ADDRESS_COLUMNS)}, nic_file), {addr},
                et.description as entity_type_desc, ct.description as charter_type_desc,
-               es.description as est_type_desc, rt.description as reason_term_desc
+               es.description as est_type_desc, rt.description as reason_term_desc,
+               bh.description as bhc_ind_desc, fh.description as fhc_ind_desc
         from ranked r
         left join code_entity_type et on et.code = r.entity_type
         left join code_charter_type ct on ct.code = r.charter_type_cd
         left join code_est_type es on es.code = r.est_type_cd
         left join code_reason_term rt on rt.code = r.reason_term_cd
+        left join code_bhc_ind bh on bh.code = r.bhc_ind
+        left join code_fhc_ind fh on fh.code = r.fhc_ind
         order by id_rssd
     """).to_arrow_table()
     rejects = con.sql(_rejects_sql("entity", outs,
@@ -246,6 +249,8 @@ def build_relationship(con, bronze: Path) -> tuple[pa.Table, pa.Table, dict]:
         _int_spec(c, "equity_ind", "equity_ind"),
         _int_spec(c, "reg_ind", "reg_ind"),
         _int_spec(c, "fc_ind", "fc_ind"),
+        _int_spec(c, "reason_term_reln", "reason_term_reln"),
+        _int_spec(c, "other_basis_ind", "other_basis_ind"),
     ]
     sel, outs = _typed_select(c, specs)
     rx = ", ".join(_q('__raw__' + o) for o in outs)
@@ -255,17 +260,23 @@ def build_relationship(con, bronze: Path) -> tuple[pa.Table, pa.Table, dict]:
     rel = con.sql(f"""
         with typed as (select * exclude ({rx}, nic_file) from t where {valid}),
         keyed as (
-            select md5(concat_ws('|', parent_rssd, offspring_rssd, valid_from)) as relationship_key, *
+            select md5(concat_ws('|', parent_rssd, offspring_rssd, valid_from, reln_lvl)) as relationship_key, *
             from typed
-            qualify row_number() over (partition by parent_rssd, offspring_rssd, valid_from
+            qualify row_number() over (partition by parent_rssd, offspring_rssd, valid_from, reln_lvl
                                        order by valid_to desc nulls first, source_line desc) = 1
         )
         select k.*, k.valid_to is null as is_current, ctrl_ind = 1 as controlled,
-               rl.description as reln_lvl_desc, ci.description as ctrl_desc, ei.description as equity_ind_desc
+               rl.description as reln_lvl_desc, ci.description as ctrl_desc, ei.description as equity_ind_desc,
+               ri.description as reg_ind_desc, fi.description as fc_ind_desc,
+               tr.description as reason_term_reln_desc, ob.description as other_basis_ind_desc
         from keyed k
         left join code_reln_lvl rl on rl.code = k.reln_lvl
         left join code_ctrl_ind ci on ci.code = k.ctrl_ind
         left join code_equity_ind ei on ei.code = k.equity_ind
+        left join code_reg_ind ri on ri.code = k.reg_ind
+        left join code_fc_ind fi on fi.code = k.fc_ind
+        left join code_reason_term_reln tr on tr.code = k.reason_term_reln
+        left join code_other_basis_ind ob on ob.code = k.other_basis_ind
         order by offspring_rssd, parent_rssd, valid_from
     """).to_arrow_table()
     rejects = con.sql(_rejects_sql("relationship", outs, f"""
@@ -275,7 +286,7 @@ def build_relationship(con, bronze: Path) -> tuple[pa.Table, pa.Table, dict]:
         select 'relationship', 'valid_to', source_line, nic_file, cast(valid_to as varchar), 'row dropped: end before start'
         from t where {required} and valid_to < valid_from
     """)).to_arrow_table()
-    dupes = con.sql(f"select count(*) - count(distinct (parent_rssd, offspring_rssd, valid_from)) from t where {valid}").fetchone()[0]
+    dupes = con.sql(f"select count(*) - count(distinct (parent_rssd, offspring_rssd, valid_from, reln_lvl)) from t where {valid}").fetchone()[0]
     report = {"rows": rel.num_rows, "duplicate_versions_dropped": dupes, "missing_columns": c.missing(),
               "unmapped_columns": c.unmapped(("snapshot_date", "nic_file", "source_file", "source_sha256", "source_line", "_extra_fields"))}
     return rel, rejects, report
