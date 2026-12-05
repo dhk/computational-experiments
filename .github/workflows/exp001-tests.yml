@@ -21,5 +21,5 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync --locked --extra dev
+      - run: uv sync --locked --extra dev --extra density
       - run: uv run pytest -q

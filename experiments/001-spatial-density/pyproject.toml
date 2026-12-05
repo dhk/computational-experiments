@@ -12,6 +12,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+density = [
+    "h3>=4.5.1",
+    "numpy>=2.4.6",
+    "pyproj>=3.7.2",
+    "scikit-learn>=1.9.1",
+]
 
 [project.scripts]
 fccasr = "fccasr.cli:main"
