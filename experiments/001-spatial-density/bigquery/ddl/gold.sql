@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr.dim_structure` (
   `structure_sk` STRING OPTIONS (description = "Surrogate key of the structure (a hash of the registration number)."),
   `registration_number` STRING OPTIONS (description = "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."),
   `unique_system_identifier` INT64 OPTIONS (description = "Unique System Identifier of the registration in its latest snapshot."),
+  `asr_record_url` STRING OPTIONS (description = "The FCC's public ASR page for this registration, built from unique_system_identifier (the page's regKey). It shows the full record, including an owner's name that dim_owner withholds."),
   `structure_type` STRING OPTIONS (description = "FCC structure type code, up to seven characters, such as TOWER, GTOWER (guyed tower), LTOWER (lattice tower), MTOWER (monopole) or POLE."),
   `structure_street_address` STRING OPTIONS (description = "Street address of the structure (not of its owner)."),
   `structure_city` STRING OPTIONS (description = "City of the structure."),

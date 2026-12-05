@@ -52,3 +52,17 @@ def test_owner_names_withheld_for_individuals_and_missing_types(q, built):
     owners = {r["registration_number"]: r["owner"]
               for r in rdata.towers_from_parquet(built / "gold").to_pylist()}
     assert owners == {"1000001": "EXAMPLE TOWERS INC", "1000002": "Name withheld", "1000004": "Name withheld"}
+
+
+def test_structures_link_to_their_fcc_record(q, built):
+    from fccasr.gold import ASR_RECORD_URL
+
+    assert ASR_RECORD_URL == "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey="
+    rows = q("""select unique_system_identifier, asr_record_url from '$root/gold/dim_structure.parquet'""")
+    assert rows and all(url == f"{ASR_RECORD_URL}{usi}" for usi, url in rows)
+    # the map carries each structure's identifier and the base address, so a withheld owner still links out
+    towers = rdata.pack_towers(rdata.towers_from_parquet(built / "gold"), None, "test")
+    assert towers["meta"]["asr_record_url"] == ASR_RECORD_URL
+    usi = dict(rows)
+    assert len(towers["usi"]) == len(towers["reg"]) and all(isinstance(u, int) for u in towers["usi"])
+    assert {towers["meta"]["asr_record_url"] + str(u) for u in towers["usi"]} <= {usi[u] for u in towers["usi"]}

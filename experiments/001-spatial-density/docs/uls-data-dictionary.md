@@ -821,6 +821,7 @@ ULS licence dimension (SCD Type 2); licensee names for organisations only.
 | `licence_sk` | STRING | Surrogate key of one version of a licence (uls_dim_licence). |
 | `unique_system_identifier` | INT64 | ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier. |
 | `call_sign` | STRING | Call sign of the licence. |
+| `uls_record_url` | STRING | The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here. |
 | `source_family` | STRING | The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging). |
 | `service_group` | STRING | Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging. |
 | `radio_service_code` | STRING | Two-letter FCC radio service code of the licence. |

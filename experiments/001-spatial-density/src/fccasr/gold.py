@@ -29,6 +29,11 @@ GOLD_TABLES = ("dim_date", "dim_structure", "dim_owner", "dim_status",
 # Coordinates closer than this (degrees, ~1 cm) are the same point.
 RELOCATE_EPSILON = 1e-7
 
+# The FCC's public page for one registration, keyed by its Unique System Identifier
+# (regKey is that number, not the registration number). Anyone can follow it to the
+# full record, owner's name included, which dim_owner withholds for individuals.
+ASR_RECORD_URL = "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey="
+
 
 def _codes(con, name: str, mapping: dict) -> None:
     con.sql(f"create or replace temp table {name} (code varchar, description varchar)")
@@ -64,10 +69,11 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         from status_h h left join status_codes sc on sc.code = h.status_code
         order by registration_number, valid_from
     """)
-    con.sql("""
+    con.sql(f"""
         create temp table dim_structure as
         select md5('structure' || registration_number) as structure_sk,
-               registration_number, unique_system_identifier, structure_type,
+               registration_number, unique_system_identifier,
+               '{ASR_RECORD_URL}' || unique_system_identifier::varchar as asr_record_url, structure_type,
                structure_street_address, structure_city, structure_state_code, county_code, zip_code,
                height_of_structure, ground_elevation, overall_height_above_ground, overall_height_amsl,
                faa_study_number, faa_circular_number, date_faa_determination_issued,

@@ -177,6 +177,23 @@ def test_renderer_packs_active_beams_linked_to_towers(root):
     assert beams["dict"]["svc"][beams["ant"]["svc"][0]] == "Microwave (MG)"
 
 
+
+def test_licences_link_to_their_fcc_record(root, sql):
+    from fccasr.uls.gold import ULS_RECORD_URL
+
+    assert ULS_RECORD_URL == "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey="
+    rows = sql("select unique_system_identifier, uls_record_url from '$gold/uls_dim_licence.parquet'")
+    assert rows and all(url == f"{ULS_RECORD_URL}{usi}" for usi, url in rows)
+    towers = rdata.pack_towers(rdata.towers_from_parquet(root / "gold"), None, "test")
+    ants, paths = rdata.beams_from_parquet(pipeline.paths(root)["gold"])
+    beams = rdata.pack_beams(ants, paths, towers, "test")
+    assert beams["meta"]["uls_record_url"] == ULS_RECORD_URL
+    for kind in ("ant", "path"):
+        assert len(beams[kind]["usi"]) == len(beams[kind]["call"])
+    known = dict(sql("select call_sign, unique_system_identifier from '$gold/uls_dim_licence.parquet'"))
+    assert all(known[c] == u for c, u in zip(beams["ant"]["call"], beams["ant"]["usi"]))
+
+
 def test_beam_views():
     cmds = views.view_commands("p", "fcc_asr", beams=True)
     assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1

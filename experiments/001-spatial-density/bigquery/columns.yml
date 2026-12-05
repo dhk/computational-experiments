@@ -676,6 +676,11 @@ tables:
   dim_structure:
     unique_system_identifier:
       description: Unique System Identifier of the registration in its latest snapshot.
+    asr_record_url:
+      description: >-
+        The FCC's public ASR page for this registration, built from unique_system_identifier
+        (the page's regKey). It shows the full record, including an owner's name that
+        dim_owner withholds.
     coordinate_type:
       description: Type of the representative point in the latest snapshot.
       codes: coordinate_type

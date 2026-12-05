@@ -36,6 +36,10 @@ SERVICE_GROUPS = {"micro": "Microwave", "cell": "Cellular (site-based)", "lmpriv
 # Distance between the ULS and ASR coordinates of a location that cites an ASR
 # number. ULS coordinates are filed to a tenth of a second (about 3 m); older
 # filings in a different datum can sit tens of metres off.
+# The FCC's public page for one licence, keyed by its Unique System Identifier
+# (licKey is that number). It shows the full record, licensee's name included.
+ULS_RECORD_URL = "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey="
+
 CONFIRMED_M = 150
 NEAR_M = 2000
 EARTH_RADIUS_M = 6371008.8
@@ -89,9 +93,10 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
         con.sql("create view asr_dim as select null::varchar as registration_number, "
                 "null::varchar as structure_sk where false")
 
-    con.sql("""
+    con.sql(f"""
         create temp table uls_dim_licence as
         select h.uls_licence_sk as licence_sk, h.unique_system_identifier, h.call_sign,
+               '{ULS_RECORD_URL}' || h.unique_system_identifier::varchar as uls_record_url,
                h.source_family, g.service_group, h.radio_service_code, h.license_status,
                h.grant_date, h.expired_date, h.cancellation_date, h.effective_date, h.last_action_date,
                h.licensee_name, h.licensee_frn, h.licensee_applicant_type_code,

@@ -1223,6 +1223,7 @@ Current structure attributes (SCD Type 1).
 | `structure_sk` | STRING | Surrogate key of the structure (a hash of the registration number). |
 | `registration_number` | STRING | Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. |
 | `unique_system_identifier` | INT64 | Unique System Identifier of the registration in its latest snapshot. |
+| `asr_record_url` | STRING | The FCC's public ASR page for this registration, built from unique_system_identifier (the page's regKey). It shows the full record, including an owner's name that dim_owner withholds. |
 | `structure_type` | STRING | FCC structure type code, up to seven characters, such as TOWER, GTOWER (guyed tower), LTOWER (lattice tower), MTOWER (monopole) or POLE. |
 | `structure_street_address` | STRING | Street address of the structure (not of its owner). |
 | `structure_city` | STRING | City of the structure. |

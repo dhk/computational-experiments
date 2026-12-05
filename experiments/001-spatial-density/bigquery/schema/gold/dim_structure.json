@@ -18,6 +18,12 @@
     "description": "Unique System Identifier of the registration in its latest snapshot."
   },
   {
+    "name": "asr_record_url",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC's public ASR page for this registration, built from unique_system_identifier (the page's regKey). It shows the full record, including an owner's name that dim_owner withholds."
+  },
+  {
     "name": "structure_type",
     "type": "STRING",
     "mode": "NULLABLE",
