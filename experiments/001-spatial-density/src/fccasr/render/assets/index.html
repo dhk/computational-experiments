@@ -351,9 +351,11 @@ let shown = new Uint32Array(0), nShown = 0, radiating = null, hTopAll = 700;
 // square, keyed by the position of the structure their antennas and paths belong to. Licence
 // sites (positions filed on a licence that cites no ASR structure) have tiles of their own, under
 // beams/s/, fetched only while the sites layer is on; zoomed out they are counted per tile.
+// The search ring and the drawn area are places, so they apply to licence sites too: zoomed out
+// with either set, the site tiles they touch are fetched and only the sites inside are counted.
 const Z_DOTS = 7, Z_BEAMS = 8, TILE_MAX = 64, TILE_CACHE = 256;
 let tiles = new Map(), tileSet = new Set(), siteSet = new Set(), tileLoading = new Map(),
-    view = {zoom: 3.4, bounds: null}, tooWide = false;
+    view = {zoom: 3.4, bounds: null}, tooWide = false, geoTooWide = false;
 const sitesOn = () => $('showSites').checked && siteSet.size > 0;
 let groups = [], typeGroup = [], groupMembers = [];
 let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
@@ -472,6 +474,43 @@ function radiusMask(lat, lon, m) {
     if (2 * R_EARTH * Math.asin(Math.sqrt(a)) <= m) mask[i] = 1;
   }
   return mask;
+}
+function distM(lat1, lon1, lat2, lon2) {
+  const la1 = lat1 * Math.PI / 180, la2 = lat2 * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dl / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.sqrt(a));
+}
+
+// --- The ring and the area, applied to licence sites ---
+const geoOn = () => !!(nearGeo || areaPoly);
+function inGeo(lat, lon) {
+  if (nearGeo && distM(nearGeo.lat, nearGeo.lon, lat, lon) > nearGeo.m) return false;
+  if (areaPoly && !inPoly(lon, lat, areaPoly)) return false;
+  return true;
+}
+// Which of a site tile's sites pass the ring and the area: null when neither is set. Kept on the
+// tile until the ring or the area changes (each is a new object when it does).
+function siteOk(t) {
+  if (!geoOn()) return null;
+  if (t.okNear === nearGeo && t.okArea === areaPoly) return t.ok;
+  const S = t.sites, ok = new Uint8Array(S.lat.length);
+  for (let j = 0; j < ok.length; j++) ok[j] = inGeo(S.lat[j], S.lon[j]) ? 1 : 0;
+  t.ok = ok; t.okNear = nearGeo; t.okArea = areaPoly;
+  return ok;
+}
+// Keys of the site tiles inside the bounding box of the ring and the area (both, when both are set).
+function geoSiteKeys() {
+  let w = -180, s_ = -90, e = 180, n = 90;
+  for (const ring of [nearGeo && nearGeo.ring, areaPoly]) {
+    if (!ring) continue;
+    let rw = 180, rs = 90, re = -180, rn = -90;
+    for (const [x, y] of ring) { rw = Math.min(rw, x); re = Math.max(re, x); rs = Math.min(rs, y); rn = Math.max(rn, y); }
+    w = Math.max(w, rw); e = Math.min(e, re); s_ = Math.max(s_, rs); n = Math.min(n, rn);
+  }
+  const d = B.meta.tile_deg || 1, keys = [];
+  for (let y = Math.floor(s_ / d); y <= Math.floor(n / d); y++)
+    for (let x = Math.floor(w / d); x <= Math.floor(e / d); x++) { const k = y + '_' + x; if (siteSet.has(k)) keys.push(k); }
+  return keys;
 }
 function circlePoly(lat, lon, m) {
   const d = m / R_EARTH, la = lat * Math.PI / 180, lo = lon * Math.PI / 180, pts = [];
@@ -742,8 +781,15 @@ function loadTile(key, kind = 't') {
 }
 
 function ensureTiles() {
-  tooWide = false;
-  if (view.zoom < Z_BEAMS) return;
+  tooWide = false; geoTooWide = false;
+  if (view.zoom < Z_BEAMS) {
+    if (!sitesOn() || !geoOn()) return;
+    const keys = geoSiteKeys();
+    if (keys.length > TILE_CACHE) { geoTooWide = true; return; }
+    const jobs = keys.filter(k => !tiles.has(cacheKey(k, 's')) && !tileLoading.has(cacheKey(k, 's'))).map(k => loadTile(k, 's'));
+    if (jobs.length) Promise.allSettled(jobs).then(redraw);
+    return;
+  }
   const want = [];
   if (($('showWedges').checked || $('showPaths').checked) && tileSet.size) want.push(['t', tileSet]);
   if (sitesOn()) want.push(['s', siteSet]);
@@ -784,6 +830,18 @@ function clusterShown() {
 function clusterSites() {
   const S = Object.values(B.site_tiles || {});
   return cluster(S.length, j => S[j][4], j => S[j][3], j => S[j][0], j => S[j][1]);
+}
+// With the ring or the area set: the sites inside it, from the tiles it touches that have loaded.
+function clusterSitesInGeo() {
+  const lon = [], lat = [], ants = [];
+  for (const k of geoSiteKeys()) {
+    const t = tiles.get(cacheKey(k, 's'));
+    if (!t) continue;
+    const ok = siteOk(t), S = t.sites, nAnt = new Uint32Array(S.lat.length);
+    for (const j of t.ant.site) nAnt[j]++;
+    for (let j = 0; j < S.lat.length; j++) if (ok[j]) { lon.push(S.lon[j]); lat.push(S.lat[j]); ants.push(nAnt[j]); }
+  }
+  return cluster(lon.length, j => lon[j], j => lat[j], () => 1, j => ants[j]);
 }
 // n points, read through accessors: position, weight (how many it stands for) and a second count.
 function cluster(count, lonAt, latAt, wAt, radAt) {
@@ -856,11 +914,12 @@ function layers() {
     if (showSites) {
       const sp = [];
       for (const [, t] of sitesInView) {
-        const A = t.ant;
+        const A = t.ant, ok = siteOk(t);
         for (let a = 0; a < A.az.length; a++) {
+          const j = A.site[a];
+          if (ok && !ok[j]) continue;
           const az = A.az[a], bw = A.bw[a];
           if (az == null || bw == null || bw <= 0 || bw >= 360) { skipped++; continue; }
-          const j = A.site[a];
           sp.push({polygon: wedgePoly(t.sites.lat[j], t.sites.lon[j], az, Math.max(bw, 1), km)}); drawn++;
         }
       }
@@ -875,8 +934,8 @@ function layers() {
       for (let p = 0; p < P.lat0.length; p++) if (on[P.tower[p]]) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
     }
     for (const [, t] of sitesInView) {
-      const P = t.path;
-      for (let p = 0; p < P.lat1.length; p++) { const j = P.site[p]; segs.push({s: [t.sites.lon[j], t.sites.lat[j]], t: [P.lon1[p], P.lat1[p]]}); }
+      const P = t.path, ok = siteOk(t);
+      for (let p = 0; p < P.lat1.length; p++) { const j = P.site[p]; if (ok && !ok[j]) continue; segs.push({s: [t.sites.lon[j], t.sites.lat[j]], t: [P.lon1[p], P.lat1[p]]}); }
     }
     out.push(new deck.LineLayer({id: 'paths', data: segs, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
       getColor: [...C.purple, 170], getWidth: 1.2, widthUnits: 'pixels'}));
@@ -916,15 +975,18 @@ function layers() {
   const siteLayers = [];
   if (showSites && beamsOn) {
     const data = [];
-    for (const [key, t] of sitesInView) for (let j = 0; j < t.sites.lat.length; j++) data.push({p: [t.sites.lon[j], t.sites.lat[j]], key, j});
+    for (const [key, t] of sitesInView) {
+      const ok = siteOk(t);
+      for (let j = 0; j < t.sites.lat.length; j++) if (!ok || ok[j]) data.push({p: [t.sites.lon[j], t.sites.lat[j]], key, j});
+    }
     nSites = data.length;
     siteLayers.push(new deck.ScatterplotLayer({id: 'sites', data, getPosition: d => d.p,
       radiusUnits: 'meters', getRadius: 300, radiusMinPixels: 2.2, radiusMaxPixels: 6,
       filled: true, getFillColor: [...C.bg, 220], stroked: true, getLineColor: [...C.site, 255], lineWidthMinPixels: 1.3,
       pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
       onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.object && showSiteCard(info.object.key, info.object.j)}));
-  } else if (showSites) {
-    const data = clusterSites();
+  } else if (showSites && !(geoOn() && geoTooWide)) {
+    const data = geoOn() ? clusterSitesInGeo() : clusterSites();
     siteLayers.push(new deck.ScatterplotLayer({id: 'site-clusters', data, getPosition: d => d.p,
       radiusUnits: 'pixels', getRadius: d => Math.min(26, 7 + 2.6 * Math.log2(d.n)),
       getFillColor: [...C.site, 150], stroked: true, getLineColor: [...C.bg, 255], lineWidthMinPixels: 1,
@@ -938,7 +1000,8 @@ function layers() {
   $('beamHint').textContent = !hasBeams
     ? (beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
                : 'No licence data is loaded yet, so there are no beams to draw.')
-    : !beamsOn ? 'Zoom in to see beams and microwave paths.'
+    : !beamsOn ? 'Zoom in to see beams and microwave paths.' +
+      (showSites && geoOn() && geoTooWide ? ' The ring or area covers too much to count licence sites in it; shrink it or zoom in.' : '')
     : tooWide ? 'Zoom in further to load beams for this area.'
     : loaded < keys.length ? `Loading beams, ${loaded} of ${keys.length} areas…`
     : `${fmt(drawn)} beams drawn` + (nSites ? ` from structures and ${fmt(nSites)} licence sites` : '') +
@@ -1009,6 +1072,7 @@ async function showSiteCard(key, j) {
 
 function update() {
   filter();
+  ensureTiles();
   $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures`;
   $('finding').textContent = B.meta.antennas ? `${fmt(countRad())} of them carry licensed transmitters.` : '';
   deckgl.setProps({layers: layers()});
@@ -1046,7 +1110,7 @@ async function main() {
   B.na.forEach((n, t) => { if (n > 0) radiating[t] = 1; });
   tileSet = new Set(B.tiles);
   siteSet = new Set(Object.keys(B.site_tiles || {}));
-  if (siteSet.size) $('siteHint').textContent = `${fmt(B.meta.sites)} positions hold ${fmt(B.meta.site_antennas)} antennas and ${fmt(B.meta.site_paths)} microwave paths on licences that cite no ASR structure. Off by default; the structure filters do not apply to them.`;
+  if (siteSet.size) $('siteHint').textContent = `${fmt(B.meta.sites)} positions hold ${fmt(B.meta.site_antennas)} antennas and ${fmt(B.meta.site_paths)} microwave paths on licences that cite no ASR structure. Off by default; of the filters, only the search ring and the drawn area apply to them.`;
   else { $('showSites').disabled = true; $('siteHint').textContent = 'No licence sites without a structure in this data.'; }
   const m = T.meta;
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
