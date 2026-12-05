@@ -4,7 +4,7 @@ A public view of U.S. banks, holding companies and branches, and who has control
 
 ## Status
 
-Phase 1 pipeline built and tested on synthetic data only. No real NIC file has been loaded, no Google Cloud resource exists, and nothing is public.
+Phase 1 pipeline built, tested on synthetic data and run locally on the real NIC files of 2026-12-04. No Google Cloud resource exists yet, and nothing is public. The BigQuery steps are in [`bigquery/README.md`](bigquery/README.md).
 
 - [x] Source, licence and schema proposal: [`docs/design/001-banking-public-dataset.md`](docs/design/001-banking-public-dataset.md)
 - [x] Phase 1 pipeline (register, bronze, silver, gold) on synthetic data, with tests
@@ -21,7 +21,7 @@ uv sync --extra dev
 uv run pytest -q
 uv run bankdata sample      # two made-up snapshots into data/raw/
 uv run bankdata rebuild     # bronze, silver, gold under data/
-uv run bankdata bq load     # prints bq commands; never runs them
+uv run bankdata bq-load 2026-08-12   # prints bq load commands; runs nothing without --execute
 ```
 
 ## Real data
@@ -33,7 +33,7 @@ uv run bankdata register 2026-08-12
 uv run bankdata build 2026-08-12
 ```
 
-The column names in `src/bankdata/schema.py` come from secondary sources and must be checked against the Fed's data dictionary on that first load; `reports/<date>.json` lists any expected column that was missing and any source column that was not mapped.
+The column names and codes in `src/bankdata/schema.py` were checked against the FFIEC data dictionary and the 2026-12-04 files. `reports/<date>.json` lists any expected column that was missing and any source column that was not mapped.
 
 ## Approach
 
