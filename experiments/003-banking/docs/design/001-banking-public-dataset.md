@@ -137,6 +137,30 @@ NIC zips (saved by hand) ──register──▶ raw/<date>/ + manifest.json
 3. Mergers and failures per year from `fact_structure_event`, with failure waves (1980s–90s, 2008–12, 2023) visible if NIC's history goes back that far.
 4. A bank's ownership timeline: every top-tier holder it has had, with dates.
 
+## First real load (2026-12-04 files, run locally on 2026-12-05)
+
+Nothing was loaded into BigQuery. The five files were saved by hand and split to get past an upload limit, then rejoined.
+
+| Table | Rows |
+|---|---|
+| Entities (active 62,149, closed 162,842, branches 174,126) | 399,117 |
+| Relationship versions | 289,755 |
+| Transformations | 59,274 |
+| `fact_top_holder` | 705,791 |
+
+No rows were rejected. Fixes the real files called for:
+- `BHC_IND` and `FHC_IND` take a value 2 (an SLHC designated as an FHC, or a non-BHC that controls a grandfathered non-bank bank), so they are now integer codes with descriptions rather than booleans.
+- `ACCT_METHOD` 0 and `CTRL_IND` 0 mean "not applicable".
+- The relationship key includes `RELN_LVL`, as the dictionary specifies. A parent can hold a direct and an indirect stake from the same date; before this fix, 54 such rows were wrongly dropped as duplicates.
+- Relationships now carry `REASON_TERM_RELN` (why control ended) and `OTHER_BASIS_IND`, both decoded.
+- The top-holder walk now takes dates into account when it looks for cycles. Before this fix, 283 entities were flagged, mostly over reorganisations years apart. 131 are left. Most are pairs that report controlling each other over the same dates (69 such pairs, spread from the 1960s to 2020, most in the 2000s and 2010s). They are listed in the build report for review.
+
+Checks:
+- Current top holders match the known parents for JPMorgan Chase Bank, Bank of America, Wells Fargo Bank, Citibank, U.S. Bank and PNC Bank.
+- Every entity with a current direct controlling parent has a current top holder, except 3 that sit on a true cycle.
+- Street addresses appear only for depositories (all of them), branches, and one non-depository office. Holding companies have none.
+- Two codes are not in the dictionary and stay undecoded: `CHTR_TYPE_CD` 370 (56 entities) and `EST_TYPE_CD` 4 (239 entities).
+
 ## Decisions
 
 The owner accepted all six recommendations on 2026-12-04.
