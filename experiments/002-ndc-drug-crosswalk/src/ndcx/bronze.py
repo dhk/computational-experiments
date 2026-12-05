@@ -173,7 +173,7 @@ def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date
         stats["headers"][member] = header
         stats.setdefault("missing_columns", {})[member] = sorted(set(source.columns) - seen)
         stats.setdefault("unexpected_columns", {})[member] = sorted(
-            {h for h, m in zip(header, mapping) if m is None})
+            {h for h, m in zip(header, mapping) if m is None and h.strip()})
     else:
         header = list(source.columns)
         mapping = list(source.columns)
@@ -182,13 +182,14 @@ def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date
     # Bound appends, worked out once per member: the row loop is the hot path.
     mapped = [(cols[m].append, i) for i, m in enumerate(mapping) if m is not None]
     absent = [cols[c].append for c in source.columns if c not in mapping]
-    unmapped = [(i, header[i]) for i, m in enumerate(mapping) if m is None]
+    # A blank header cell (CMS pads rows with trailing commas) keys its extras by position.
+    unmapped = [(i, header[i] if header[i].strip() else f"_pos_{i + 1}") for i, m in enumerate(mapping) if m is None]
     line_app, count_app, extra_app = (cols["_line_number"].append, cols["_source_field_count"].append,
                                       cols["_extra_fields"].append)
     trailing = source.trailing_delimiter
     rows = short = long_ = 0
     for row in reader:
-        if not row or (len(row) == 1 and not row[0].strip()):
+        if not any(f.strip() for f in row):  # blank lines, and CMS's rows of bare commas
             continue
         if trailing and row[-1] == "":
             row = row[:-1]

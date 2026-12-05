@@ -57,3 +57,17 @@ def test_bronze_keeps_cpt_rows_which_silver_withholds(q):
 def test_absent_sources_write_no_partition(built):
     assert not (built / "bronze" / "cms_asp_payment_limit" / "2026-11-29").exists()
     assert (built / "bronze" / "fda_ndc_product" / "2026-11-29" / "data.parquet").exists()
+
+
+def test_nsde_monograph_id_header_maps_to_application_number():
+    from ndcx.sources import SOURCES
+    nsde = next(s for s in SOURCES if s.table == "fda_nsde")
+    text = ('"Item Code",NDC11,"Proprietary Name","Dosage Form","Marketing Category",'
+            '"Application Number or Monograph ID","Product Type","Marketing Start Date","Marketing End Date",'
+            '"Billing Unit","Inactivation Date","Reactivation Date"\n'
+            '0003-4215-91,00003421591,ONGLYZA,"TABLET, FILM COATED",NDA,NDA022350,"HUMAN PRESCRIPTION DRUG",'
+            '20090731,20170430,,,\n')
+    table, stats = read_text_table(text, nsde)
+    assert stats["missing_columns"]["test"] == []
+    assert stats["unexpected_columns"]["test"] == []
+    assert table.column("application_number_or_citation").to_pylist() == ["NDA022350"]
