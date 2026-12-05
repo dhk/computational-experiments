@@ -68,9 +68,13 @@ ANTENNA = scd2.SCD2Spec(
              "height_to_center_raat", "polarization_code", "maximum_erp", "path_number"),
     carried=("call_sign",),
 )
+# One antenna can list the same frequency more than once, as separate records told apart
+# by freq_seq_id (498,079 such keys, 2,815,118 rows, in the 2026-11-29 files), so the
+# sequence number is part of the key. It can be blank, so a missing one doesn't drop the row.
 FREQUENCY = scd2.SCD2Spec(
     name="uls_frequency",
-    key=("unique_system_identifier", "location_number", "antenna_number", "frequency_assigned"),
+    key=("unique_system_identifier", "location_number", "antenna_number", "frequency_assigned", "freq_seq_id"),
+    nullable_key=("freq_seq_id",),
     tracked=("frequency_upper_band", "class_station_code", "power_output", "power_erp", "eirp"),
     carried=("call_sign",),
 )
@@ -188,17 +192,19 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
     return counts
 
 
-def _dedup(con, table: str, key: tuple[str, ...], select: str, report: dict, label: str) -> str:
+def _dedup(con, table: str, key: tuple[str, ...], select: str, report: dict, label: str,
+           nullable: tuple[str, ...] = ()) -> str:
     """One row per key, as a view; returns its name. Duplicates should not exist in a complete file;
-    count and keep the first."""
+    count and keep the first. Rows missing a key column are left out, except the ``nullable`` ones."""
     k = ", ".join(key)
+    present = " and ".join(f"{c} is not null" for c in key if c not in nullable)
     report[f"{label}_duplicate_keys"] = con.sql(
-        f"select count(*) from (select {k} from {table} where {' and '.join(f'{c} is not null' for c in key)}"
+        f"select count(*) from (select {k} from {table} where {present}"
         f" group by all having count(*) > 1)").fetchall()[0][0]
     con.sql(f"""
         create or replace temp view snap_{label} as
         select {select} from {table}
-        where {' and '.join(f'{c} is not null' for c in key)}
+        where {present}
         qualify row_number() over (partition by {k} order by source_family, _line_number) = 1
         order by {k}
     """)
@@ -222,7 +228,8 @@ def snapshots(con, report: dict) -> dict[str, str]:
     out[LICENCE.name] = _dedup(con, "hd_l", LICENCE.key, ", ".join(LICENCE.key + LICENCE.attr_cols()),
                                report, LICENCE.name)
     for spec, table in ((LOCATION, "uls_lo"), (ANTENNA, "uls_an"), (FREQUENCY, "uls_fr"), (PATH, "uls_pa")):
-        out[spec.name] = _dedup(con, table, spec.key, ", ".join(spec.key + spec.attr_cols()), report, spec.name)
+        out[spec.name] = _dedup(con, table, spec.key, ", ".join(spec.key + spec.attr_cols()), report, spec.name,
+                                spec.nullable_key)
     return out
 
 

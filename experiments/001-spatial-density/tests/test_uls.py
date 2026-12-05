@@ -210,3 +210,27 @@ def test_every_derived_and_gold_column_is_described_and_private_fields_marked():
     gold_sql = (EXP / "bigquery" / "ddl" / "uls_gold.sql").read_text()
     assert set(re.findall(r"fcc_asr\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
     assert not re.search(r"`(email|phone|street_address|sex|convicted)`", (EXP / "bigquery/ddl/uls_silver.sql").read_text())
+
+
+def test_frequency_records_told_apart_by_sequence_number_are_all_kept():
+    con = duckdb.connect()
+    con.sql("""create table fr as select * from (values
+        (1, 1, 1, 6000.0, 1, 'micro', 1), (1, 1, 1, 6000.0, 2, 'micro', 2),
+        (1, 1, 1, 6000.0, null, 'micro', 3), (1, 1, 1, 6000.0, 2, 'micro', 4))
+        t(unique_system_identifier, location_number, antenna_number, frequency_assigned, freq_seq_id,
+          source_family, _line_number)""")
+    spec, report = silver.FREQUENCY, {}
+    key = ", ".join(spec.key)
+    view = silver._dedup(con, "fr", spec.key, key, report, spec.name, spec.nullable_key)
+    assert con.sql(f"select freq_seq_id from {view} order by freq_seq_id nulls last").fetchall() == [(1,), (2,), (None,)]
+    assert report["uls_frequency_duplicate_keys"] == 1  # only the repeated sequence number 2
+
+
+def test_history_written_with_an_older_key_is_refused(tmp_path):
+    import pyarrow as pa
+
+    from fccasr import scd2
+    old = tmp_path / "uls_frequency_history_scd2.parquet"
+    pq.write_table(pa.table({"unique_system_identifier": [1]}), old)
+    with pytest.raises(ValueError, match="freq_seq_id"):
+        scd2.merge_file(duckdb.connect(), silver.FREQUENCY, "s", old, LAST)

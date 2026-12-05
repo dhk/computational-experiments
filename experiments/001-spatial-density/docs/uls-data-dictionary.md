@@ -537,6 +537,7 @@ ULS frequency history, SCD Type 2: assigned frequency and power.
 | `location_number` | INT64 | Number of the location within the licence. Antennas and frequencies refer to their location by this number. |
 | `antenna_number` | INT64 | Number of the antenna within its location. |
 | `frequency_assigned` | NUMERIC | Assigned frequency, in MHz. |
+| `freq_seq_id` | INT64 | Sequence number of the frequency record |
 | `frequency_upper_band` | NUMERIC | Upper edge of an assigned band |
 | `class_station_code` | STRING | FCC class of station code |
 | `power_output` | NUMERIC | Transmitter output power |
