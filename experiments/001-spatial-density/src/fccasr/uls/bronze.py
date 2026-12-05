@@ -3,9 +3,10 @@
 Each ``XX.dat`` member of each family zip becomes
 ``<bronze_root>/uls_<xx>/<snapshot_date>/<family>.parquet``, so one table per
 record type spans every family and ``_source_family`` says which zip a row came
-from. Parsing is the ASR bronze parser (:func:`fccasr.bronze.write_member`):
-continuation lines, short and long records and Latin-1 bytes are handled and
-counted the same way.
+from. Parsing follows the ASR bronze parser: continuation lines, short and long
+records and Latin-1 bytes are handled and counted the same way, but fields are
+split in DuckDB (:func:`fccasr.bronze.write_member_duckdb`), because the licence
+files are far larger than the ASR ones.
 
 Bronze holds licensees' and contacts' addresses, phone numbers and email
 addresses, certifiers' names, and the voluntary demographic answers on the
@@ -18,10 +19,11 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from ..bronze import Suppressions, write_member
+from ..bronze import Suppressions, write_member_duckdb
 from .layouts import FAMILIES, LAYOUTS, RECORDS, table_name
 
 SUPPRESSION_KEYS = ("call_sign", "unique_system_identifier")
+KEY_ALIASES = {"call_sign": "callsign"}  # PA spells it callsign
 
 
 class ULSSuppressions(Suppressions):
@@ -66,9 +68,10 @@ def build_bronze(snap_dir: Path, bronze_root: Path, snapshot_date: date, manifes
                 member = members.get(f"{rt}.DAT")
                 if member is None:
                     report[key] = {"missing": True}
-                    write_member([], family, rt, snapshot_date, sha, out, suppressions, LAYOUTS[rt])
+                    write_member_duckdb([], family, rt, snapshot_date, sha, out, suppressions, LAYOUTS[rt],
+                                        KEY_ALIASES)
                     continue
                 with zf.open(member) as fh:
-                    report[key] = write_member(fh, family, rt, snapshot_date, sha, out, suppressions,
-                                               LAYOUTS[rt])
+                    report[key] = write_member_duckdb(fh, family, rt, snapshot_date, sha, out, suppressions,
+                                                      LAYOUTS[rt], KEY_ALIASES, temp_dir=out.parent)
     return report
