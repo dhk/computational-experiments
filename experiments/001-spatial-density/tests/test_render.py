@@ -107,3 +107,45 @@ def test_tower_map_view_sql():
     assert "fcc_asr_bronze" not in sql and "bronze" not in sql.lower()
     assert "(select max(snapshot_date) from `proj.fcc_asr.fact_registration_snapshot`)" in sql
     assert views.view_commands("proj")[0][:3] == ["bq", "--project_id=proj", "--location=US"]
+
+
+def test_write_site_canonical_and_no_build_line(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "a", towers, data.empty_beams())
+    plain = (tmp_path / "a" / "index.html").read_text()
+    assert "<!--canonical-->" not in plain and 'rel="canonical"' not in plain
+    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fccasr.dhk.io/")
+    page = (tmp_path / "b" / "index.html").read_text()
+    assert '<link rel="canonical" href="https://fccasr.dhk.io/">' in page
+    assert "generated_at" not in page and "m.source" not in page  # the build line is gone
+    assert "https://www.dhk.io/" in page  # footer back to dhk.io
+
+
+def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
+    import subprocess
+
+    from fccasr.render import publish
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fccasr.dhk.io")
+    names = {n for n, _ in files}
+    assert {"index.html", "towers.json", "CNAME", ".nojekyll"} <= names
+    assert (tmp_path / "pages" / "CNAME").read_text() == "fccasr.dhk.io\n"
+    assert publish.check_sizes(files) == ([], [])
+    assert publish.check_sizes([("big.json", 101 * 1024 * 1024)])[0]
+
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(remote)], check=True)
+    for k, v in (("user.name", "Test"), ("user.email", "test@example.com")):
+        subprocess.run(["git", "-C", str(repo), "config", k, v], check=True)
+    for _ in range(2):  # a second publish replaces the first rather than stacking on it
+        publish.push(tmp_path / "pages", repo, "Publish", execute=True)
+    log = subprocess.run(["git", "--git-dir", str(remote), "log", "--format=%s", "gh-pages"],
+                         check=True, capture_output=True, text=True).stdout.split()
+    assert log == ["Publish"]
+    tree = subprocess.run(["git", "--git-dir", str(remote), "ls-tree", "--name-only", "gh-pages"],
+                          check=True, capture_output=True, text=True).stdout.split()
+    assert "CNAME" in tree and "index.html" in tree
