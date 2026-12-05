@@ -52,7 +52,7 @@ METROS = [
     ("Reno", "NV", 39.53, -119.81, 1), ("Fresno", "CA", 36.74, -119.79, 1),
 ]
 TYPES = [("MTOWER", 30), ("GTOWER", 22), ("LTOWER", 14), ("TOWER", 12), ("BANT", 7),
-         ("UPOLE", 4), ("TANK", 3), ("POLE", 3), ("32GTANN", 1), ("2TOWER", 1), ("STACK", 1),
+         ("UPOLE", 4), ("TANK", 3), ("POLE", 3), ("3GTA2", 1), ("2TOWER", 1), ("STACK", 1),
          ("SILO", 1), ("B", 1)]
 STATUSES = [("C", "Constructed", 80), ("G", "Granted", 8), ("I", "Dismantled", 7),
             ("A", "Canceled", 3), ("T", "Terminated", 2)]

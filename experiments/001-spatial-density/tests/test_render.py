@@ -52,7 +52,12 @@ def test_dictionary_most_frequent_first():
 
 def test_structure_type_labels():
     assert structure_type_label("MTOWER") == "Monopole"
-    assert structure_type_label("32GTANN") == "Guyed tower array"
+    # FCC codes: "3TA2" is the second tower of a three-tower array; the position is optional.
+    assert structure_type_label("3TA2") == "Antenna tower array"
+    assert structure_type_label("4TA") == "Antenna tower array"
+    assert structure_type_label("3GTA1") == "Guyed tower array"
+    assert structure_type_label("12MTA10") == "Monopole array"
+    assert structure_type_label("3TANK") == "Multiple structures"
     assert structure_type_label("2TOWER") == "Multiple structures"
     assert structure_type_label(None) == "Unknown"
 

@@ -22,10 +22,10 @@ VIEW_DESCRIPTION = ("Current FCC-registered antenna structures for mapping: one 
 def structure_type_case(column: str = "structure_type") -> str:
     whens = "\n".join(f"    when '{k}' then '{v}'" for k, v in STRUCTURE_TYPES.items())
     return (f"case upper(trim({column}))\n{whens}\n"
-            f"    else case when regexp_contains(upper({column}), r'^[0-9]+GTANN$') then 'Guyed tower array'\n"
-            f"              when regexp_contains(upper({column}), r'^[0-9]+LTANN$') then 'Lattice tower array'\n"
-            f"              when regexp_contains(upper({column}), r'^[0-9]+MTANN$') then 'Monopole array'\n"
-            f"              when regexp_contains(upper({column}), r'^[0-9]+TANN$') then 'Antenna tower array'\n"
+            f"    else case when regexp_contains(upper({column}), r'^[0-9]+GTA[0-9]*$') then 'Guyed tower array'\n"
+            f"              when regexp_contains(upper({column}), r'^[0-9]+LTA[0-9]*$') then 'Lattice tower array'\n"
+            f"              when regexp_contains(upper({column}), r'^[0-9]+MTA[0-9]*$') then 'Monopole array'\n"
+            f"              when regexp_contains(upper({column}), r'^[0-9]+TA[0-9]*$') then 'Antenna tower array'\n"
             f"              when regexp_contains(upper({column}), r'^[0-9]+[A-Z]+$') then 'Multiple structures'\n"
             f"              when {column} is null then 'Unknown' else 'Other' end\n  end")
 
