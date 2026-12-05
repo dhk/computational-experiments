@@ -34,7 +34,7 @@ class Field:
         m = re.fullmatch(r"numeric\((\d+),(\d+)\)", t)
         if m:
             return "int" if m.group(2) == "0" else "decimal"
-        if t == "char(10)" and "date" in self.name:
+        if t in ("char(10)", "varchar(10)") and "date" in self.name:
             return "date"
         return "string"
 
