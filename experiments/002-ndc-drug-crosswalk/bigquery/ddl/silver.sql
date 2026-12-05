@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.asp_payment_lim
   `short_description` STRING,
   `hcpcs_code_dosage` STRING,
   `payment_limit` NUMERIC,
+  `co_insurance_percentage` NUMERIC,
   `snapshot_date` DATE
 )
 PARTITION BY snapshot_date

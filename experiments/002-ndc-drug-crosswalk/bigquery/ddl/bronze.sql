@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.cms_asp_payment
   `short_description` STRING,
   `hcpcs_code_dosage` STRING,
   `payment_limit` STRING,
+  `co_insurance_percentage` STRING,
   `vaccine_awp_pct` STRING,
   `vaccine_limit` STRING,
   `blood_awp_pct` STRING,
