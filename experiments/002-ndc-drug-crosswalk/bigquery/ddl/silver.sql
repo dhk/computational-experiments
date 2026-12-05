@@ -30,6 +30,21 @@ PARTITION BY snapshot_date
 CLUSTER BY hcpcs_code
 OPTIONS (description = "CMS Medicare Part B ASP payment limits, HCPCS Level II only; CPT rows withheld.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.hcpcs_history` (
+  `hcpcs_sk` STRING,
+  `hcpcs_code` STRING,
+  `short_description` STRING,
+  `hcpcs_code_dosage` STRING,
+  `effective_quarter` STRING,
+  `attr_hash` STRING,
+  `valid_from` DATE,
+  `valid_to` DATE,
+  `is_current` BOOL,
+  `history_source` STRING
+)
+CLUSTER BY hcpcs_code
+OPTIONS (description = "SCD Type 2 history: hcpcs. valid_from/valid_to are observation dates.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.labeler` (
   `labeler_code` STRING,
   `labeler_name` STRING,
@@ -381,6 +396,20 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.rxnorm_concept`
 PARTITION BY snapshot_date
 CLUSTER BY rxcui
 OPTIONS (description = "RxNorm concepts from the Current Prescribable Content (public domain).");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.rxnorm_concept_history` (
+  `rxnorm_concept_sk` STRING,
+  `rxcui` STRING,
+  `tty` STRING,
+  `name` STRING,
+  `attr_hash` STRING,
+  `valid_from` DATE,
+  `valid_to` DATE,
+  `is_current` BOOL,
+  `history_source` STRING
+)
+CLUSTER BY rxcui
+OPTIONS (description = "SCD Type 2 history: rxnorm_concept. valid_from/valid_to are observation dates.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.rxnorm_relationship` (
   `rxcui1` STRING,

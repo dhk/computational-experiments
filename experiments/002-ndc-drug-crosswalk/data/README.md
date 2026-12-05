@@ -24,7 +24,9 @@ data/
 
 Only the licence-free part of RxNorm is used. `register` and `build` refuse any other RxNorm or UMLS file (the full RxNorm release, or a zip holding UMLS `MR*.RRF` files), and silver and gold keep only RxNorm's own rows (`SAB = 'RXNORM'`), not names or NDCs that other sources assert.
 
-The CMS and NSDE files have no stable download address, so download them by hand into the same folder, give them a name that starts as below, then run `uv run ndcx register <date>` to add them to the manifest. The build refuses any file that isn't in the manifest.
+`uv run ndcx acquire --medicaid` also finds NADAC, State Drug Utilization Data and the Medicaid Drug Rebate Program product file in data.medicaid.gov's catalogue and downloads them as `nadac_<year>.csv`, `sdud_<year>.csv` and `mdrp_product.csv`. It takes the latest year of NADAC and SDUD unless you pass `--nadac-year` or `--sdud-year`; add `--list` to see the URLs without downloading. The catalogue address and dataset titles it matches are unverified, because this environment can't reach data.medicaid.gov; if it finds nothing, side-load the files as below.
+
+The ASP and NSDE files have no stable download address, so download them by hand into the same folder, give them a name that starts as below, then run `uv run ndcx register <date>` to add them to the manifest. The build refuses any file that isn't in the manifest.
 
 | Name starts with | Source | Notes |
 |---|---|---|

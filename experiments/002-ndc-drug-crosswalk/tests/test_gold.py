@@ -59,3 +59,20 @@ def test_medicaid_fact_and_dimensions(q):
              "from '$root/gold/fact_medicaid_utilisation.parquet'") == [(3, 1)]
     assert q("select substance_name from '$root/gold/dim_substance.parquet' order by 1")[0] == ("ALPHAMADE",)
     assert q("select count(*) from '$root/gold/dim_hcpcs.parquet' where hcpcs_code like '9%'") == [(0,)]
+
+
+def test_every_dimension_that_changes_over_time_is_scd2(q):
+    for dim in ("dim_labeler", "dim_product", "dim_package", "dim_rxnorm_concept", "dim_hcpcs",
+                "dim_medicaid_rebate"):
+        cols = {r[0] for r in q(f"select column_name from (describe select * from '$root/gold/{dim}.parquet')")}
+        assert {"valid_from", "valid_to", "is_current"} <= cols, dim
+
+
+def test_rxnorm_rename_opens_a_new_version_and_absent_asp_closes_nothing(q):
+    rows = q("select name, valid_from, valid_to, is_current from '$root/gold/dim_rxnorm_concept.parquet' "
+             "where rxcui = '900003' order by valid_from")
+    assert [(r[1].isoformat(), r[3]) for r in rows] == [("2026-11-22", False), ("2026-11-29", True)]
+    assert rows[1][0].endswith("Extended")
+    # The second snapshot has no ASP file, so HCPCS and rebate versions stay open.
+    assert q("select count(*) from '$root/gold/dim_hcpcs.parquet' where not is_current") == [(0,)]
+    assert q("select count(*) from '$root/gold/dim_medicaid_rebate.parquet' where not is_current") == [(0,)]

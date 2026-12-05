@@ -38,8 +38,9 @@ uv run ndcx ddl --apply --execute  # runs them
 ## 4. Acquire, build and load a snapshot
 
 ```
-uv run ndcx acquire                       # FDA and NLM files into data/raw/<date>/
-# place the CMS and NSDE files by hand (see ../data/README.md), then:
+uv run ndcx acquire --medicaid --list    # shows what it would download
+uv run ndcx acquire --medicaid            # FDA, NLM, NADAC, SDUD (latest year), MDRP into data/raw/<date>/
+# place the ASP and NSDE files by hand (see ../data/README.md), then:
 uv run ndcx register 2026-12-06
 uv run ndcx build 2026-12-06
 uv run ndcx bq-load 2026-12-06            # prints bq load commands

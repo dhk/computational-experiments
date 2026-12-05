@@ -223,6 +223,9 @@ The pipeline in `src/ndcx/` follows this note, with these differences:
 - **NSDE and MDRP history backfill is deferred.** Histories start from the first observed snapshot; NSDE and MDRP dates travel as attributes.
 - **RxNorm's ingredient hierarchy is not yet in gold.** `RXNREL` relationships are kept in silver (`rxnorm_relationship`).
 - **`ndc_wide` is a table,** rebuilt with gold, so dashboard tools that can't query views still see it.
+- **More dimensions are SCD Type 2 than the note listed.** RxNorm concepts (`dim_rxnorm_concept`), HCPCS codes (`dim_hcpcs`) and Medicaid rebate status (`dim_medicaid_rebate`) are SCD2 too, so every dimension whose attributes can change keeps its history. `dim_substance` and `dim_pharm_class` hold only their own key, so membership changes live in the SCD2 bridges. Facts (prices, payment limits, utilisation, snapshots, change events) are dated by their own period and are not SCD2.
+- **Downloads.** `acquire` fetches the FDA and NLM files directly and, with `--medicaid`, NADAC, SDUD and the MDRP product file through data.medicaid.gov's catalogue. ASP and NSDE are side-loaded by hand and registered.
+- **Licence-free RxNorm only, enforced.** `register` and `build` refuse the full RxNorm release and UMLS files; silver keeps only `SAB = 'RXNORM'` rows.
 - **CMS files are read as CSV only.** Excel downloads are saved as CSV by hand and given a canonical name (`data/README.md`).
 - **The relabel event was dropped** from `fact_package_change`: the labeler code is part of the NDC, so a relabelled package is a new NDC. Labeler name changes appear as `labeler_renamed`.
 - **Column lists are unverified.** They follow each source's published definitions; the bronze layer keeps any unexpected column in `_extra_fields` and the build report lists missing and unexpected columns per file, so the first real build will show where a list is wrong.

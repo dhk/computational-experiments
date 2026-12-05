@@ -1,10 +1,11 @@
 """Download the sources that have stable URLs, register files placed by hand, and record provenance.
 
-Only three sources have a stable download address: FDA's ``ndctext.zip`` and
-``ndc_excluded.zip``, and NLM's current RxNorm prescribable release. The CMS
-files (NADAC, ASP, MDRP, SDUD) and NSDE change address with each release, so
-they are downloaded by hand into ``raw/<snapshot_date>/`` under the names in
-``data/README.md`` and then registered. None of these URLs could be fetched
+Three sources have a stable download address: FDA's ``ndctext.zip`` and
+``ndc_excluded.zip``, and NLM's current RxNorm prescribable release. NADAC,
+SDUD and the MDRP product file are found through data.medicaid.gov's
+catalogue (``--medicaid``). The ASP files and NSDE change address with each
+release, so they are downloaded by hand into ``raw/<snapshot_date>/`` under
+the names in ``data/README.md`` and then registered (the side-load path). None of these URLs could be fetched
 from the environment this was written in; the first ``acquire`` run checks them.
 
 ``manifest.json`` records, per file: URL (or null when placed by hand),
@@ -16,6 +17,7 @@ from __future__ import annotations
 import email.utils
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import urllib.request
@@ -83,6 +85,58 @@ def acquire(raw_root: Path, snapshot_date: date | None = None, targets: dict[str
         files[name] = _fetch(url, snap_dir / name, via=via)
     write_manifest(snap_dir, snap, files)
     return snap_dir
+
+
+MEDICAID_CATALOGUE = "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items"
+# Canonical name prefix -> regex on the dataset title in data.medicaid.gov's catalogue.
+# The titles follow the pattern CMS used on data.medicaid.gov when this was written
+# and are matched loosely; unverified from here (the proxy refused the host).
+MEDICAID_DATASETS = {
+    "nadac": r"(?i)^nadac\s*\(national average drug acquisition cost\)\s*(?P<year>20\d\d)\b",
+    "sdud": r"(?i)^state drug utilization data\b.*\b(?P<year>20\d\d)\b",
+    "mdrp_product": r"(?i)drug products in the medicaid drug rebate program",
+}
+
+
+def medicaid_targets(catalogue: list[dict], years: dict[str, int | None] | None = None) -> dict[str, str]:
+    """File name -> CSV URL for NADAC, SDUD and the MDRP product file, from the catalogue.
+
+    ``catalogue`` is the JSON list that ``MEDICAID_CATALOGUE`` returns (DKAN
+    metastore items, each with ``title`` and ``distribution[].downloadURL``).
+    NADAC and SDUD are published one dataset per year: ``years`` picks one
+    (default: the latest year in the catalogue). SDUD is large, so load one
+    year and size it before fetching the rest.
+    """
+    years = years or {}
+    out: dict[str, str] = {}
+    best: dict[str, tuple[int, str]] = {}
+    for item in catalogue:
+        title = (item.get("title") or "").strip()
+        csvs = [d.get("downloadURL") for d in item.get("distribution") or []
+                if (d.get("downloadURL") or "").lower().split("?")[0].endswith(".csv")
+                or "csv" in (d.get("mediaType") or d.get("format") or "").lower()]
+        csvs = [u for u in csvs if u and u.startswith("https://")]
+        if not csvs:
+            continue
+        for prefix, pattern in MEDICAID_DATASETS.items():
+            m = re.search(pattern, title)
+            if not m:
+                continue
+            year = int(m.group("year")) if "year" in m.groupdict() and m.group("year") else 0
+            want = years.get(prefix)
+            if want is not None and year != want:
+                continue
+            if prefix not in best or year > best[prefix][0]:
+                best[prefix] = (year, csvs[0])
+    for prefix, (year, url) in best.items():
+        out[f"{prefix}_{year}.csv" if year else f"{prefix}.csv"] = url
+    return out
+
+
+def fetch_medicaid_catalogue(url: str = MEDICAID_CATALOGUE) -> list[dict]:
+    req = urllib.request.Request(url, headers={"User-Agent": f"ndcx/{__version__}"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.load(resp)
 
 
 def register_local(snap_dir: Path, snapshot_date: date) -> dict:

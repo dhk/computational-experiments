@@ -22,7 +22,7 @@ from .silver import HISTORIES, history_path
 
 GOLD_TABLES = (
     "dim_date", "dim_labeler", "dim_product", "dim_package", "dim_substance", "dim_pharm_class",
-    "dim_rxnorm_concept", "dim_hcpcs",
+    "dim_rxnorm_concept", "dim_hcpcs", "dim_medicaid_rebate",
     "bridge_product_substance", "bridge_product_pharm_class", "bridge_ndc_rxcui", "bridge_ndc_hcpcs",
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
@@ -99,13 +99,15 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
             qualify row_number() over (partition by pharm_class_sk order by class_name) = 1
             order by class_type, class_name""",
         "dim_rxnorm_concept": """
-            select rxcui, tty, name, snapshot_date as rxnorm_snapshot_date from s_rxnorm_concept
-            where snapshot_date = (select max(snapshot_date) from s_rxnorm_concept) order by rxcui""",
+            select rxnorm_concept_sk, rxcui, tty, name, valid_from, valid_to, is_current, history_source
+            from h_rxnorm_concept order by rxcui, valid_from""",
         "dim_hcpcs": """
-            select hcpcs_code, effective_quarter, short_description, hcpcs_code_dosage
-            from s_asp_payment_limit
-            qualify row_number() over (partition by hcpcs_code, effective_quarter order by snapshot_date desc) = 1
-            order by hcpcs_code, effective_quarter""",
+            select hcpcs_sk, hcpcs_code, short_description, hcpcs_code_dosage, effective_quarter,
+                   valid_from, valid_to, is_current, history_source
+            from h_hcpcs order by hcpcs_code, valid_from""",
+        "dim_medicaid_rebate": """
+            select mdrp_sk, ndc11, * exclude (mdrp_sk, ndc11, attr_hash)
+            from h_mdrp order by ndc11, valid_from""",
         "bridge_product_substance": """
             select ndc_product11, md5(upper(substance_name)) as substance_sk, upper(substance_name) as substance_name,
                    ordinal, strength, strength_unit, valid_from, valid_to, is_current
@@ -257,7 +259,7 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         rx as (
             select b.ndc11, string_agg(b.rxcui, '; ' order by b.rxcui) as rxcuis,
                    string_agg(c.name, '; ' order by b.rxcui) as rxnorm_names
-            from bridge_ndc_rxcui b left join dim_rxnorm_concept c using (rxcui)
+            from bridge_ndc_rxcui b left join dim_rxnorm_concept c on c.rxcui = b.rxcui and c.is_current
             where b.is_current group by all
         ),
         hc as (

@@ -79,6 +79,11 @@ HISTORIES = {
         tracked=("cod_status", "drug_category", "drug_type_indicator", "termination_date",
                  "reactivation_date", "unit_type", "units_per_pkg_size"),
         carried=("year", "quarter", "fda_product_name")), "mdrp_product", "cms_mdrp_product"),
+    "rxnorm_concept": (scd2.SCD2Spec("rxnorm_concept", ("rxcui",), tracked=("tty", "name")),
+                       "rxnorm_concept", "rxnorm_rxnconso"),
+    "hcpcs": (scd2.SCD2Spec(
+        "hcpcs", ("hcpcs_code",), tracked=("short_description", "hcpcs_code_dosage"),
+        carried=("effective_quarter",)), "asp_payment_limit", "cms_asp_payment_limit"),
 }
 
 

@@ -63,13 +63,18 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_date` (
 OPTIONS (description = "Calendar dimension.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_hcpcs` (
+  `hcpcs_sk` STRING,
   `hcpcs_code` STRING,
-  `effective_quarter` STRING,
   `short_description` STRING,
-  `hcpcs_code_dosage` STRING
+  `hcpcs_code_dosage` STRING,
+  `effective_quarter` STRING,
+  `valid_from` DATE,
+  `valid_to` DATE,
+  `is_current` BOOL,
+  `history_source` STRING
 )
 CLUSTER BY hcpcs_code
-OPTIONS (description = "HCPCS Level II codes per effective quarter.");
+OPTIONS (description = "HCPCS Level II codes and descriptors from the ASP files, SCD Type 2.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_labeler` (
   `labeler_sk` STRING,
@@ -82,6 +87,27 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_labeler` (
 )
 CLUSTER BY labeler_code
 OPTIONS (description = "Labeler dimension (SCD Type 2): renames and acquisitions appear as new versions.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_medicaid_rebate` (
+  `mdrp_sk` STRING,
+  `ndc11` STRING,
+  `cod_status` STRING,
+  `drug_category` STRING,
+  `drug_type_indicator` STRING,
+  `termination_date` DATE,
+  `reactivation_date` DATE,
+  `unit_type` STRING,
+  `units_per_pkg_size` FLOAT64,
+  `year` INT64,
+  `quarter` INT64,
+  `fda_product_name` STRING,
+  `valid_from` DATE,
+  `valid_to` DATE,
+  `is_current` BOOL,
+  `history_source` STRING
+)
+CLUSTER BY ndc11
+OPTIONS (description = "Medicaid Drug Rebate Program status per package NDC (COD status, termination), SCD Type 2.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_package` (
   `package_sk` STRING,
@@ -143,13 +169,17 @@ CLUSTER BY ndc_product11
 OPTIONS (description = "Product dimension (SCD Type 2), keyed on ndc_product11.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_rxnorm_concept` (
+  `rxnorm_concept_sk` STRING,
   `rxcui` STRING,
   `tty` STRING,
   `name` STRING,
-  `rxnorm_snapshot_date` DATE
+  `valid_from` DATE,
+  `valid_to` DATE,
+  `is_current` BOOL,
+  `history_source` STRING
 )
 CLUSTER BY rxcui
-OPTIONS (description = "RxNorm concepts from the latest prescribable release.");
+OPTIONS (description = "RxNorm concepts (prescribable subset, RxNorm's own names only), SCD Type 2.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_substance` (
   `substance_sk` STRING,

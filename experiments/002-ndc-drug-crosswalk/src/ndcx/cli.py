@@ -18,9 +18,14 @@ def main(argv=None) -> None:
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data root (default: %(default)s)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("acquire", help="download the FDA NDC zips and RxNorm prescribable release into raw/<date>/")
+    a = sub.add_parser("acquire", help="download the FDA NDC zips, RxNorm prescribable release and (with --medicaid) CMS files into raw/<date>/")
     a.add_argument("--snapshot-date", type=date.fromisoformat)
     a.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
+    a.add_argument("--medicaid", action="store_true",
+                   help="also fetch NADAC, SDUD and the MDRP product file via data.medicaid.gov's catalogue")
+    a.add_argument("--nadac-year", type=int, help="NADAC year to fetch (default: latest)")
+    a.add_argument("--sdud-year", type=int, help="SDUD year to fetch (default: latest; it is large)")
+    a.add_argument("--list", action="store_true", help="print what would be downloaded, and download nothing")
 
     r = sub.add_parser("register", help="add files placed by hand in raw/<date>/ to its manifest")
     r.add_argument("snapshot_date", type=date.fromisoformat)
@@ -56,7 +61,15 @@ def main(argv=None) -> None:
 
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
-        print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date, via=args.via))
+        targets = acquire.acquire_targets()
+        if args.medicaid:
+            targets |= acquire.medicaid_targets(acquire.fetch_medicaid_catalogue(),
+                                                {"nadac": args.nadac_year, "sdud": args.sdud_year})
+        if args.list:
+            print(json.dumps(targets, indent=2))
+        else:
+            print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date, targets=targets,
+                                  via=args.via))
     elif args.cmd == "register":
         m = acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date)
         print(json.dumps(m, indent=2))

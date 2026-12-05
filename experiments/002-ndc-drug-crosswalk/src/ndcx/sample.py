@@ -162,7 +162,8 @@ def rxnorm(snap: date) -> dict[str, str]:
     concepts = [conso("900001", "8000001", "SY", "examplol 10mg tab"),
                 conso("900001", "8000002", "SCD", "Examplol Hydrochloride 10 MG Oral Tablet"),
                 conso("900002", "8000003", "SCD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet"),
-                conso("900003", "8000004", "SBD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet [Madeupadol]"),
+                conso("900003", "8000004", "SBD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet [Madeupadol]"
+                      + (" Extended" if second else "")),  # RxNorm renames a concept
                 conso("900010", "8000005", "IN", "Examplol"),
                 # A source-asserted name and NDC (FDA SPL): only RxNorm's own rows are used.
                 conso("900001", "8000006", "DP", "SPL-ONLY NAME", sab="MTHSPL")]

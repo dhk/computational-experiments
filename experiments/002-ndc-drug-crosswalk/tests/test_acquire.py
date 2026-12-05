@@ -72,3 +72,32 @@ def test_licensed_rxnorm_and_umls_files_are_refused(tmp_path):
         z.writestr("META/MRCONSO.RRF", "")
     with pytest.raises(LicensedSourceError, match="MRCONSO"):
         check_licence_free(snap)
+
+
+def test_medicaid_catalogue_picks_latest_year_csvs_and_canonical_names():
+    from ndcx.acquire import medicaid_targets
+    from ndcx.sources import BY_TABLE, find_files  # noqa: F401
+
+    cat = [
+        {"title": "NADAC (National Average Drug Acquisition Cost) 2025",
+         "distribution": [{"downloadURL": "https://example.test/nadac-2025.csv", "mediaType": "text/csv"}]},
+        {"title": "NADAC (National Average Drug Acquisition Cost) 2026",
+         "distribution": [{"downloadURL": "https://example.test/nadac-2026.csv", "mediaType": "text/csv"}]},
+        {"title": "State Drug Utilization Data 2024",
+         "distribution": [{"downloadURL": "https://example.test/sdud-2024.csv"}]},
+        {"title": "State Drug Utilization Data 2025",
+         "distribution": [{"downloadURL": "https://example.test/sdud-2025.csv"}]},
+        {"title": "Drug Products in the Medicaid Drug Rebate Program",
+         "distribution": [{"downloadURL": "https://example.test/mdrp.csv", "format": "csv"}]},
+        {"title": "NADAC Comparison 2027", "distribution": [{"downloadURL": "https://example.test/cmp.csv"}]},
+        {"title": "NADAC (National Average Drug Acquisition Cost) 2027",
+         "distribution": [{"downloadURL": "http://insecure.test/x.csv"}]},
+    ]
+    t = medicaid_targets(cat)
+    assert t == {"nadac_2026.csv": "https://example.test/nadac-2026.csv",
+                 "sdud_2025.csv": "https://example.test/sdud-2025.csv",
+                 "mdrp_product.csv": "https://example.test/mdrp.csv"}
+    assert medicaid_targets(cat, {"sdud": 2024})["sdud_2024.csv"] == "https://example.test/sdud-2024.csv"
+    import fnmatch
+    for name in t:  # every name lands on a source pattern the build reads
+        assert any(fnmatch.fnmatch(name, s.pattern) for s in BY_TABLE.values()), name
