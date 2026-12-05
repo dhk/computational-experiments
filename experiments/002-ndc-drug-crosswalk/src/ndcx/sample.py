@@ -234,7 +234,8 @@ def mdrp_product() -> str:
              "30", "01/15/2020", "01/15/2020", "AB", "EXAMPLOL HCL", "N", "N", "01/15/2020", "", "02",
              "ANDA299001", "", "N"],  # older quarter: superseded
             ["2026", "3", "FICTION BIO INC", "54321001201", "54321", "0012", "01", "S", "2", "", "ML", "1",
-             "06/01/2023", "06/01/2023", "", "FICTIMAB", "N", "N", "06/01/2023", "", "07", "BLA299003", "", "N"]]
+             "06/01/2023", "06/01/2023", "", "FICTIMAB", "N", "N", "06/01/2023", "", "07", "BLA299003",
+             "03/04/2015 12:00:00 AM", "N"]]  # CMS writes some dates with a time
     return _csv(header, rows)
 
 
