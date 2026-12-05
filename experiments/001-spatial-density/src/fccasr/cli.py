@@ -187,6 +187,7 @@ def main(argv=None) -> None:
             print(p)
         print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
               f"{len(beams['path']['lat0'])} microwave paths")
+        _print_left_out(beams)
         if args.serve:
             site.serve(out, args.serve)
     elif args.cmd == "publish":
@@ -268,6 +269,13 @@ def _grids_for(args, towers: dict) -> dict | None:
     return json.loads(p.read_text())
 
 
+def _print_left_out(beams: dict) -> None:
+    m = beams.get("meta", {})
+    a, p = m.get("antennas_not_on_a_structure", 0), m.get("paths_not_on_a_structure", 0)
+    if a or p:
+        print(f"left out, not on an ASR structure: {a} antennas, {p} microwave paths")
+
+
 def _render_data(args) -> tuple[dict, dict]:
     """The towers and beams payloads for ``render`` and ``publish``."""
     from .render import data as rdata
@@ -312,6 +320,7 @@ def _publish(args) -> None:
         print(f"{size / 1048576:10.1f} MB  {name}")
     print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
           f"{len(beams['path']['lat0'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
+    _print_left_out(beams)
     errors, warnings = publish.check_sizes(files)
     for w in warnings:
         print("warning:", w)

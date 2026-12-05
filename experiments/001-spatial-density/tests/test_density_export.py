@@ -13,7 +13,7 @@ pq = pytest.importorskip("pyarrow.parquet")
 
 from fccasr import cli
 from fccasr.density import corpus, export, h3cells, run, windows
-from fccasr.render import site
+from fccasr.render import data, site
 
 
 @pytest.fixture(scope="module")
@@ -103,10 +103,10 @@ def test_density_bq_cli_prints(small, tmp_path, capsys):
 
 
 def test_site_writes_and_removes_grids(tmp_path):
-    towers = {"meta": {}, "reg": []}
+    towers = {"meta": {}, "reg": [], "lat": [], "lon": []}
     grids = {"meta": {"layers": []}, "layers": {}}
-    site.write_site(tmp_path, towers, {}, grids=grids)
+    site.write_site(tmp_path, towers, data.empty_beams(), grids=grids)
     assert json.loads((tmp_path / "grids.json").read_text()) == grids
-    site.write_site(tmp_path, towers, {})
+    site.write_site(tmp_path, towers, data.empty_beams())
     assert not (tmp_path / "grids.json").exists()
     assert "grids.json" in (tmp_path / "index.html").read_text()

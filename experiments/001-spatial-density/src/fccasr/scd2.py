@@ -23,9 +23,11 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 
 import duckdb
 import pyarrow as pa
+import pyarrow.parquet as pq
 
 META_KEY = b"fccasr.merged_snapshots"
 OBSERVED = "observed"
@@ -94,15 +96,20 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
     if dupes:
         raise ValueError(f"{spec.name}: snapshot {iso} has {dupes} duplicate keys")
 
+    result = con.sql(_merge_sql(spec, iso, "h", "s")).to_arrow_table()
+    result = result.select(history.schema.names).cast(history.schema.remove_metadata())
+    return _with_meta(result, done + [iso])
+
+
+def _merge_sql(spec: SCD2Spec, iso: str, h: str, s: str) -> str:
+    """The new history: history ``h`` with snapshot ``s`` (one row per key) merged in as of ``iso``."""
+    key = ", ".join(spec.key)
     cols = ", ".join(spec.key + spec.attr_cols())
     on = " and ".join(f"c.{k} is not distinct from n.{k}" for k in spec.key)
     sk_expr = f"md5(concat_ws(chr(31), '{spec.name}', {', '.join(f'cast({k} as varchar)' for k in spec.key)}, cast(valid_from as varchar)))"
-    con.sql(f"""
-        create temp table n as
-        select {cols}, {_hash_expr(spec.tracked)} as attr_hash from s
-    """)
-    result = con.sql(f"""
-        with cur as (select * from h where is_current),
+    return f"""
+        with n as (select {cols}, {_hash_expr(spec.tracked)} as attr_hash from {s}),
+        cur as (select * from {h} where is_current),
         kept as (
             select c.* from cur c join n on {on} and c.attr_hash = n.attr_hash
         ),
@@ -118,14 +125,63 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
             where not exists (select 1 from cur c where {on} and c.attr_hash = n.attr_hash)
         ),
         opened_sk as (select {sk_expr} as {spec.sk}, * from opened)
-        select * from h where not is_current
+        select * from {h} where not is_current
         union all by name select * from kept
         union all by name select * from closed
         union all by name select * from opened_sk
         order by {key}, valid_from
-    """).to_arrow_table()
-    result = result.select(history.schema.names).cast(history.schema.remove_metadata())
-    return _with_meta(result, done + [iso])
+    """
+
+
+def _sql_str(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, path, as_of: date) -> int:
+    """:func:`merge` for histories too big to hold in memory; returns the history's row count.
+
+    ``snapshot`` names a view or table on ``con``. The history is read from and
+    written back to the Parquet file at ``path`` by DuckDB, which spills to its
+    temp directory instead of holding every table in memory. Rows, columns,
+    types and the merged-snapshots metadata are the same as :func:`merge` gives.
+    """
+    path = Path(path)
+    done = json.loads(pq.read_schema(path).metadata.get(META_KEY, b"[]")) if path.exists() else []
+    iso = as_of.isoformat()
+    if done and iso < max(done):
+        raise ValueError(f"{spec.name}: snapshot {iso} is older than last merged {max(done)}")
+    if done and iso == max(done):
+        return con.sql(f"select count(*) from read_parquet({_sql_str(str(path))})").fetchone()[0]
+
+    attrs = spec.key + spec.attr_cols()
+    rel = con.sql(f"select * from {snapshot} limit 0")
+    snap_types = dict(zip(rel.columns, (str(t) for t in rel.types)))
+    if path.exists():
+        con.sql(f"create or replace temp view _h as select * from read_parquet({_sql_str(str(path))})")
+    else:  # empty_history: the snapshot's types, with untyped nulls as text
+        typed = lambda c: "varchar" if snap_types[c] == "NULL" else snap_types[c]
+        con.sql("create or replace temp view _h as select "
+                + ", ".join([f"null::varchar as {spec.sk}"] + [f"null::{typed(c)} as {c}" for c in attrs]
+                            + ["null::varchar as attr_hash", "null::date as valid_from", "null::date as valid_to",
+                               "null::boolean as is_current", "null::varchar as history_source"])
+                + " where false")
+    rel = con.sql("select * from _h")
+    h_types = dict(zip(rel.columns, (str(t) for t in rel.types)))
+    con.sql("create or replace temp view _s as select "
+            + ", ".join(f"cast({c} as {h_types[c]}) as {c}" for c in attrs) + f" from {snapshot}")
+    key = ", ".join(spec.key)
+    dupes = con.sql(f"select count(*) from (select {key} from _s group by all having count(*) > 1)").fetchone()[0]
+    if dupes:
+        raise ValueError(f"{spec.name}: snapshot {iso} has {dupes} duplicate keys")
+
+    select = ", ".join(f"cast({c} as {t}) as {c}" for c, t in h_types.items())
+    meta = json.dumps(sorted(done + [iso]))
+    tmp = path.with_suffix(".parquet.tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con.sql(f"copy (select {select} from ({_merge_sql(spec, iso, '_h', '_s')})) to {_sql_str(str(tmp))} "
+            f"(format parquet, compression zstd, kv_metadata {{{_sql_str(META_KEY.decode())}: {_sql_str(meta)}}})")
+    tmp.replace(path)
+    return con.sql(f"select count(*) from read_parquet({_sql_str(str(path))})").fetchone()[0]
 
 
 def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
