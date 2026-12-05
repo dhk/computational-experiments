@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_silver.uls_frequen
   `location_number` INT64 OPTIONS (description = "Number of the location within the licence. Antennas and frequencies refer to their location by this number."),
   `antenna_number` INT64 OPTIONS (description = "Number of the antenna within its location."),
   `frequency_assigned` NUMERIC OPTIONS (description = "Assigned frequency, in MHz."),
+  `freq_seq_id` INT64 OPTIONS (description = "Sequence number of the frequency record"),
   `frequency_upper_band` NUMERIC OPTIONS (description = "Upper edge of an assigned band"),
   `class_station_code` STRING OPTIONS (description = "FCC class of station code"),
   `power_output` NUMERIC OPTIONS (description = "Transmitter output power"),

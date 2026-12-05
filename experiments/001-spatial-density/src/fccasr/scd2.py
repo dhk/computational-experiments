@@ -39,6 +39,8 @@ class SCD2Spec:
     key: tuple[str, ...]
     tracked: tuple[str, ...]
     carried: tuple[str, ...] = field(default_factory=tuple)
+    # Key columns that may be null; the rest must be present for a row to count.
+    nullable_key: tuple[str, ...] = field(default_factory=tuple)
 
     @property
     def sk(self) -> str:
@@ -146,6 +148,11 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
     types and the merged-snapshots metadata are the same as :func:`merge` gives.
     """
     path = Path(path)
+    if path.exists():
+        missing = [k for k in spec.key if k not in pq.read_schema(path).names]
+        if missing:
+            raise ValueError(f"{spec.name}: history at {path} predates key column(s) {', '.join(missing)}; "
+                             "delete it and rebuild silver from the earliest snapshot")
     done = json.loads(pq.read_schema(path).metadata.get(META_KEY, b"[]")) if path.exists() else []
     iso = as_of.isoformat()
     if done and iso < max(done):
