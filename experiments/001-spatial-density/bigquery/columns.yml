@@ -643,7 +643,7 @@ tables:
     frn:
       description: FCC Registration Number of the owner.
     entity_name:
-      description: Owner's name (organisation, or person when the owner is an individual).
+      description: Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it.
   status_history_scd2:
     unique_system_identifier:
       description: Unique System Identifier of the registration record that opened this version.
@@ -661,7 +661,7 @@ tables:
       description: Kind of owner entity, as the owner reported it.
       codes: entity_type
     entity_name:
-      description: Owner's name (organisation, or person when the owner is an individual).
+      description: Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it.
     city:
       description: City of the owner's mailing address.
     state:
@@ -676,6 +676,11 @@ tables:
   dim_structure:
     unique_system_identifier:
       description: Unique System Identifier of the registration in its latest snapshot.
+    asr_record_url:
+      description: >-
+        The FCC's public ASR page for this registration, built from unique_system_identifier
+        (the page's regKey). It shows the full record, including an owner's name that
+        dim_owner withholds.
     coordinate_type:
       description: Type of the representative point in the latest snapshot.
       codes: coordinate_type

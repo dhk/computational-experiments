@@ -16,7 +16,9 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
+from ..gold import ASR_RECORD_URL
 from ..schema import STRUCTURE_GROUPS, structure_group, structure_type_label
+from ..uls.gold import ULS_RECORD_URL
 
 CREDIT = ("Source: FCC Antenna Structure Registration, via Experiment 001 "
           "(github.com/dhk/computational-experiments). Data licensed CC BY 4.0.")
@@ -29,13 +31,16 @@ NOMINAL_NOTE = ("Wedges are nominal: each licensed antenna's azimuth and horizon
 TOWER_SQL = """
 select f.snapshot_date,
        f.registration_number,
+       d.unique_system_identifier as usi,
        f.latitude,
        f.longitude,
        cast(f.overall_height_above_ground as float64) as height_agl_m,
        d.structure_type,
        d.structure_state_code as state,
        d.structure_city as city,
-       o.entity_name as owner,
+       case when o.owner_sk is not null and o.entity_name is null
+                 and (o.entity_type_code is null or o.entity_type_code = 'I')
+            then 'Name withheld' else o.entity_name end as owner,
        f.status_code,
        s.status,
        s.date_constructed
@@ -105,6 +110,9 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
     types, t_idx = _dict_encode([structure_type_label(r.get("structure_type")) for r in rows])
     statuses, st_idx = _dict_encode([(r.get("status") or r.get("status_code") or "Unknown") for r in rows])
 
+    def usi(v):
+        return None if v is None or (isinstance(v, float) and math.isnan(v)) else int(v)
+
     def h(v):
         return -1 if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), 1)
 
@@ -113,11 +121,14 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
     return {
         "meta": {"snapshot_date": snap, "source": source, "synthetic": synthetic, "count": len(rows),
                  "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "credit": CREDIT, "nominal_note": NOMINAL_NOTE},
+                 "credit": CREDIT, "nominal_note": NOMINAL_NOTE,
+                 # usi[i] appended to this is the FCC's public page for structure i
+                 "asr_record_url": ASR_RECORD_URL},
         "dict": {"owner": owners, "state": states, "type": types, "status": statuses,
                  # type_group[i] indexes ``group`` for type i, so the viewer can nest types
                  "group": STRUCTURE_GROUPS, "type_group": [STRUCTURE_GROUPS.index(structure_group(t)) for t in types]},
         "reg": [r["registration_number"] for r in rows],
+        "usi": [usi(r.get("usi")) for r in rows],
         "lat": [round(float(r["latitude"]), 5) for r in rows],
         "lon": [round(float(r["longitude"]), 5) for r in rows],
         "h": [h(r.get("height_agl_m")) for r in rows],
@@ -130,9 +141,9 @@ def empty_beams() -> dict:
     return {"meta": {"source": "none", "synthetic": False, "note": NOMINAL_NOTE},
             "dict": {"svc": []}, "sites": {"lat": [], "lon": []},
             "ant": {"tower": [], "site": [], "lat": [], "lon": [], "az": [], "bw": [], "gain": [], "erp": [],
-                    "f": [], "svc": [], "call": []},
+                    "f": [], "svc": [], "call": [], "usi": []},
             "path": {"tower": [], "site": [], "lat0": [], "lon0": [], "lat1": [], "lon1": [], "f": [], "svc": [],
-                     "call": []}}
+                     "call": [], "usi": []}}
 
 
 def wedge(lat: float, lon: float, azimuth: float, beamwidth: float, length_km: float,
@@ -160,7 +171,7 @@ select case when a.structure_sk is not null then a.asr_registration_number end a
        a.latitude, a.longitude,
        cast(a.azimuth as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
        cast(a.max_erp_w as float64) as erp, cast(a.frequency_min_mhz as float64) as f,
-       a.service_group, a.radio_service_code, a.call_sign
+       a.service_group, a.radio_service_code, a.call_sign, a.unique_system_identifier as usi
 from {ant} a
 where a.snapshot_date = {snapshot} and a.license_status = 'A'
   and a.latitude is not null and a.longitude is not null
@@ -171,7 +182,8 @@ select p.transmit_registration_number as registration_number,
        p.receiver_registration_number as receiver_registration_number,
        p.transmit_latitude as lat0, p.transmit_longitude as lon0,
        p.receiver_latitude as lat1, p.receiver_longitude as lon1,
-       cast(p.frequency_min_mhz as float64) as f, p.service_group, p.radio_service_code, p.call_sign
+       cast(p.frequency_min_mhz as float64) as f, p.service_group, p.radio_service_code, p.call_sign,
+       p.unique_system_identifier as usi
 from {path} p
 where p.snapshot_date = {snapshot} and p.license_status = 'A'
   and p.transmit_latitude is not null and p.receiver_latitude is not null
@@ -207,6 +219,10 @@ def beams_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: d
 
 def _num(v, nd=1):
     return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), nd)
+
+
+def _int(v):
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) else int(v)
 
 
 def pack_beams(antennas: pa.Table, paths: pa.Table, tower_pack: dict, source: str) -> dict:
@@ -246,14 +262,16 @@ def pack_beams(antennas: pa.Table, paths: pa.Table, tower_pack: dict, source: st
            "az": [_num(r["az"]) for r in a_rows], "bw": [_num(r["bw"]) for r in a_rows],
            "gain": [_num(r["gain"]) for r in a_rows], "erp": [_num(r["erp"]) for r in a_rows],
            "f": [_num(r["f"], 3) for r in a_rows], "svc": [svc_ix[label(r)] for r in a_rows],
-           "call": [r["call_sign"] for r in a_rows]}
+           "call": [r["call_sign"] for r in a_rows], "usi": [_int(r.get("usi")) for r in a_rows]}
     path = {"tower": p_tower, "site": p_site,
             "lat0": [round(float(r["lat0"]), 5) for r in p_rows], "lon0": [round(float(r["lon0"]), 5) for r in p_rows],
             "lat1": [round(float(r["lat1"]), 5) for r in p_rows], "lon1": [round(float(r["lon1"]), 5) for r in p_rows],
             "f": [_num(r["f"], 3) for r in p_rows], "svc": [svc_ix[label(r)] for r in p_rows],
-            "call": [r["call_sign"] for r in p_rows]}
+            "call": [r["call_sign"] for r in p_rows], "usi": [_int(r.get("usi")) for r in p_rows]}
     on_a = sum(t >= 0 for t in a_tower)
     return {"meta": {"source": source, "synthetic": False, "note": NOMINAL_NOTE,
+                     # usi[a] appended to this is the FCC's public page for antenna a's licence
+                     "uls_record_url": ULS_RECORD_URL,
                      "linked_antennas": on_a, "antennas": on_a,
                      "antennas_not_on_a_structure": len(a_rows) - on_a,
                      "paths_not_on_a_structure": sum(t < 0 for t in p_tower),

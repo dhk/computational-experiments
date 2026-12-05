@@ -332,6 +332,11 @@ const MILE = 1609.344, R_EARTH = 6371008.8;
 const mix = (a, b, x) => a.map((v, k) => Math.round(v + (b[k] - v) * x));
 const fmt = n => n.toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// The FCC's public page for a record: the build's base address plus the record's Unique System Identifier.
+const fccUrl = (base, usi) => (typeof base === 'string' && base.startsWith('https://') && Number.isInteger(usi))
+  ? base + usi : null;
+const fccLink = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
+const callLink = (A, a) => fccLink(fccUrl(B.meta.uls_record_url, A.usi ? A.usi[a] : null), A.call[a]);
 
 async function getJSON(url, label) {
   const r = await fetch(url);
@@ -1084,13 +1089,17 @@ async function showCard(i) {
   let tile = null;
   if (nAnt) { try { tile = await loadTile(tileKey(T.lat[i], T.lon[i])); } catch (e) { tile = null; } }
   const ants = tile ? (tile.byTower.get(i) || []) : [];
-  const A = tile ? tile.ant : {svc: [], call: [], az: [], bw: [], f: []};
+  const A = tile ? tile.ant : {svc: [], call: [], usi: [], az: [], bw: [], f: []};
+  const record = fccUrl(T.meta.asr_record_url, T.usi ? T.usi[i] : null);
+  const owner = T.dict.owner[T.o[i]];
+  const ownerNote = owner === 'Name withheld' && record ? ' (the owner may be a person; the FCC record names them)' : '';
   const antHtml = ants.slice(0, 8).map(a =>
-    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
+    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${callLink(A, a)} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
   $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">ASR ${esc(T.reg[i])}</span>
     <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
-    <h3>${esc(T.dict.owner[T.o[i]])}</h3><dl>
-    <dt>Owner</dt><dd>${esc(T.dict.owner[T.o[i]])}</dd>
+    <h3>${esc(owner)}</h3><dl>
+    <dt>Owner</dt><dd>${esc(owner)}${esc(ownerNote)}</dd>
+    <dt>FCC record</dt><dd>${record ? fccLink(record, 'Registration ' + T.reg[i] + ' on the FCC site') : 'not available'}</dd>
     <dt>Type</dt><dd>${esc(T.dict.type[T.t[i]])}</dd>
     <dt>Status</dt><dd>${esc(T.dict.status[T.st[i]])}</dd>
     <dt>Height</dt><dd>${T.h[i] >= 0 ? T.h[i] + ' m above ground' : 'not given'}</dd>
@@ -1109,7 +1118,7 @@ async function showSiteCard(key, j) {
   const ants = t.bySite.get(j) || [], nPaths = t.pathsBySite.get(j) || 0, A = t.ant;
   const calls = [...new Set(ants.map(a => A.call[a]))];
   const antHtml = ants.slice(0, 8).map(a =>
-    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
+    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${callLink(A, a)} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
   $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">Licence site</span>
     <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
     <h3>${calls.length ? esc(calls.slice(0, 3).join(', ')) + (calls.length > 3 ? ` and ${calls.length - 3} more` : '') : 'Licence site'}</h3><dl>

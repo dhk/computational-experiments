@@ -226,6 +226,7 @@ tables:
     licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
     licensee_name: {description: "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."}
     licensee_frn: {description: FCC Registration Number of the licensee.}
+    uls_record_url: {description: "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."}
     licensee_applicant_type_code: {description: "Licensee's applicant type, as filed; I is an individual."}
     service_group: {description: "Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging."}
   uls_dim_licence: *licence

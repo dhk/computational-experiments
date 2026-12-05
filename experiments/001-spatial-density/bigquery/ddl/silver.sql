@@ -296,7 +296,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_silver.owner_histo
   `entity_type_code` STRING OPTIONS (description = "Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association."),
   `entity_type_other` STRING OPTIONS (description = "Kind of entity in words, when the code is H (Other). FCC data element: \"Entity Type - Other\"."),
   `licensee_id` STRING OPTIONS (description = "FCC data element \"Licensee ID\". FCC data element: \"Licensee ID\"."),
-  `entity_name` STRING OPTIONS (description = "Owner's name (organisation, or person when the owner is an individual)."),
+  `entity_name` STRING OPTIONS (description = "Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it."),
   `first_name` STRING OPTIONS (description = "First name of the contact. FCC data element: \"First Name\"."),
   `mi` STRING OPTIONS (description = "Middle initial of the contact. FCC data element: \"MI\"."),
   `last_name` STRING OPTIONS (description = "Last name of the contact. FCC data element: \"Last Name\"."),
