@@ -1,0 +1,698 @@
+# Column descriptions for every BigQuery table in Experiment 001.
+#
+# This file is the source of truth. `uv run fccasr ddl` turns it into the
+# per-column OPTIONS(description) in bigquery/ddl/*.sql, the table schema files
+# in bigquery/schema/ that `fccasr describe` applies to existing tables, and
+# docs/data-dictionary.md. A test fails if any column lacks a description.
+#
+# How a column's description is found, most specific first:
+#   tables.<table>.<column>          one table (silver derived tables, gold)
+#   record_types.<RT>.<column>       every bronze and silver table of that FCC
+#                                    record type (tables are named <family>_<rt>)
+#   columns.<column>                 everywhere else
+#
+# Keys on an entry:
+#   description  what the column means, in plain words
+#   fcc_name     the FCC's own data element name, from patower-4.pdf (below)
+#   codes        a code table in fccasr.schema.CODE_TABLES; its meanings are appended
+#   private      true for owners' contact details, which exist only in bronze
+#
+# Bronze descriptions are rendered with "As delivered, text." in front, because
+# bronze keeps every FCC field exactly as it arrived.
+#
+# Sources:
+#   FCC data element names and order: https://www.fcc.gov/sites/default/files/patower-4.pdf
+#   Code meanings: https://www.fcc.gov/sites/default/files/pubacc_asr_codes_data_elem.pdf
+#   File contents and join keys: https://www.fcc.gov/sites/default/files/pubacc_asr_intro.pdf
+#   Units (meters) and datum (NAD83): FCC Form 854 instructions,
+#     https://www.fcc.gov/sites/default/files/form854.pdf
+
+columns:
+  # Shared by every record type that carries them.
+  record_type:
+    fcc_name: Record Type
+    description: Two-letter FCC record type of the row, such as RA, EN or CO.
+  content_indicator:
+    fcc_name: Content Indicator
+    description: Whether the row belongs to an application or a registration.
+    codes: content_indicator
+  file_number:
+    fcc_name: File Number
+    description: FCC application file number. Joins application records to each other.
+  registration_number:
+    fcc_name: Registration Number
+    description: >-
+      Antenna Structure Registration number, the public identifier of a structure.
+      Joins registration records to each other and to their applications.
+  unique_system_identifier:
+    fcc_name: Unique System Identifier
+    description: >-
+      FCC's internal key for one application or registration. Every record of
+      that filing (RA, EN, CO, RE and so on) carries the same value.
+
+  # Lineage, added by the pipeline.
+  snapshot_date:
+    description: >-
+      Date of the FCC weekly complete file this row came from: the file's
+      Last-Modified date, or the date given to fccasr register for files
+      downloaded by hand. Tables are partitioned on it.
+  _source_family:
+    description: "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  _source_member:
+    description: File inside the zip the row came from, such as RA.dat.
+  _source_sha256:
+    description: SHA-256 of the source zip, to tie the row to the exact file downloaded.
+  _line_number:
+    description: >-
+      Line of the source file where the record starts (1 = first line). A record
+      broken across lines by a line break in a remark keeps its first line's number.
+  _source_field_count:
+    description: >-
+      Number of pipe-separated fields actually found on the record. More than the
+      published layout means a stray separator, so later values may be shifted.
+  _extra_fields:
+    description: >-
+      Fields beyond the published layout, pipe-joined, kept so nothing is lost.
+      Empty for well-formed records.
+
+  # Registration and application (RA).
+  application_purpose:
+    fcc_name: Application Purpose
+    description: Why the application was filed.
+    codes: application_purpose
+  previous_purpose:
+    fcc_name: Previous Purpose
+    description: FCC data element "Previous Purpose", an application purpose code.
+    codes: application_purpose
+  input_source_code:
+    fcc_name: Input Source Code
+    description: How the filing reached the FCC.
+    codes: input_source
+  status_code:
+    fcc_name: Status Code
+    description: Status of the registration or application.
+    codes: status
+  date_entered:
+    fcc_name: Date Entered
+    description: Date the filing was entered.
+  date_received:
+    fcc_name: Date Received
+    description: Date the FCC received the filing.
+  date_issued:
+    fcc_name: Date Issued
+    description: Date the registration was issued.
+  date_constructed:
+    fcc_name: Date Constructed
+    description: Date the structure was reported constructed.
+  date_dismantled:
+    fcc_name: Date Dismantled
+    description: Date the structure was reported dismantled.
+  date_action:
+    fcc_name: Date Action
+    description: Date of the most recent action on the filing.
+  archive_flag_code:
+    fcc_name: Archive Flag Code
+    description: Whether the record is the current one or an archived earlier one.
+    codes: archive_flag
+  version:
+    fcc_name: Version
+    description: Version number of the record. Higher is newer.
+  signature_first_name:
+    fcc_name: Signature First Name
+    description: First name of the person who signed the filing.
+  signature_middle_initial:
+    fcc_name: Signature Middle Initial
+    description: Middle initial of the person who signed the filing.
+  signature_last_name:
+    fcc_name: Signature Last Name
+    description: Last name of the person who signed the filing.
+  signature_suffix:
+    fcc_name: Signature Suffix
+    description: Name suffix of the person who signed the filing, such as Jr.
+  signature_title:
+    fcc_name: Signature Title
+    description: Job title of the person who signed the filing.
+  invalid_signature:
+    fcc_name: Invalid Signature
+    description: Whether the FCC accepted the signature.
+    codes: signature_validity
+  structure_street_address:
+    fcc_name: Structure_Street Address
+    description: Street address of the structure (not of its owner).
+  structure_city:
+    fcc_name: Structure_City
+    description: City of the structure.
+  structure_state_code:
+    fcc_name: Structure_State Code
+    description: Two-letter state or territory code of the structure.
+  county_code:
+    fcc_name: County Code
+    description: Five-character county code of the structure, as the FCC delivers it.
+  zip_code:
+    fcc_name: ZIP Code
+    description: ZIP code of the structure.
+  height_of_structure:
+    fcc_name: Height of Structure
+    description: Height of the structure itself, without appurtenances, in meters.
+  ground_elevation:
+    fcc_name: Ground Elevation
+    description: Ground elevation at the site above mean sea level, in meters.
+  overall_height_above_ground:
+    fcc_name: Overall Height Above Ground
+    description: Overall height above ground level, including antennas and other appurtenances, in meters.
+  overall_height_amsl:
+    fcc_name: Overall Height AMSL
+    description: Overall height above mean sea level (ground elevation plus overall height above ground), in meters.
+  structure_type:
+    fcc_name: Structure Type
+    description: >-
+      FCC structure type code, up to seven characters, such as TOWER, GTOWER
+      (guyed tower), LTOWER (lattice tower), MTOWER (monopole) or POLE.
+  date_faa_determination_issued:
+    fcc_name: Date FAA Determination Issued
+    description: Date the FAA issued its determination for the structure.
+  faa_study_number:
+    fcc_name: FAA Study Number
+    description: >-
+      FAA aeronautical study number. Joins a registration to the FAA
+      determination records (DE, DP, DR).
+  faa_circular_number:
+    fcc_name: FAA Circular Number
+    description: FAA advisory circular the marking and lighting follow, such as 70/7460-1K.
+  specification_option:
+    fcc_name: Specification Option
+    description: Which set of marking and lighting specifications applies.
+    codes: specification_option
+  painting_and_lighting:
+    fcc_name: Painting and Lighting
+    description: Painting and lighting requirements, as text.
+  mark_light_code:
+    fcc_name: Proposed Marking and Lighting
+    description: Proposed marking and lighting, as a code.
+  mark_light_other:
+    fcc_name: Marking and Lighting Other
+    description: Marking and lighting described in words when no code fits.
+  faa_emi_flag:
+    fcc_name: FAA EMI Flag
+    description: FCC data element "FAA EMI Flag".
+  nepa_flag:
+    fcc_name: NEPA Flag
+    description: FCC data element "NEPA Flag", about review under the National Environmental Policy Act.
+  date_signed:
+    fcc_name: Date Signed
+    description: Date the filing was signed.
+  signature_last_or:
+    fcc_name: Assignor Signature Last Name
+    description: Last name of the assignor who signed, on an ownership change.
+  signature_first_or:
+    fcc_name: Assignor Signature First Name
+    description: First name of the assignor who signed, on an ownership change.
+  signature_mi_or:
+    fcc_name: Assignor Signature Middle Initial
+    description: Middle initial of the assignor who signed, on an ownership change.
+  signature_suffix_or:
+    fcc_name: Assignor Signature Suffix
+    description: Name suffix of the assignor who signed, on an ownership change.
+  title_signed_or:
+    fcc_name: Assignor Signature Title
+    description: Job title of the assignor who signed, on an ownership change.
+  date_signed_or:
+    fcc_name: Assignor Date Signed
+    description: Date the assignor signed, on an ownership change.
+
+  # Entity (EN).
+  entity_type:
+    fcc_name: Contact Type
+    description: >-
+      The contact's role on the filing (the FCC calls this Contact Type). The
+      owner is the row with O.
+    codes: contact_type
+  entity_type_code:
+    fcc_name: Entity Type
+    description: Kind of entity, as the filer reported it.
+    codes: entity_type
+  entity_type_other:
+    fcc_name: Entity Type - Other
+    description: Kind of entity in words, when the code is H (Other).
+  licensee_id:
+    fcc_name: Licensee ID
+    description: FCC data element "Licensee ID".
+  entity_name:
+    fcc_name: Entity Name
+    description: Name of the organisation, or of the person when the entity is an individual.
+  first_name:
+    fcc_name: First Name
+    description: First name of the contact.
+  mi:
+    fcc_name: MI
+    description: Middle initial of the contact.
+  last_name:
+    fcc_name: Last Name
+    description: Last name of the contact.
+  suffix:
+    fcc_name: Suffix
+    description: Name suffix of the contact, such as Jr.
+  phone:
+    fcc_name: Phone
+    description: Contact's phone number.
+    private: true
+  fax:
+    fcc_name: Fax Number
+    description: Contact's fax number.
+    private: true
+  internet_address:
+    fcc_name: Internet Address
+    description: Contact's email address.
+    private: true
+  street_address:
+    fcc_name: Street Address
+    description: Contact's mailing street address.
+    private: true
+  street_address2:
+    fcc_name: Street Address 2
+    description: Second line of the contact's mailing address.
+    private: true
+  po_box:
+    fcc_name: PO Box
+    description: Contact's post office box.
+    private: true
+  city:
+    fcc_name: City
+    description: City of the contact's mailing address.
+  state:
+    fcc_name: State
+    description: Two-letter state code of the contact's mailing address.
+  attention:
+    fcc_name: Attention
+    description: Attention line of the contact's mailing address.
+    private: true
+  frn:
+    fcc_name: FRN
+    description: FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it.
+
+  # Coordinates (CO), and the matching fields on FAA determinations (DE).
+  coordinate_type:
+    fcc_name: Coordinate Type
+    description: Whether the point is a single tower or one position in an antenna array.
+    codes: coordinate_type
+  latitude_degrees:
+    fcc_name: Latitude Degrees
+    description: Whole degrees of latitude (NAD83).
+  latitude_minutes:
+    fcc_name: Latitude Minutes
+    description: Minutes of latitude.
+  latitude_seconds:
+    fcc_name: Latitude Seconds
+    description: Seconds of latitude.
+  latitude_direction:
+    fcc_name: Latitude Direction
+    description: N or S.
+  latitude_total_seconds:
+    fcc_name: Latitude Total Seconds
+    description: The whole latitude in seconds of arc, unsigned.
+  longitude_degrees:
+    fcc_name: Longitude Degrees
+    description: Whole degrees of longitude (NAD83).
+  longitude_minutes:
+    fcc_name: Longitude Minutes
+    description: Minutes of longitude.
+  longitude_seconds:
+    fcc_name: Longitude Seconds
+    description: Seconds of longitude.
+  longitude_direction:
+    fcc_name: Longitude Direction
+    description: E or W.
+  longitude_total_seconds:
+    fcc_name: Longitude Total Seconds
+    description: The whole longitude in seconds of arc, unsigned.
+  array_tower_position:
+    fcc_name: Array Tower Position
+    description: This tower's position number within an antenna array.
+  array_total_tower:
+    fcc_name: Array Total Tower
+    description: Number of towers in the antenna array.
+  latitude:
+    description: >-
+      Latitude in signed decimal degrees, NAD83 (south is negative). Computed in
+      silver from degrees, minutes and seconds, or from total seconds when those
+      are missing.
+  longitude:
+    description: >-
+      Longitude in signed decimal degrees, NAD83 (west is negative). Computed in
+      silver from degrees, minutes and seconds, or from total seconds when those
+      are missing.
+
+  # Environmental compliance (EC).
+  waiver_flag:
+    fcc_name: Waiver Indicator
+    description: FCC data element "Waiver Indicator".
+  other_federal_flag:
+    fcc_name: Other Federal Agency Flag
+    description: FCC data element "Other Federal Agency Flag".
+  fed_lands_type:
+    fcc_name: Federal Agency Reason
+    description: FCC data element "Federal Agency Reason".
+  fed_agency_name:
+    fcc_name: Federal Agency Name
+    description: Name of the other federal agency involved.
+  national_notice_date:
+    fcc_name: National Notice Date
+    description: Date of national public notice.
+  env_assessment_flag:
+    fcc_name: Environmental Assessment Indicator
+    description: FCC data element "Environmental Assessment Indicator".
+  env_cert_flag:
+    fcc_name: Certification Indicator
+    description: FCC data element "Certification Indicator".
+  env_cert_basis:
+    fcc_name: Basis for Certification
+    description: FCC data element "Basis for Certification".
+  local_notice_date:
+    fcc_name: Local Notice Date
+    description: Date of local public notice.
+
+  # Remarks (RE), special conditions (SC), FAA remarks (DR).
+  remark_type:
+    fcc_name: Remark Type
+    description: Kind of remark, an FAA remark or an FCC external remark.
+  date_keyed:
+    fcc_name: Date Keyed
+    description: Date the text was entered.
+  sequence_number:
+    fcc_name: Sequence Number
+    description: Order of this piece of text among those of the same filing. Read in order to rebuild long text.
+  remark_text:
+    fcc_name: Remark Text
+    description: The text.
+
+  # Reasons for return or dismissal (RS).
+  reason_type:
+    fcc_name: Reason Type
+    description: Whether the application was returned or dismissed.
+    codes: reason_type
+  reason_description:
+    fcc_name: Reason Description
+    description: Short reason for the return or dismissal.
+  reason_comment:
+    fcc_name: Reason Comment
+    description: Comment on the return or dismissal.
+  reason_date:
+    fcc_name: Reason Date
+    description: Date of the return or dismissal.
+
+  # Attachments (AT) and history (HS) share these names; see record_types.
+  attachment_code:
+    fcc_name: Attachment Code
+    description: Kind of document attached to the application.
+    codes: attachment_code
+
+  # FAA determination (DE) and painting and lighting (DP).
+  circular_number:
+    fcc_name: Circular Number
+    description: FAA advisory circular cited in the determination, such as 70/7460-1K.
+  height_ground_elevation:
+    fcc_name: Height Ground Elevation
+    description: Ground elevation in the FAA determination, in meters.
+  height_overall_structure:
+    fcc_name: Height Overall Structure
+    description: Overall structure height in the FAA determination, in meters.
+  height_overall_amsl:
+    fcc_name: Height Overall AMSL
+    description: Overall height above mean sea level in the FAA determination, in meters.
+  faa_date_issued:
+    fcc_name: FAA Date Issued
+    description: Date the FAA issued the determination.
+  faa_date_keyed:
+    fcc_name: FAA Date Keyed
+    description: Date the determination was entered.
+  faa_date_expiration:
+    fcc_name: FAA Date Expiration
+    description: Date the FAA determination expires.
+  date_faa_final:
+    fcc_name: Date FAA Final
+    description: FCC data element "Date FAA Final".
+  state_code:
+    fcc_name: State Code
+    description: Two-letter state code in the FAA determination.
+  business_name:
+    fcc_name: Business Name
+    description: Business name in the FAA determination.
+  middle_initial:
+    fcc_name: Middle Initial
+    description: Middle initial of the person named in the FAA determination.
+  faa_chapter_code:
+    fcc_name: FAA Chapter Code
+    description: FAA chapter (or chapters) of marking and lighting that apply.
+
+  # Silver SCD Type 2 history tables.
+  owner_sk:
+    description: Surrogate key of one ownership version (a hash of registration number and valid_from).
+  status_sk:
+    description: Surrogate key of one status version (a hash of registration number and valid_from).
+  attr_hash:
+    description: Hash of the tracked attributes. A new version opens when it changes.
+  valid_from:
+    description: >-
+      First snapshot date this version was seen (inclusive). An observation date,
+      not an FCC business date; backfilled rows use the application's action date.
+  valid_to:
+    description: First snapshot date this version was no longer seen (exclusive). Null while current.
+  is_current:
+    description: True for the version in force in the latest snapshot.
+  history_source:
+    description: >-
+      Where the version came from: observed (seen in a weekly snapshot) or
+      backfill_application (rebuilt from past applications, before the first snapshot).
+
+  # Silver rejects.
+  source_table:
+    description: Silver table the rejected value belongs to, such as reg_co.
+  column_name:
+    description: Column whose value was rejected. * means the whole record was kept out of silver.
+  raw_value:
+    description: The value as it was in bronze (for a whole record, its field count).
+  reason:
+    description: Why the value was rejected, such as unparseable date or coordinate out of range.
+
+  # Gold.
+  structure_sk:
+    description: Surrogate key of the structure (a hash of the registration number).
+  snapshot_date_key:
+    description: snapshot_date as an integer YYYYMMDD, to join dim_date.
+  date_key:
+    description: The date as an integer YYYYMMDD. Primary key of dim_date.
+  date:
+    description: Calendar date.
+  year:
+    description: Calendar year.
+  quarter:
+    description: Calendar quarter, 1 to 4.
+  month:
+    description: Calendar month, 1 to 12.
+  day:
+    description: Day of the month.
+  iso_day_of_week:
+    description: ISO day of the week, 1 (Monday) to 7 (Sunday).
+  iso_week:
+    description: ISO year and week, such as 2026-W48.
+  status:
+    description: Meaning of status_code, from the FCC code table.
+  coordinate_type_description:
+    description: Meaning of coordinate_type, Tower or Array.
+  last_seen_snapshot_date:
+    description: Latest snapshot in which the registration appeared.
+  change_date:
+    description: Snapshot date in which the change was seen. The table is partitioned on it.
+  change_date_key:
+    description: change_date as an integer YYYYMMDD, to join dim_date.
+  previous_snapshot_date:
+    description: The snapshot compared against, the one before change_date.
+  change_type:
+    description: >-
+      insert (new registration), delete (registration gone), relocate (point moved
+      more than about 1 cm), status_change or owner_change. One change per row, so
+      a registration can have several rows on one date.
+  lat_before:
+    description: Latitude in the previous snapshot, decimal degrees NAD83. Null for an insert.
+  lon_before:
+    description: Longitude in the previous snapshot, decimal degrees NAD83. Null for an insert.
+  lat_after:
+    description: Latitude in this snapshot, decimal degrees NAD83. Null for a delete.
+  lon_after:
+    description: Longitude in this snapshot, decimal degrees NAD83. Null for a delete.
+  status_before:
+    description: status_code in the previous snapshot.
+    codes: status
+  status_after:
+    description: status_code in this snapshot.
+    codes: status
+  owner_sk_before:
+    description: Ownership version (dim_owner.owner_sk) in the previous snapshot.
+  owner_sk_after:
+    description: Ownership version (dim_owner.owner_sk) in this snapshot.
+
+record_types:
+  AT:
+    description:
+      fcc_name: Description
+      description: Description of the attached document.
+    date:
+      fcc_name: Date
+      description: Date of the attachment.
+  HS:
+    date:
+      fcc_name: Date
+      description: Date of the history event.
+    description:
+      fcc_name: Description
+      description: What happened, such as an application received or a registration granted.
+  SC:
+    remark_text:
+      fcc_name: Remark Text
+      description: Text of a special condition the FCC attached to the registration.
+  DR:
+    remark_text:
+      fcc_name: Remark Text
+      description: Text of an FAA remark on the determination.
+  RE:
+    remark_text:
+      fcc_name: Remark Text
+      description: Text of the remark.
+  EN:
+    zip_code:
+      fcc_name: Zip Code
+      description: ZIP code of the contact's mailing address.
+      private: true
+  DE:
+    latitude_degrees:
+      fcc_name: Latitude Degrees
+      description: Whole degrees of latitude in the FAA determination.
+    longitude_degrees:
+      fcc_name: Longitude Degrees
+      description: Whole degrees of longitude in the FAA determination.
+    latitude:
+      description: >-
+        Latitude in signed decimal degrees, as given in the FAA determination
+        (south is negative). Computed in silver from degrees, minutes and seconds,
+        or from total seconds.
+    longitude:
+      description: >-
+        Longitude in signed decimal degrees, as given in the FAA determination
+        (west is negative). Computed in silver from degrees, minutes and seconds,
+        or from total seconds.
+    city:
+      fcc_name: City
+      description: City in the FAA determination.
+    first_name:
+      fcc_name: First Name
+      description: First name of the person named in the FAA determination.
+    last_name:
+      fcc_name: Last Name
+      description: Last name of the person named in the FAA determination.
+    suffix:
+      fcc_name: Suffix
+      description: Name suffix of the person named in the FAA determination.
+    date_action:
+      fcc_name: Date Action
+      description: Date of the most recent action on the FAA determination.
+    version:
+      fcc_name: Version
+      description: Version number of the determination record. Higher is newer.
+    faa_study_number:
+      fcc_name: FAA Study Number
+      description: FAA aeronautical study number, the key of a determination. Matches faa_study_number on RA records.
+  DP:
+    faa_study_number:
+      fcc_name: FAA Study Number
+      description: FAA aeronautical study number of the determination this row belongs to.
+  RS:
+    file_number:
+      fcc_name: File Number
+      description: File number of the returned or dismissed application.
+
+tables:
+  registration:
+    coordinate_type:
+      description: >-
+        Type of the representative point chosen for this registration: the tower
+        coordinate if there is one, otherwise the lowest-numbered array position.
+      codes: coordinate_type
+    latitude:
+      description: Latitude of the representative point, signed decimal degrees NAD83.
+    longitude:
+      description: Longitude of the representative point, signed decimal degrees NAD83.
+    array_total_tower:
+      description: Number of towers in the array the representative point belongs to.
+    _line_number:
+      description: Line of the registration's RA record in RA.dat.
+  rejects:
+    unique_system_identifier:
+      description: Unique System Identifier of the record the value came from, when it parsed.
+    _line_number:
+      description: Line of the source file where the record starts.
+  owner_history_scd2:
+    unique_system_identifier:
+      description: Unique System Identifier of the registration record that opened this version.
+    entity_type_code:
+      description: Kind of owner entity, as the owner reported it.
+      codes: entity_type
+    city:
+      description: City of the owner's mailing address.
+    state:
+      description: Two-letter state code of the owner's mailing address.
+    frn:
+      description: FCC Registration Number of the owner.
+    entity_name:
+      description: Owner's name (organisation, or person when the owner is an individual).
+  status_history_scd2:
+    unique_system_identifier:
+      description: Unique System Identifier of the registration record that opened this version.
+    application_purpose:
+      description: Purpose of the filing behind this version, carried for context; it does not open a version.
+      codes: application_purpose
+    date_action:
+      description: FCC action date when the version opened, carried for context; it does not open a version.
+    date_issued:
+      description: FCC issue date when the version opened, carried for context; it does not open a version.
+  dim_owner:
+    entity_type:
+      description: Meaning of entity_type_code, such as Corporation or Individual.
+    entity_type_code:
+      description: Kind of owner entity, as the owner reported it.
+      codes: entity_type
+    entity_name:
+      description: Owner's name (organisation, or person when the owner is an individual).
+    city:
+      description: City of the owner's mailing address.
+    state:
+      description: Two-letter state code of the owner's mailing address.
+    frn:
+      description: FCC Registration Number of the owner.
+    unique_system_identifier:
+      description: Unique System Identifier of the registration record that opened this version.
+  dim_status:
+    unique_system_identifier:
+      description: Unique System Identifier of the registration record that opened this version.
+  dim_structure:
+    unique_system_identifier:
+      description: Unique System Identifier of the registration in its latest snapshot.
+    coordinate_type:
+      description: Type of the representative point in the latest snapshot.
+      codes: coordinate_type
+  fact_registration_snapshot:
+    owner_sk:
+      description: Ownership version in force on snapshot_date (joins dim_owner).
+    status_sk:
+      description: Status version in force on snapshot_date (joins dim_status).
+    structure_sk:
+      description: Structure (joins dim_structure).
+    status_code:
+      description: Status in force on snapshot_date.
+      codes: status
+    coordinate_type:
+      description: Type of the representative point.
+      codes: coordinate_type
+    latitude:
+      description: Latitude of the representative point, signed decimal degrees NAD83.
+    longitude:
+      description: Longitude of the representative point, signed decimal degrees NAD83.

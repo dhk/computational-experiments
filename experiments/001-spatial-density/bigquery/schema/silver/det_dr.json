@@ -1,0 +1,50 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA aeronautical study number. Joins a registration to the FAA determination records (DE, DP, DR). FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "date_keyed",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the text was entered. FCC data element: \"Date Keyed\"."
+  },
+  {
+    "name": "sequence_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Order of this piece of text among those of the same filing. Read in order to rebuild long text. FCC data element: \"Sequence Number\"."
+  },
+  {
+    "name": "remark_text",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Text of an FAA remark on the determination. FCC data element: \"Remark Text\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

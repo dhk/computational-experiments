@@ -1,0 +1,92 @@
+[
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "snapshot_date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "snapshot_date as an integer YYYYMMDD, to join dim_date."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value."
+  },
+  {
+    "name": "structure_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Structure (joins dim_structure)."
+  },
+  {
+    "name": "owner_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Ownership version in force on snapshot_date (joins dim_owner)."
+  },
+  {
+    "name": "status_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Status version in force on snapshot_date (joins dim_status)."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Status in force on snapshot_date. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn."
+  },
+  {
+    "name": "coordinate_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Type of the representative point. Codes: T Tower; A Array."
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude of the representative point, signed decimal degrees NAD83."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude of the representative point, signed decimal degrees NAD83."
+  },
+  {
+    "name": "height_of_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the structure itself, without appurtenances, in meters."
+  },
+  {
+    "name": "ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation at the site above mean sea level, in meters."
+  },
+  {
+    "name": "overall_height_above_ground",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above ground level, including antennas and other appurtenances, in meters."
+  },
+  {
+    "name": "overall_height_amsl",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above mean sea level (ground elevation plus overall height above ground), in meters."
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "entity_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The contact's role on the filing (the FCC calls this Contact Type). The owner is the row with O. Codes: O Owner; R Representative; A Assignor. FCC data element: \"Contact Type\"."
+  },
+  {
+    "name": "entity_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Kind of entity, as the filer reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. FCC data element: \"Entity Type\"."
+  },
+  {
+    "name": "entity_type_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Kind of entity in words, when the code is H (Other). FCC data element: \"Entity Type - Other\"."
+  },
+  {
+    "name": "licensee_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Licensee ID\". FCC data element: \"Licensee ID\"."
+  },
+  {
+    "name": "entity_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name of the organisation, or of the person when the entity is an individual. FCC data element: \"Entity Name\"."
+  },
+  {
+    "name": "first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "First name of the contact. FCC data element: \"First Name\"."
+  },
+  {
+    "name": "mi",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Middle initial of the contact. FCC data element: \"MI\"."
+  },
+  {
+    "name": "last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Last name of the contact. FCC data element: \"Last Name\"."
+  },
+  {
+    "name": "suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name suffix of the contact, such as Jr. FCC data element: \"Suffix\"."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the contact's mailing address. FCC data element: \"City\"."
+  },
+  {
+    "name": "state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter state code of the contact's mailing address. FCC data element: \"State\"."
+  },
+  {
+    "name": "frn",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: \"FRN\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

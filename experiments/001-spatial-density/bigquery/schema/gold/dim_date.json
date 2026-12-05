@@ -1,0 +1,50 @@
+[
+  {
+    "name": "date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "The date as an integer YYYYMMDD. Primary key of dim_date."
+  },
+  {
+    "name": "date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Calendar date."
+  },
+  {
+    "name": "year",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Calendar year."
+  },
+  {
+    "name": "quarter",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Calendar quarter, 1 to 4."
+  },
+  {
+    "name": "month",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Calendar month, 1 to 12."
+  },
+  {
+    "name": "day",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Day of the month."
+  },
+  {
+    "name": "iso_day_of_week",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ISO day of the week, 1 (Monday) to 7 (Sunday)."
+  },
+  {
+    "name": "iso_week",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ISO year and week, such as 2026-W48."
+  }
+]

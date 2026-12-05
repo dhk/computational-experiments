@@ -1,0 +1,44 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA aeronautical study number of the determination this row belongs to. FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "faa_chapter_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA chapter (or chapters) of marking and lighting that apply. FCC data element: \"FAA Chapter Code\"."
+  },
+  {
+    "name": "specification_option",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Which set of marking and lighting specifications applies. Codes: 1 FAA Chapters; 2 FAA Chapters; 3 FAA Chapters; 4 FCC Paragraphs. FCC data element: \"Specification Option\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

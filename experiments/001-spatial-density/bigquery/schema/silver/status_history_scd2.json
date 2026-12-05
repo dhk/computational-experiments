@@ -1,0 +1,86 @@
+[
+  {
+    "name": "status_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of one status version (a hash of registration number and valid_from)."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Status of the registration or application. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn. FCC data element: \"Status Code\"."
+  },
+  {
+    "name": "date_constructed",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the structure was reported constructed. FCC data element: \"Date Constructed\"."
+  },
+  {
+    "name": "date_dismantled",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the structure was reported dismantled. FCC data element: \"Date Dismantled\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Unique System Identifier of the registration record that opened this version."
+  },
+  {
+    "name": "application_purpose",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Purpose of the filing behind this version, carried for context; it does not open a version. Codes: AM Amendment of a pending application; AU Administrative update; CA Cancellation of a registered, unconstructed structure; DI Notification of dismantlement; DU Duplicate registration document; MD Modification of a registered structure; NE New registration; NT Notification of construction; OC Ownership change; RE Registration of a replacement structure; WD Withdrawal of a pending application."
+  },
+  {
+    "name": "date_action",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "FCC action date when the version opened, carried for context; it does not open a version."
+  },
+  {
+    "name": "date_issued",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "FCC issue date when the version opened, carried for context; it does not open a version."
+  },
+  {
+    "name": "attr_hash",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Hash of the tracked attributes. A new version opens when it changes."
+  },
+  {
+    "name": "valid_from",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date."
+  },
+  {
+    "name": "valid_to",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was no longer seen (exclusive). Null while current."
+  },
+  {
+    "name": "is_current",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True for the version in force in the latest snapshot."
+  },
+  {
+    "name": "history_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Where the version came from: observed (seen in a weekly snapshot) or backfill_application (rebuilt from past applications, before the first snapshot)."
+  }
+]

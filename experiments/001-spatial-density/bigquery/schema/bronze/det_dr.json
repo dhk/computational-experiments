@@ -1,0 +1,74 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FAA aeronautical study number. Joins a registration to the FAA determination records (DE, DP, DR). FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "date_keyed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the text was entered. FCC data element: \"Date Keyed\"."
+  },
+  {
+    "name": "sequence_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Order of this piece of text among those of the same filing. Read in order to rebuild long text. FCC data element: \"Sequence Number\"."
+  },
+  {
+    "name": "remark_text",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Text of an FAA remark on the determination. FCC data element: \"Remark Text\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

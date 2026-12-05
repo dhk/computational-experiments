@@ -1,0 +1,80 @@
+[
+  {
+    "name": "change_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Snapshot date in which the change was seen. The table is partitioned on it."
+  },
+  {
+    "name": "change_date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "change_date as an integer YYYYMMDD, to join dim_date."
+  },
+  {
+    "name": "previous_snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "The snapshot compared against, the one before change_date."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."
+  },
+  {
+    "name": "change_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "insert (new registration), delete (registration gone), relocate (point moved more than about 1 cm), status_change or owner_change. One change per row, so a registration can have several rows on one date."
+  },
+  {
+    "name": "lat_before",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude in the previous snapshot, decimal degrees NAD83. Null for an insert."
+  },
+  {
+    "name": "lon_before",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude in the previous snapshot, decimal degrees NAD83. Null for an insert."
+  },
+  {
+    "name": "lat_after",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude in this snapshot, decimal degrees NAD83. Null for a delete."
+  },
+  {
+    "name": "lon_after",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude in this snapshot, decimal degrees NAD83. Null for a delete."
+  },
+  {
+    "name": "status_before",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "status_code in the previous snapshot. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn."
+  },
+  {
+    "name": "status_after",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "status_code in this snapshot. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn."
+  },
+  {
+    "name": "owner_sk_before",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Ownership version (dim_owner.owner_sk) in the previous snapshot."
+  },
+  {
+    "name": "owner_sk_after",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Ownership version (dim_owner.owner_sk) in this snapshot."
+  }
+]
