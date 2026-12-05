@@ -105,8 +105,8 @@ def test_demo_is_marked_synthetic_and_deterministic():
 def test_write_site(tmp_path, gold):
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     paths = site.write_site(tmp_path / "site", towers, data.empty_beams())
-    names = {p.name for p in paths}
-    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams.json"}
+    names = {str(p.relative_to(tmp_path / "site")) for p in paths}
+    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams/index.json"}
     html = (tmp_path / "site" / "index.html").read_text()
     assert "towers.json" in html and "deck.gl@9.4.1" in html
     assert json.loads((tmp_path / "site" / "towers.json").read_text())["meta"]["count"] == towers["meta"]["count"]
@@ -172,3 +172,25 @@ def test_background_map_is_off_by_default(tmp_path, gold):
     assert '<select id="bg"><option value="">None</option>' in html
     assert "tile.openstreetmap.org" in html and "USGSShadedReliefOnly" in html
     assert '<div id="bgAttrib" hidden>' in html
+
+
+def test_beams_split_into_tiles_by_structure(tmp_path):
+    t = demo.towers(n=400)
+    towers = data.pack_towers(t, demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    beams = demo.beams(towers)
+    site.write_site(tmp_path, towers, beams)
+    index = json.loads((tmp_path / "beams" / "index.json").read_text())
+    assert len(index["na"]) == len(towers["reg"]) == len(index["np"])
+    assert index["meta"]["antennas"] == sum(t >= 0 for t in beams["ant"]["tower"])
+    seen_a = seen_p = 0
+    for key in index["tiles"]:
+        tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
+        for kind in ("ant", "path"):
+            cols = tile[kind]
+            assert len({len(v) for v in cols.values()}) == 1
+            for tw in cols["tower"]:
+                assert site.tile_key(towers["lat"][tw], towers["lon"][tw]) == key
+        seen_a += len(tile["ant"]["tower"])
+        seen_p += len(tile["path"]["tower"])
+    assert seen_a == sum(index["na"]) and seen_p == sum(index["np"])
+    assert not (tmp_path / "beams.json").exists()
