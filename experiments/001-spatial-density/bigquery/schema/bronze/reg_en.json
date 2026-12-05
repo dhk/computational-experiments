@@ -57,31 +57,31 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. FCC data element: \"Entity Name\"."
+    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: \"Entity Name\"."
   },
   {
     "name": "first_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. First name of the contact. FCC data element: \"First Name\"."
+    "description": "As delivered, text. First name of the contact. Withheld (null) in silver and gold. FCC data element: \"First Name\"."
   },
   {
     "name": "mi",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Middle initial of the contact. FCC data element: \"MI\"."
+    "description": "As delivered, text. Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: \"MI\"."
   },
   {
     "name": "last_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Last name of the contact. FCC data element: \"Last Name\"."
+    "description": "As delivered, text. Last name of the contact. Withheld (null) in silver and gold. FCC data element: \"Last Name\"."
   },
   {
     "name": "suffix",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name suffix of the contact, such as Jr. FCC data element: \"Suffix\"."
+    "description": "As delivered, text. Name suffix of the contact, such as Jr. Withheld (null) in silver and gold. FCC data element: \"Suffix\"."
   },
   {
     "name": "phone",

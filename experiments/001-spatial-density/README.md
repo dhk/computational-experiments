@@ -9,7 +9,7 @@ This directory holds the data pipeline for the experiment's point corpus, the FC
 Medallion layers with a star schema in gold, built locally in DuckDB and loaded to BigQuery as Parquet. Design and rationale: [`docs/design/001-bigquery-public-dataset.md`](docs/design/001-bigquery-public-dataset.md).
 
 - **Bronze:** all 12 FCC record types across the registrations, applications and determinations files, every field kept as text, with lineage (source SHA-256, line number, fields beyond the published layout).
-- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Owners' contact details are dropped here and stay only in bronze.
+- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Contact details and the names of people (contacts, signers, people in FAA determinations) are withheld here and stay only in bronze, as is an entity name whose entity type is Individual or not given.
 - **Gold:** `fact_registration_snapshot` (the point corpus at every snapshot date), `fact_registration_change` (inserts, deletes, relocations, status and owner changes), and denormalised dimensions `dim_structure`, `dim_owner` (SCD2), `dim_status` (SCD2) and `dim_date`.
 
 Record layouts come from the FCC's published table definitions; see `src/fccasr/schema.py` for sources.

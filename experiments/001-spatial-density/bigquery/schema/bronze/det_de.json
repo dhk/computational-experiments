@@ -147,25 +147,25 @@
     "name": "first_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. First name of the person named in the FAA determination. FCC data element: \"First Name\"."
+    "description": "As delivered, text. First name of the person named in the FAA determination. Withheld (null) in silver and gold. FCC data element: \"First Name\"."
   },
   {
     "name": "middle_initial",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Middle initial of the person named in the FAA determination. FCC data element: \"Middle Initial\"."
+    "description": "As delivered, text. Middle initial of the person named in the FAA determination. Withheld (null) in silver and gold. FCC data element: \"Middle Initial\"."
   },
   {
     "name": "last_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Last name of the person named in the FAA determination. FCC data element: \"Last Name\"."
+    "description": "As delivered, text. Last name of the person named in the FAA determination. Withheld (null) in silver and gold. FCC data element: \"Last Name\"."
   },
   {
     "name": "suffix",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name suffix of the person named in the FAA determination. FCC data element: \"Suffix\"."
+    "description": "As delivered, text. Name suffix of the person named in the FAA determination. Withheld (null) in silver and gold. FCC data element: \"Suffix\"."
   },
   {
     "name": "faa_emi_flag",

@@ -39,25 +39,25 @@
     "name": "first_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "First name of the contact. FCC data element: \"First Name\"."
+    "description": "First name of the contact. Withheld (null) in silver and gold. FCC data element: \"First Name\"."
   },
   {
     "name": "mi",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Middle initial of the contact. FCC data element: \"MI\"."
+    "description": "Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: \"MI\"."
   },
   {
     "name": "last_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Last name of the contact. FCC data element: \"Last Name\"."
+    "description": "Last name of the contact. Withheld (null) in silver and gold. FCC data element: \"Last Name\"."
   },
   {
     "name": "suffix",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name suffix of the contact, such as Jr. FCC data element: \"Suffix\"."
+    "description": "Name suffix of the contact, such as Jr. Withheld (null) in silver and gold. FCC data element: \"Suffix\"."
   },
   {
     "name": "frn",

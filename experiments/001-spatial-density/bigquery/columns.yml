@@ -119,16 +119,16 @@ columns:
     description: Version number of the record. Higher is newer.
   signature_first_name:
     fcc_name: Signature First Name
-    description: First name of the person who signed the filing.
+    description: First name of the person who signed the filing. Withheld (null) in silver and gold.
   signature_middle_initial:
     fcc_name: Signature Middle Initial
-    description: Middle initial of the person who signed the filing.
+    description: Middle initial of the person who signed the filing. Withheld (null) in silver and gold.
   signature_last_name:
     fcc_name: Signature Last Name
-    description: Last name of the person who signed the filing.
+    description: Last name of the person who signed the filing. Withheld (null) in silver and gold.
   signature_suffix:
     fcc_name: Signature Suffix
-    description: Name suffix of the person who signed the filing, such as Jr.
+    description: Name suffix of the person who signed the filing, such as Jr. Withheld (null) in silver and gold.
   signature_title:
     fcc_name: Signature Title
     description: Job title of the person who signed the filing.
@@ -203,16 +203,16 @@ columns:
     description: Date the filing was signed.
   signature_last_or:
     fcc_name: Assignor Signature Last Name
-    description: Last name of the assignor who signed, on an ownership change.
+    description: Last name of the assignor who signed, on an ownership change. Withheld (null) in silver and gold.
   signature_first_or:
     fcc_name: Assignor Signature First Name
-    description: First name of the assignor who signed, on an ownership change.
+    description: First name of the assignor who signed, on an ownership change. Withheld (null) in silver and gold.
   signature_mi_or:
     fcc_name: Assignor Signature Middle Initial
-    description: Middle initial of the assignor who signed, on an ownership change.
+    description: Middle initial of the assignor who signed, on an ownership change. Withheld (null) in silver and gold.
   signature_suffix_or:
     fcc_name: Assignor Signature Suffix
-    description: Name suffix of the assignor who signed, on an ownership change.
+    description: Name suffix of the assignor who signed, on an ownership change. Withheld (null) in silver and gold.
   title_signed_or:
     fcc_name: Assignor Signature Title
     description: Job title of the assignor who signed, on an ownership change.
@@ -239,19 +239,19 @@ columns:
     description: FCC data element "Licensee ID".
   entity_name:
     fcc_name: Entity Name
-    description: Name of the organisation, or of the person when the entity is an individual.
+    description: Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given.
   first_name:
     fcc_name: First Name
-    description: First name of the contact.
+    description: First name of the contact. Withheld (null) in silver and gold.
   mi:
     fcc_name: MI
-    description: Middle initial of the contact.
+    description: Middle initial of the contact. Withheld (null) in silver and gold.
   last_name:
     fcc_name: Last Name
-    description: Last name of the contact.
+    description: Last name of the contact. Withheld (null) in silver and gold.
   suffix:
     fcc_name: Suffix
-    description: Name suffix of the contact, such as Jr.
+    description: Name suffix of the contact, such as Jr. Withheld (null) in silver and gold.
   phone:
     fcc_name: Phone
     description: Contact's phone number.
@@ -439,7 +439,7 @@ columns:
     description: Business name in the FAA determination.
   middle_initial:
     fcc_name: Middle Initial
-    description: Middle initial of the person named in the FAA determination.
+    description: Middle initial of the person named in the FAA determination. Withheld (null) in silver and gold.
   faa_chapter_code:
     fcc_name: FAA Chapter Code
     description: FAA chapter (or chapters) of marking and lighting that apply.
@@ -585,13 +585,13 @@ record_types:
       description: City in the FAA determination.
     first_name:
       fcc_name: First Name
-      description: First name of the person named in the FAA determination.
+      description: First name of the person named in the FAA determination. Withheld (null) in silver and gold.
     last_name:
       fcc_name: Last Name
-      description: Last name of the person named in the FAA determination.
+      description: Last name of the person named in the FAA determination. Withheld (null) in silver and gold.
     suffix:
       fcc_name: Suffix
-      description: Name suffix of the person named in the FAA determination.
+      description: Name suffix of the person named in the FAA determination. Withheld (null) in silver and gold.
     date_action:
       fcc_name: Date Action
       description: Date of the most recent action on the FAA determination.
