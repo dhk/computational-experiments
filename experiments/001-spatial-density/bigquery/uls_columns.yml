@@ -132,7 +132,7 @@ record_types:
     max_long_direction: {description: E or W, for the far corner of an area location.}
     nepa: {description: Environmental (NEPA) indicator, as filed.}
     quiet_zone_notification_date: {description: Date a radio quiet zone was notified, if required.}
-    tower_registration_number: {description: ASR registration number of the structure the site is on, exactly as filed.}
+    tower_registration_number: {description: "ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null."}
     height_of_support_structure: {description: Height of the supporting structure, in metres, as filed.}
     overall_height_of_structure: {description: Overall height of the structure including appurtenances, in metres, as filed.}
     structure_type: {description: "FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."}

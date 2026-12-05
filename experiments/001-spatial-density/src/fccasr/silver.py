@@ -28,7 +28,10 @@ from . import scd2
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
-TIMESTAMP_FORMATS = "['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y', '%Y-%m-%d']"
+# Fractional seconds need their own formats: strptime will not ignore a trailing
+# ".186", so "2006-06-23 14:59:05.186" failed every pattern above it (%f takes 1 to 6 digits).
+TIMESTAMP_FORMATS = ("['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y %H:%M:%S.%f', "
+                     "'%Y-%m-%d %H:%M:%S.%f', '%m/%d/%Y', '%Y-%m-%d']")
 
 # Columns kept only in bronze (private). Silver and gold are published, so these
 # never leave bronze. Applied to every entity, not only entity_type_code 'I':

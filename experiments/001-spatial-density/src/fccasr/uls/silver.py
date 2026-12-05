@@ -108,6 +108,12 @@ ASR_NUMBER = """
 """
 
 
+# What some filers put in tower_registration_number when the site has no ASR number:
+# "N/A", "NA", "n/a" and the like. Silver stores it as null and logs no reject, since
+# it says the same thing as a blank. Real malformed numbers are still rejected.
+NOT_APPLICABLE = "upper(regexp_replace(trim({col}), '[[:space:]./-]', '', 'g')) = 'NA'"
+
+
 def history_path(silver_root: Path, spec: scd2.SCD2Spec) -> Path:
     return Path(silver_root) / f"{spec.name}_history_scd2.parquet"
 
@@ -133,7 +139,10 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         sql = (f"select {select}, _source_family as source_family, snapshot_date, _line_number, "
                f"_extra_fields from raw_{tname}")
         if rt == "LO":
-            sql = (f"select * exclude (source_family, snapshot_date, _line_number, _extra_fields), "
+            na = NOT_APPLICABLE.format(col="tower_registration_number")
+            sql = (f"select * exclude (source_family, snapshot_date, _line_number, _extra_fields) "
+                   f"replace (case when {na} then null else tower_registration_number end "
+                   f"as tower_registration_number), "
                    f"{_dms('lat', 'S')} as latitude, {_dms('long', 'W')} as longitude, "
                    f"{ASR_NUMBER} as asr_registration_number, "
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql})")

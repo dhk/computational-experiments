@@ -225,7 +225,7 @@
     "name": "tower_registration_number",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. ASR registration number of the structure the site is on"
+    "description": "As delivered, text. ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null."
   },
   {
     "name": "height_of_support_structure",

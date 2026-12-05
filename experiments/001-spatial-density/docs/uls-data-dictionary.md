@@ -290,7 +290,7 @@ As delivered, every field as text: FCC ULS LO licence records from every family 
 | `max_long_direction` | STRING | As delivered, text. E or W |
 | `nepa` | STRING | As delivered, text. Environmental (NEPA) indicator |
 | `quiet_zone_notification_date` | STRING | As delivered, text, a date as mm/dd/yyyy. Date a radio quiet zone was notified |
-| `tower_registration_number` | STRING | As delivered, text. ASR registration number of the structure the site is on |
+| `tower_registration_number` | STRING | As delivered, text. ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null. |
 | `height_of_support_structure` | STRING | As delivered, text. Height of the supporting structure |
 | `overall_height_of_structure` | STRING | As delivered, text. Overall height of the structure including appurtenances |
 | `structure_type` | STRING | As delivered, text. FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array). |
@@ -669,7 +669,7 @@ Typed: FCC ULS LO licence records from every family file, per snapshot (https://
 | `max_long_direction` | STRING | E or W |
 | `nepa` | STRING | Environmental (NEPA) indicator |
 | `quiet_zone_notification_date` | DATE | Date a radio quiet zone was notified |
-| `tower_registration_number` | STRING | ASR registration number of the structure the site is on |
+| `tower_registration_number` | STRING | ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null. |
 | `height_of_support_structure` | NUMERIC | Height of the supporting structure |
 | `overall_height_of_structure` | NUMERIC | Overall height of the structure including appurtenances |
 | `structure_type` | STRING | FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array). |

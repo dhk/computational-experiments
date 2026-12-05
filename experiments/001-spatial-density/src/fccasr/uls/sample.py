@@ -81,9 +81,9 @@ def pa(usi, call, n, tx, rx):
                 path_type_desc="TX")
 
 
-def em(usi, call, loc, ant, f, code):
+def em(usi, call, loc, ant, f, code, **kw):
     return line("EM", **_key(usi, call, "EM"), location_number=loc, antenna_number=ant,
-                frequency_assigned=f, emission_code=code)
+                frequency_assigned=f, emission_code=code, **kw)
 
 
 def families(snapshot: date) -> dict[str, dict[str, list[str]]]:
@@ -102,14 +102,14 @@ def families(snapshot: date) -> dict[str, dict[str, list[str]]]:
         "FR": [fr(*a, 1, 1, "6175.00000000", power_erp="1000.000", eirp="60.0"),
                fr(*a, 2, 1, "6425.00000000", power_erp="1000.000", eirp="60.0")],
         "PA": [pa(*a, 1, (1, 1), (2, 1)), pa(*a, 2, (2, 1), (1, 1))],
-        "EM": [em(*a, 1, 1, "6175.00000000", "30M0D7W")],
+        "EM": [em(*a, 1, 1, "6175.00000000", "30M0D7W", status_date="2006-06-23 14:59:05.186")],
     }
     b_en = en(*b, "L", "PAT EXAMPLE", applicant="I", first_name="PAT", last_name="EXAMPLE",
               phone="5550200", email="pat@example.invalid", street_address="2 EXAMPLE LANE")
     lmpriv = {
         "HD": [hd(*b, "IG")],
         "EN": [b_en] + ([] if first else [en(*b, "CL", "PAT|EXAMPLE", applicant="I", phone="5550201")]),
-        "LO": [lo(*b, 1, (38, 30, 0.0), (98, 0, 0.0)), lo(*b, 2, (38, 40, 0.0), (98, 10, 0.0), asr="1999999")],
+        "LO": [lo(*b, 1, (38, 30, 0.0), (98, 0, 0.0), asr="n/a"), lo(*b, 2, (38, 40, 0.0), (98, 10, 0.0), asr="1999999")],
         "AN": [an(*b, 1, k + 1, az, "65.0", "15.0") for k, az in enumerate(("0.0", "120.0", "240.0"))]
               + [an(*b, 2, 1, "abc", "65.0", "15.0")],
         "FR": [fr(*b, 1, k, "460.12500000", power_erp="100.000") for k in (1, 2, 3)]
