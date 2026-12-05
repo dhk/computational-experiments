@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SNAPSHOT=2026-11-29
-DATA=~/src/computational-experiments/experiments/001-spatial-density/data
-EXP=~/src/ce-publish/experiments/001-spatial-density
+# Runs from the experiment folder this script sits in. Override DATA or SNAPSHOT
+# in the environment, e.g. DATA=/path/to/data ./publish-uls.sh --execute
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DATA="${DATA:-$EXP/data}"
+SNAPSHOT="${SNAPSHOT:-2026-11-29}"
 EXECUTE=""; LAYERS=bronze
 for arg in "$@"; do
   case "$arg" in
