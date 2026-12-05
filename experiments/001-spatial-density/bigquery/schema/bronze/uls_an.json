@@ -1,0 +1,272 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "antenna_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Action code of the filing that last touched this antenna."
+  },
+  {
+    "name": "antenna_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the antenna within its location."
+  },
+  {
+    "name": "location_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "receive_zone_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Receive zone code"
+  },
+  {
+    "name": "antenna_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna type code, as filed (for example transmit or receive)."
+  },
+  {
+    "name": "height_to_tip",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Height of the antenna's tip above ground"
+  },
+  {
+    "name": "height_to_center_raat",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Height of the antenna's centre of radiation above ground"
+  },
+  {
+    "name": "antenna_make",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna manufacturer"
+  },
+  {
+    "name": "antenna_model",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna model"
+  },
+  {
+    "name": "tilt",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna tilt in degrees"
+  },
+  {
+    "name": "polarization_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Polarisation code"
+  },
+  {
+    "name": "beamwidth",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Horizontal beamwidth of the main lobe, in degrees, as filed."
+  },
+  {
+    "name": "gain",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna gain"
+  },
+  {
+    "name": "azimuth",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Direction the antenna points, in degrees clockwise from true north, as filed."
+  },
+  {
+    "name": "height_above_avg_terrain",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna height above average terrain"
+  },
+  {
+    "name": "diversity_height",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Height of a diversity antenna"
+  },
+  {
+    "name": "diversity_gain",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Gain of a diversity antenna"
+  },
+  {
+    "name": "diversity_beam",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Beamwidth of a diversity antenna"
+  },
+  {
+    "name": "reflector_height",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Height of a passive reflector"
+  },
+  {
+    "name": "reflector_width",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Width of a passive reflector"
+  },
+  {
+    "name": "reflector_separation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Separation of a passive reflector"
+  },
+  {
+    "name": "repeater_seq_num",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Sequence number of a passive repeater"
+  },
+  {
+    "name": "back_to_back_tx_dish_gain",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Transmit dish gain of a back-to-back passive repeater"
+  },
+  {
+    "name": "back_to_back_rx_dish_gain",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Receive dish gain of a back-to-back passive repeater"
+  },
+  {
+    "name": "location_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name given to the location in the filing."
+  },
+  {
+    "name": "passive_repeater_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Identifier of a passive repeater"
+  },
+  {
+    "name": "alternative_cgsa_method",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Alternative cellular service area method indicator"
+  },
+  {
+    "name": "path_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the microwave path within the licence."
+  },
+  {
+    "name": "line_loss",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Transmission line loss"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date and time of the record's status, as filed."
+  },
+  {
+    "name": "psd_nonpsd_methodology",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Power spectral density methodology"
+  },
+  {
+    "name": "maximum_erp",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Maximum effective radiated power for the antenna, as filed (watts)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

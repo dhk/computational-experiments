@@ -1,0 +1,140 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "location_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "antenna_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the antenna within its location."
+  },
+  {
+    "name": "frequency_assigned",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Assigned frequency, in MHz."
+  },
+  {
+    "name": "emission_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Action code of the filing that last touched this emission."
+  },
+  {
+    "name": "emission_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ITU emission designator"
+  },
+  {
+    "name": "digital_mod_rate",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Digital modulation rate"
+  },
+  {
+    "name": "digital_mod_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Digital modulation type"
+  },
+  {
+    "name": "frequency_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the frequency within its antenna"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date and time of the record's status, as filed."
+  },
+  {
+    "name": "emission_sequence_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Sequence number of the emission record"
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

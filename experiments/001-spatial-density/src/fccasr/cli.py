@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from . import acquire, bigquery, pipeline, sample
+from .uls import acquire as uls_acquire
 
 HERE = Path(__file__).resolve().parents[2]  # experiments/001-spatial-density
 DEFAULT_DATA = HERE / "data"
@@ -81,7 +82,39 @@ def main(argv=None) -> None:
     vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
     vw.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     vw.add_argument("--dataset", default="fcc_asr")
+    vw.add_argument("--beams", action="store_true",
+                    help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
     vw.add_argument("--execute", action="store_true")
+
+    # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
+    ua = sub.add_parser("uls-acquire", help="download the complete FCC ULS licence zips into uls/raw/<date>/")
+    ua.add_argument("--snapshot-date", type=date.fromisoformat)
+    ua.add_argument("--families", default=",".join(uls_acquire.DEFAULT_FAMILIES),
+                    help="comma-separated, from: %(default)s")
+    ua.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
+    ur = sub.add_parser("uls-register", help="write a manifest for licence zips already placed in uls/raw/<date>/")
+    ur.add_argument("snapshot_date", type=date.fromisoformat)
+    sub.add_parser("uls-sample", help="write the synthetic ULS sample snapshots into uls/raw/")
+    for name, help_ in (("uls-build", "build ULS bronze, silver and gold for one snapshot (build ASR first)"),
+                        ("uls-rebuild", "rebuild every ULS layer from all raw ULS snapshots, oldest first")):
+        b = sub.add_parser(name, help=help_)
+        if name == "uls-build":
+            b.add_argument("snapshot_date", type=date.fromisoformat)
+        b.add_argument("--suppressions", type=Path, default=HERE / "data" / "uls_suppressions.csv")
+    ud = sub.add_parser("uls-ddl", help="regenerate bigquery/ddl/uls_*.sql, the ULS schema files and "
+                        "docs/uls-data-dictionary.md")
+    ud.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ud.add_argument("--apply", action="store_true", help="print (or with --execute run) the bq commands")
+    ud.add_argument("--execute", action="store_true")
+    ude = sub.add_parser("uls-describe", help="print (or with --execute run) bq update commands for ULS descriptions")
+    ude.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ude.add_argument("--layers", default="bronze,silver,gold")
+    ude.add_argument("--execute", action="store_true")
+    ul = sub.add_parser("uls-bq-load", help="print (or with --execute run) bq load commands for a ULS snapshot")
+    ul.add_argument("snapshot_date", type=date.fromisoformat)
+    ul.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ul.add_argument("--layers", default="bronze,silver,gold")
+    ul.add_argument("--execute", action="store_true")
 
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
@@ -131,6 +164,16 @@ def main(argv=None) -> None:
                                           if "snapshot_date" in tbl.column_names else None)
             towers = rdata.pack_towers(tbl, snap, where)
             beams = rdata.empty_beams()
+            uls_gold = args.data / "uls" / "gold"
+            if args.source == "parquet" and (uls_gold / "uls_fact_antenna_snapshot.parquet").exists():
+                ants, paths_ = rdata.beams_from_parquet(uls_gold)
+                beams = rdata.pack_beams(ants, paths_, towers, f"local ULS gold Parquet ({uls_gold})")
+            elif args.source == "bigquery":
+                try:
+                    ants, paths_ = rdata.beams_from_bigquery(args.project, args.dataset)
+                    beams = rdata.pack_beams(ants, paths_, towers, f"BigQuery {args.project}.{args.dataset}")
+                except Exception as exc:  # the ULS tables may not be loaded yet
+                    print(f"no beams from BigQuery ({exc.__class__.__name__}); drawing towers only")
         for p in site.write_site(out, towers, beams):
             print(p)
         print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
@@ -139,9 +182,41 @@ def main(argv=None) -> None:
             site.serve(out, args.serve)
     elif args.cmd == "views":
         from .render import views
-        bigquery.run(views.view_commands(args.project, args.dataset), execute=args.execute)
+        bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)
+    elif args.cmd.startswith("uls-"):
+        _uls(args)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
+
+
+
+def _uls(args) -> None:
+    from .uls import bigquery as uls_bq, pipeline as uls_pipeline, sample as uls_sample
+    raw = uls_pipeline.paths(args.data)["raw"]
+    if args.cmd == "uls-acquire":
+        print(uls_acquire.acquire(raw, snapshot_date=args.snapshot_date,
+                                  families=tuple(args.families.split(",")), via=args.via))
+    elif args.cmd == "uls-register":
+        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date))
+    elif args.cmd == "uls-sample":
+        for p in uls_sample.write_sample(raw):
+            print(p)
+    elif args.cmd == "uls-build":
+        print(json.dumps(uls_pipeline.build_snapshot(args.data, args.snapshot_date, args.suppressions),
+                         indent=2, default=str))
+    elif args.cmd == "uls-rebuild":
+        print(json.dumps(uls_pipeline.rebuild(args.data, suppressions=args.suppressions), indent=2, default=str))
+    elif args.cmd == "uls-ddl":
+        if args.apply:
+            uls_bq.apply_ddl(project=args.project, execute=args.execute)
+        else:
+            for p in uls_bq.write_ddl(project=args.project):
+                print(p)
+    elif args.cmd == "uls-describe":
+        bigquery.run(uls_bq.describe_commands(args.project, tuple(args.layers.split(","))), execute=args.execute)
+    elif args.cmd == "uls-bq-load":
+        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project,
+                                          tuple(args.layers.split(","))), execute=args.execute)
 
 
 if __name__ == "__main__":

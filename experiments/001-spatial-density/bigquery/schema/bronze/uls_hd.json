@@ -1,0 +1,398 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "license_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licence status code. A is active; other codes cover cancelled, expired and terminated licences."
+  },
+  {
+    "name": "radio_service_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC radio service code of the licence."
+  },
+  {
+    "name": "grant_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the licence was granted."
+  },
+  {
+    "name": "expired_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the licence expires or expired."
+  },
+  {
+    "name": "cancellation_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the licence was cancelled"
+  },
+  {
+    "name": "eligibility_rule_num",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Rule section under which the licensee is eligible"
+  },
+  {
+    "name": "applicant_type_code_reserved",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field applicant_type_code_reserved (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "alien",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about foreign ownership. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "alien_government",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about foreign ownership. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "alien_corporation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about foreign ownership. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "alien_officer",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about foreign ownership. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "alien_control",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about foreign ownership. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "revoked",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about past licence revocation. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "convicted",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about past convictions. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "adjudged",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Licensee qualification answer about past adjudications. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "involved_reserved",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field involved_reserved (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "common_carrier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field common_carrier (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "non_common_carrier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field non_common_carrier (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "private_comm",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field private_comm (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "fixed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field fixed (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "mobile",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field mobile (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "radiolocation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field radiolocation (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "satellite",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field satellite (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "developmental_or_sta",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field developmental_or_sta (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "interconnected_service",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field interconnected_service (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "certifier_first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. First name of the person who certified the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "certifier_mi",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Middle initial of the certifier. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "certifier_last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Last name of the certifier. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "certifier_suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name suffix of the certifier. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "certifier_title",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Job title of the certifier. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "sex",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "african_american",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "native_american",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "hawaiian",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "asian",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "white",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "ethnicity",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Voluntary demographic answer on the application. Kept only in this private bronze dataset."
+  },
+  {
+    "name": "effective_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Effective date of the licence's latest action."
+  },
+  {
+    "name": "last_action_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date of the latest action on the licence."
+  },
+  {
+    "name": "auction_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC auction number"
+  },
+  {
+    "name": "reg_stat_broad_serv",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field reg_stat_broad_serv (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "band_manager",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field band_manager (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "type_serv_broad_serv",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field type_serv_broad_serv (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "alien_ruling",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field alien_ruling (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "licensee_name_change",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field licensee_name_change (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "whitespace_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field whitespace_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "additional_cert_choice",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field additional_cert_choice (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "additional_cert_answer",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field additional_cert_answer (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "discontinuation_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field discontinuation_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "regulatory_compliance_ind",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field regulatory_compliance_ind (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "eligibility_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field eligibility_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "transition_plan_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field transition_plan_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "return_spectrum_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field return_spectrum_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "payment_cert_900",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC ULS HD field payment_cert_900 (varchar(1)), as defined in the FCC public access SQL definitions, edition 2026-07-07. Not yet described here."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

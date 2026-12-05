@@ -1,0 +1,205 @@
+"""ULS licence ingestion (issue #7), on synthetic files shaped like the FCC's; no network."""
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import duckdb
+import pyarrow.parquet as pq
+import pytest
+
+from fccasr import pipeline as asr_pipeline
+from fccasr import sample as asr_sample
+from fccasr.render import data as rdata
+from fccasr.render import views
+from fccasr.uls import bigquery as uls_bq
+from fccasr.uls import columns, pipeline, sample, silver
+from fccasr.uls.acquire import acquire
+from fccasr.uls.bronze import ULSSuppressions, build_bronze
+from fccasr.uls.gold import GOLD_TABLES, build_gold
+from fccasr.uls.layouts import FAMILIES, LAYOUTS
+
+EXP = Path(__file__).resolve().parents[1]
+LAST = sample.SNAPSHOTS[-1]
+
+
+@pytest.fixture(scope="module")
+def root(tmp_path_factory) -> Path:
+    """ASR and ULS samples built through every layer."""
+    r = tmp_path_factory.mktemp("uls") / "data"
+    asr_sample.write_sample(r / "raw")
+    asr_pipeline.rebuild(r)
+    sample.write_sample(pipeline.paths(r)["raw"])
+    pipeline.rebuild(r)
+    return r
+
+
+@pytest.fixture
+def sql(root):
+    con = duckdb.connect()
+    p = pipeline.paths(root)
+
+    def run(q: str):
+        for k in ("bronze", "silver", "gold"):
+            q = q.replace(f"${k}", str(p[k]))
+        return con.sql(q).fetchall()
+    return run
+
+
+def test_layouts_match_the_fcc_2026_07_07_definitions():
+    assert {rt: len(v) for rt, v in LAYOUTS.items()} == {"HD": 59, "EN": 30, "LO": 51, "AN": 38, "FR": 30,
+                                                         "PA": 24, "EM": 16}
+    pos = lambda rt, name: [f.name for f in LAYOUTS[rt]].index(name) + 1
+    assert pos("LO", "tower_registration_number") == 38 and pos("LO", "lat_degrees") == 20
+    assert (pos("AN", "beamwidth"), pos("AN", "azimuth"), pos("AN", "maximum_erp")) == (17, 19, 38)
+    assert (pos("FR", "frequency_assigned"), pos("FR", "power_erp")) == (11, 17)
+    assert pos("PA", "receiver_location_number") == 10 and pos("HD", "radio_service_code") == 7
+    kinds = {f.name: f.kind for f in LAYOUTS["HD"]}
+    assert kinds["grant_date"] == "date" and kinds["unique_system_identifier"] == "int"
+    assert {f.name: f.kind for f in LAYOUTS["EN"]}["status_date"] == "timestamp"
+
+
+def test_acquire_records_provenance(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    sample._zip(src / FAMILIES["micro"], sample.families(LAST)["micro"])
+    snap_dir = acquire(tmp_path / "raw", base_url=src.as_uri() + "/", families=("micro",), via="python",
+                       snapshot_date=LAST)
+    files = json.loads((snap_dir / "manifest.json").read_text())["files"]
+    assert files["micro"]["sha256"] == hashlib.sha256((src / "l_micro.zip").read_bytes()).hexdigest()
+    with pytest.raises(ValueError):
+        acquire(tmp_path / "raw", base_url=src.as_uri() + "/", families=("tv",))
+
+
+def test_bronze_keeps_every_field_with_lineage(root, sql):
+    report = json.loads((pipeline.paths(root)["reports"] / f"{LAST}.json").read_text())["bronze"]
+    assert report["micro:members_not_ingested"] == ["CO.DAT"]
+    assert report["lmpriv:uls_en"]["long_rows"] == 1
+    rows = sql(f"select _source_family, phone, email from read_parquet('$bronze/uls_en/{LAST}/*.parquet') "
+               "where entity_type = 'CL'")
+    assert ("micro", "5550101", "jo@example.invalid") in rows
+    assert sql(f"select count(*) from read_parquet('$bronze/uls_hd/{LAST}/*.parquet') where sex = 'F'")[0][0] == 3
+
+
+def test_suppression_by_call_sign_reaches_every_record_type(tmp_path):
+    snap_dir = sample.write_sample(tmp_path / "raw")[0]
+    sup = ULSSuppressions({"call_sign": {"WQAA001"}, "unique_system_identifier": set()})
+    report = build_bronze(snap_dir, tmp_path / "bronze", sample.SNAPSHOTS[0], suppressions=sup)
+    assert report["micro:uls_pa"]["suppressed"] == 2 and report["micro:uls_pa"]["rows"] == 0
+    assert report["micro:uls_lo"]["suppressed"] == 2
+
+
+def test_silver_drops_contact_details_demographics_and_individuals_names(root, sql):
+    p = pipeline.paths(root)["silver"]
+    for rt, cols in silver.BRONZE_ONLY.items():
+        names = set(pq.read_schema(p / f"uls_{rt.lower()}" / LAST.isoformat() / "data.parquet").names)
+        assert not names & set(cols), rt
+    rows = sql(f"select entity_type, entity_name, applicant_type_code from '$silver/uls_en/{LAST}/data.parquet'")
+    assert all(not t.startswith("C") for t, _, _ in rows)  # contacts are gone
+    assert all(name is None for _, name, a in rows if a == "I")
+    assert ("L", "EXAMPLE MICROWAVE LLC", "C") in rows
+    rej = sql(f"select source_table, column_name, reason from '$silver/uls_rejects/{LAST}/data.parquet'")
+    assert ("uls_en", "*", "too many fields; record kept only in bronze") in rej
+    assert ("uls_an", "azimuth", "unparseable decimal") in rej
+
+
+def test_asr_number_normalised_to_seven_digits():
+    con = duckdb.connect()
+    cases = {"1000001": "1000001", "01000002": "1000002", " 0001000003 ": "1000003", "A1000004": "1000004",
+             "12345678": None, "": None, "0000000": None, None: None}
+    for raw, want in cases.items():
+        got = con.execute(f"select {silver.ASR_NUMBER} from (select ?::varchar as tower_registration_number)",
+                          [raw]).fetchone()[0]
+        assert got == want, raw
+
+
+def test_scd2_tracks_a_turned_antenna_and_a_cancelled_licence(sql):
+    rows = sql("select azimuth, valid_from, valid_to from '$silver/uls_antenna_history_scd2.parquet' "
+               "where unique_system_identifier = 5001 and location_number = 1 order by valid_from")
+    assert [(float(a), str(f), str(t)) for a, f, t in rows] == [(0.0, "2026-11-22", "2026-11-29"),
+                                                               (2.0, "2026-11-29", "None")]
+    rows = sql("select license_status, is_current from '$silver/uls_licence_history_scd2.parquet' "
+               "where unique_system_identifier = 5003 order by valid_from")
+    assert rows == [("A", False), ("C", True)]
+
+
+def test_bridge_links_locations_to_asr_structures_with_evidence(sql):
+    rows = {(u, l): (q, d) for u, l, q, d in sql(
+        f"select unique_system_identifier, location_number, match_quality, distance_m "
+        f"from '$gold/uls_bridge_structure_location.parquet' where snapshot_date = '{LAST}'")}
+    assert rows[(5001, 1)][0] == "confirmed" and rows[(5001, 1)][1] < 150
+    assert rows[(5001, 2)][0] == "near"  # ASR's point is array position 1, about 925 m north
+    assert rows[(5002, 1)] == ("no_asr_number", None)
+    assert rows[(5002, 2)] == ("asr_number_not_found", None)
+    assert rows[(5003, 1)][0] == "near"  # 1000003 left ASR, but its structure is still known
+
+
+def test_gold_without_asr_says_so(root, tmp_path):
+    report = build_gold(pipeline.paths(root)["silver"], tmp_path / "gold", tmp_path / "no-asr")
+    qualities = {r["match_quality"] for r in pq.read_table(tmp_path / "gold" / "uls_bridge_structure_location.parquet").to_pylist()}
+    assert qualities == {"asr_not_built", "no_asr_number"} and report["uls_fact_antenna_snapshot"] == 14
+
+
+def test_antenna_and_path_facts(sql):
+    rows = sql(f"select call_sign, azimuth, beamwidth, frequency_min_mhz, frequency_max_mhz, frequency_count, max_erp_w "
+               f"from '$gold/uls_fact_antenna_snapshot.parquet' where snapshot_date = '{LAST}' "
+               "and unique_system_identifier = 5002 and location_number = 1 and antenna_number = 1")
+    assert [tuple(float(x) if not isinstance(x, str) else x for x in r) for r in rows] == \
+        [("WQBB002", 0.0, 65.0, 460.125, 465.125, 2.0, 100.0)]
+    paths = sql(f"select path_number, length_km, bearing_deg, transmit_registration_number, receiver_registration_number "
+                f"from '$gold/uls_fact_microwave_path.parquet' where snapshot_date = '{LAST}' order by 1")
+    assert paths == [(1, pytest.approx(111.195, abs=0.01), 0.0, "1000001", "1000002"),
+                     (2, pytest.approx(111.195, abs=0.01), 180.0, "1000002", "1000001")]
+
+
+def test_link_report_gives_rates_and_distances(root):
+    link = json.loads((pipeline.paths(root)["reports"] / f"{LAST}.json").read_text())["gold"]["link"]
+    last = link[-1]
+    assert (last["locations"], last["with_asr_number"], last["resolved_to_structure"]) == (5, 4, 3)
+    assert last["pct_of_cited_resolved"] == 75.0 and last["distance_m_max"] > 900
+
+
+def test_renderer_packs_active_beams_linked_to_towers(root):
+    towers = rdata.pack_towers(rdata.towers_from_parquet(root / "gold"), None, "test")
+    ants, paths = rdata.beams_from_parquet(pipeline.paths(root)["gold"])
+    beams = rdata.pack_beams(ants, paths, towers, "test")
+    calls = set(beams["ant"]["call"])
+    assert "KCCC003" not in calls  # cancelled licence
+    reg = {towers["reg"][t] for t in beams["ant"]["tower"] if t >= 0}
+    assert reg == {"1000001", "1000002"}
+    assert beams["path"]["tower"] == [towers["reg"].index("1000001"), towers["reg"].index("1000002")]
+    assert beams["dict"]["svc"][beams["ant"]["svc"][0]] == "Microwave (MG)"
+
+
+def test_beam_views():
+    cmds = views.view_commands("p", "fcc_asr", beams=True)
+    assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1
+    wedge = views.beam_wedge_view_sql("p")
+    assert "v_beam_wedge" in wedge and "st_makepolygon" in wedge and "license_status = 'A'" in wedge
+    assert "beamwidth < 360" in wedge and "not coverage" in wedge.lower()
+    assert "st_makeline" in views.microwave_path_view_sql("p")
+
+
+def test_every_derived_and_gold_column_is_described_and_private_fields_marked():
+    schemas = uls_bq.sample_schemas()
+    for t, schema in schemas["gold"].items():
+        for f in schema:
+            assert columns.entry(t, f.name), (t, f.name)
+    for t, schema in schemas["silver"].items():
+        rt = columns.record_type(t)
+        source = {f.name for f in LAYOUTS[rt]} if rt and t.startswith("uls_") and len(t) == 6 else set()
+        for f in schema:
+            if f.name not in source:
+                assert columns.entry(t, f.name), (t, f.name)
+    for rt, cols in silver.BRONZE_ONLY.items():
+        for c in cols:
+            assert "private bronze" in columns.describe("bronze", f"uls_{rt.lower()}", c), c
+    # The committed DDL is current.
+    for layer, tables in schemas.items():
+        sql = (EXP / "bigquery" / "ddl" / f"uls_{layer}.sql").read_text()
+        for t, schema in tables.items():
+            assert uls_bq.table_ddl("computational-experiments", layer, t, schema) in sql, (layer, t)
+    gold_sql = (EXP / "bigquery" / "ddl" / "uls_gold.sql").read_text()
+    assert set(re.findall(r"fcc_asr\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
+    assert not re.search(r"`(email|phone|street_address|sex|convicted)`", (EXP / "bigquery/ddl/uls_silver.sql").read_text())
