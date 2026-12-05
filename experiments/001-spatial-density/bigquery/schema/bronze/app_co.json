@@ -1,0 +1,152 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "coordinate_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whether the point is a single tower or one position in an antenna array. Codes: T Tower; A Array. FCC data element: \"Coordinate Type\"."
+  },
+  {
+    "name": "latitude_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whole degrees of latitude (NAD83). FCC data element: \"Latitude Degrees\"."
+  },
+  {
+    "name": "latitude_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Minutes of latitude. FCC data element: \"Latitude Minutes\"."
+  },
+  {
+    "name": "latitude_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Seconds of latitude. FCC data element: \"Latitude Seconds\"."
+  },
+  {
+    "name": "latitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. N or S. FCC data element: \"Latitude Direction\"."
+  },
+  {
+    "name": "latitude_total_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. The whole latitude in seconds of arc, unsigned. FCC data element: \"Latitude Total Seconds\"."
+  },
+  {
+    "name": "longitude_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whole degrees of longitude (NAD83). FCC data element: \"Longitude Degrees\"."
+  },
+  {
+    "name": "longitude_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Minutes of longitude. FCC data element: \"Longitude Minutes\"."
+  },
+  {
+    "name": "longitude_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Seconds of longitude. FCC data element: \"Longitude Seconds\"."
+  },
+  {
+    "name": "longitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. E or W. FCC data element: \"Longitude Direction\"."
+  },
+  {
+    "name": "longitude_total_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. The whole longitude in seconds of arc, unsigned. FCC data element: \"Longitude Total Seconds\"."
+  },
+  {
+    "name": "array_tower_position",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. This tower's position number within an antenna array. FCC data element: \"Array Tower Position\"."
+  },
+  {
+    "name": "array_total_tower",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of towers in the antenna array. FCC data element: \"Array Total Tower\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

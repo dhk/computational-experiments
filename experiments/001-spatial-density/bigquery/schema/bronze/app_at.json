@@ -1,0 +1,92 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "attachment_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Kind of document attached to the application. Codes: C Confidential; E Environmental Assessment; F Finding of No Significant Impact; I Environmental Impact Statement; N NEPA; O Other; R Record of Decision; W Waiver. FCC data element: \"Attachment Code\"."
+  },
+  {
+    "name": "description",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Description of the attached document. FCC data element: \"Description\"."
+  },
+  {
+    "name": "date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date of the attachment. FCC data element: \"Date\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

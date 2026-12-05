@@ -1,0 +1,314 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "application_purpose",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Why the application was filed. Codes: AM Amendment of a pending application; AU Administrative update; CA Cancellation of a registered, unconstructed structure; DI Notification of dismantlement; DU Duplicate registration document; MD Modification of a registered structure; NE New registration; NT Notification of construction; OC Ownership change; RE Registration of a replacement structure; WD Withdrawal of a pending application. FCC data element: \"Application Purpose\"."
+  },
+  {
+    "name": "previous_purpose",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Previous Purpose\", an application purpose code. Codes: AM Amendment of a pending application; AU Administrative update; CA Cancellation of a registered, unconstructed structure; DI Notification of dismantlement; DU Duplicate registration document; MD Modification of a registered structure; NE New registration; NT Notification of construction; OC Ownership change; RE Registration of a replacement structure; WD Withdrawal of a pending application. FCC data element: \"Previous Purpose\"."
+  },
+  {
+    "name": "input_source_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "How the filing reached the FCC. Codes: D Diskette; I Interactive; M Manual. FCC data element: \"Input Source Code\"."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Status of the registration or application. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn. FCC data element: \"Status Code\"."
+  },
+  {
+    "name": "date_entered",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the filing was entered. FCC data element: \"Date Entered\"."
+  },
+  {
+    "name": "date_received",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FCC received the filing. FCC data element: \"Date Received\"."
+  },
+  {
+    "name": "date_issued",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the registration was issued. FCC data element: \"Date Issued\"."
+  },
+  {
+    "name": "date_constructed",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the structure was reported constructed. FCC data element: \"Date Constructed\"."
+  },
+  {
+    "name": "date_dismantled",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the structure was reported dismantled. FCC data element: \"Date Dismantled\"."
+  },
+  {
+    "name": "date_action",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the most recent action on the filing. FCC data element: \"Date Action\"."
+  },
+  {
+    "name": "archive_flag_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the record is the current one or an archived earlier one. Codes: C Current; A Archive. FCC data element: \"Archive Flag Code\"."
+  },
+  {
+    "name": "version",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Version number of the record. Higher is newer. FCC data element: \"Version\"."
+  },
+  {
+    "name": "signature_first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "First name of the person who signed the filing. FCC data element: \"Signature First Name\"."
+  },
+  {
+    "name": "signature_middle_initial",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Middle initial of the person who signed the filing. FCC data element: \"Signature Middle Initial\"."
+  },
+  {
+    "name": "signature_last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Last name of the person who signed the filing. FCC data element: \"Signature Last Name\"."
+  },
+  {
+    "name": "signature_suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name suffix of the person who signed the filing, such as Jr. FCC data element: \"Signature Suffix\"."
+  },
+  {
+    "name": "signature_title",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Job title of the person who signed the filing. FCC data element: \"Signature Title\"."
+  },
+  {
+    "name": "invalid_signature",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the FCC accepted the signature. Codes: N Invalid; Y Valid. FCC data element: \"Invalid Signature\"."
+  },
+  {
+    "name": "structure_street_address",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Street address of the structure (not of its owner). FCC data element: \"Structure_Street Address\"."
+  },
+  {
+    "name": "structure_city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the structure. FCC data element: \"Structure_City\"."
+  },
+  {
+    "name": "structure_state_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter state or territory code of the structure. FCC data element: \"Structure_State Code\"."
+  },
+  {
+    "name": "county_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Five-character county code of the structure, as the FCC delivers it. FCC data element: \"County Code\"."
+  },
+  {
+    "name": "zip_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ZIP code of the structure. FCC data element: \"ZIP Code\"."
+  },
+  {
+    "name": "height_of_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the structure itself, without appurtenances, in meters. FCC data element: \"Height of Structure\"."
+  },
+  {
+    "name": "ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation at the site above mean sea level, in meters. FCC data element: \"Ground Elevation\"."
+  },
+  {
+    "name": "overall_height_above_ground",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above ground level, including antennas and other appurtenances, in meters. FCC data element: \"Overall Height Above Ground\"."
+  },
+  {
+    "name": "overall_height_amsl",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above mean sea level (ground elevation plus overall height above ground), in meters. FCC data element: \"Overall Height AMSL\"."
+  },
+  {
+    "name": "structure_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC structure type code, up to seven characters, such as TOWER, GTOWER (guyed tower), LTOWER (lattice tower), MTOWER (monopole) or POLE. FCC data element: \"Structure Type\"."
+  },
+  {
+    "name": "date_faa_determination_issued",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FAA issued its determination for the structure. FCC data element: \"Date FAA Determination Issued\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA aeronautical study number. Joins a registration to the FAA determination records (DE, DP, DR). FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "faa_circular_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA advisory circular the marking and lighting follow, such as 70/7460-1K. FCC data element: \"FAA Circular Number\"."
+  },
+  {
+    "name": "specification_option",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Which set of marking and lighting specifications applies. Codes: 1 FAA Chapters; 2 FAA Chapters; 3 FAA Chapters; 4 FCC Paragraphs. FCC data element: \"Specification Option\"."
+  },
+  {
+    "name": "painting_and_lighting",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Painting and lighting requirements, as text. FCC data element: \"Painting and Lighting\"."
+  },
+  {
+    "name": "mark_light_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Proposed marking and lighting, as a code. FCC data element: \"Proposed Marking and Lighting\"."
+  },
+  {
+    "name": "mark_light_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Marking and lighting described in words when no code fits. FCC data element: \"Marking and Lighting Other\"."
+  },
+  {
+    "name": "faa_emi_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"FAA EMI Flag\". FCC data element: \"FAA EMI Flag\"."
+  },
+  {
+    "name": "nepa_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"NEPA Flag\", about review under the National Environmental Policy Act. FCC data element: \"NEPA Flag\"."
+  },
+  {
+    "name": "date_signed",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the filing was signed. FCC data element: \"Date Signed\"."
+  },
+  {
+    "name": "signature_last_or",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Last name of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Last Name\"."
+  },
+  {
+    "name": "signature_first_or",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "First name of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature First Name\"."
+  },
+  {
+    "name": "signature_mi_or",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Middle initial of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Middle Initial\"."
+  },
+  {
+    "name": "signature_suffix_or",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name suffix of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Suffix\"."
+  },
+  {
+    "name": "title_signed_or",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Job title of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Title\"."
+  },
+  {
+    "name": "date_signed_or",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the assignor signed, on an ownership change. FCC data element: \"Assignor Date Signed\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

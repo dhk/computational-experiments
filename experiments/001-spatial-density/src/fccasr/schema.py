@@ -275,3 +275,25 @@ ENTITY_TYPES = {
     "E": "Limited partnership", "H": "Other", "T": "Trust", "U": "Unincorporated association",
 }
 COORDINATE_TYPES = {"T": "Tower", "A": "Array"}
+CONTENT_INDICATORS = {"APP": "Application", "REG": "Registration"}
+INPUT_SOURCE_CODES = {"D": "Diskette", "I": "Interactive", "M": "Manual"}
+ARCHIVE_FLAGS = {"C": "Current", "A": "Archive"}
+SPECIFICATION_OPTIONS = {"1": "FAA Chapters", "2": "FAA Chapters", "3": "FAA Chapters",
+                         "4": "FCC Paragraphs"}
+SIGNATURE_VALIDITY = {"N": "Invalid", "Y": "Valid"}
+REASON_TYPES = {"D": "Dismissal", "R": "Return"}
+ATTACHMENT_CODES = {
+    "C": "Confidential", "E": "Environmental Assessment", "F": "Finding of No Significant Impact",
+    "I": "Environmental Impact Statement", "N": "NEPA", "O": "Other", "R": "Record of Decision",
+    "W": "Waiver",
+}
+
+# Code tables a column description can cite by name (bigquery/columns.yml, ``codes:``).
+CODE_TABLES = {
+    "status": STATUS_CODES, "application_purpose": APPLICATION_PURPOSES,
+    "contact_type": CONTACT_TYPES, "entity_type": ENTITY_TYPES,
+    "coordinate_type": COORDINATE_TYPES, "content_indicator": CONTENT_INDICATORS,
+    "input_source": INPUT_SOURCE_CODES, "archive_flag": ARCHIVE_FLAGS,
+    "specification_option": SPECIFICATION_OPTIONS, "signature_validity": SIGNATURE_VALIDITY,
+    "reason_type": REASON_TYPES, "attachment_code": ATTACHMENT_CODES,
+}

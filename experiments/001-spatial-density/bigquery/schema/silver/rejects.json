@@ -1,0 +1,44 @@
+[
+  {
+    "name": "source_table",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Silver table the rejected value belongs to, such as reg_co."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Unique System Identifier of the record the value came from, when it parsed."
+  },
+  {
+    "name": "column_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Column whose value was rejected. * means the whole record was kept out of silver."
+  },
+  {
+    "name": "raw_value",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The value as it was in bronze (for a whole record, its field count)."
+  },
+  {
+    "name": "reason",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Why the value was rejected, such as unparseable date or coordinate out of range."
+  }
+]

@@ -1,0 +1,170 @@
+[
+  {
+    "name": "structure_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the structure (a hash of the registration number)."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Unique System Identifier of the registration in its latest snapshot."
+  },
+  {
+    "name": "structure_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC structure type code, up to seven characters, such as TOWER, GTOWER (guyed tower), LTOWER (lattice tower), MTOWER (monopole) or POLE."
+  },
+  {
+    "name": "structure_street_address",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Street address of the structure (not of its owner)."
+  },
+  {
+    "name": "structure_city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the structure."
+  },
+  {
+    "name": "structure_state_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter state or territory code of the structure."
+  },
+  {
+    "name": "county_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Five-character county code of the structure, as the FCC delivers it."
+  },
+  {
+    "name": "zip_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ZIP code of the structure."
+  },
+  {
+    "name": "height_of_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Height of the structure itself, without appurtenances, in meters."
+  },
+  {
+    "name": "ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation at the site above mean sea level, in meters."
+  },
+  {
+    "name": "overall_height_above_ground",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above ground level, including antennas and other appurtenances, in meters."
+  },
+  {
+    "name": "overall_height_amsl",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above mean sea level (ground elevation plus overall height above ground), in meters."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA aeronautical study number. Joins a registration to the FAA determination records (DE, DP, DR)."
+  },
+  {
+    "name": "faa_circular_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA advisory circular the marking and lighting follow, such as 70/7460-1K."
+  },
+  {
+    "name": "date_faa_determination_issued",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FAA issued its determination for the structure."
+  },
+  {
+    "name": "specification_option",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Which set of marking and lighting specifications applies. Codes: 1 FAA Chapters; 2 FAA Chapters; 3 FAA Chapters; 4 FCC Paragraphs."
+  },
+  {
+    "name": "painting_and_lighting",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Painting and lighting requirements, as text."
+  },
+  {
+    "name": "mark_light_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Proposed marking and lighting, as a code."
+  },
+  {
+    "name": "mark_light_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Marking and lighting described in words when no code fits."
+  },
+  {
+    "name": "faa_emi_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"FAA EMI Flag\"."
+  },
+  {
+    "name": "nepa_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"NEPA Flag\", about review under the National Environmental Policy Act."
+  },
+  {
+    "name": "date_entered",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the filing was entered."
+  },
+  {
+    "name": "date_received",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FCC received the filing."
+  },
+  {
+    "name": "coordinate_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Type of the representative point in the latest snapshot. Codes: T Tower; A Array."
+  },
+  {
+    "name": "coordinate_type_description",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Meaning of coordinate_type, Tower or Array."
+  },
+  {
+    "name": "array_total_tower",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of towers in the antenna array."
+  },
+  {
+    "name": "last_seen_snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Latest snapshot in which the registration appeared."
+  }
+]
