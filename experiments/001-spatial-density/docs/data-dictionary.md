@@ -873,7 +873,7 @@ Ownership history, SCD Type 2. valid_from/valid_to are observation dates; histor
 | `entity_type_code` | STRING | Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | Owner's name (organisation, or person when the owner is an individual). |
+| `entity_name` | STRING | Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it. |
 | `first_name` | STRING | First name of the contact. FCC data element: "First Name". |
 | `mi` | STRING | Middle initial of the contact. FCC data element: "MI". |
 | `last_name` | STRING | Last name of the contact. FCC data element: "Last Name". |
@@ -1181,7 +1181,7 @@ Ownership dimension (SCD Type 2), without contact details.
 | `owner_sk` | STRING | Surrogate key of one ownership version (a hash of registration number and valid_from). |
 | `registration_number` | STRING | Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. |
 | `unique_system_identifier` | INT64 | Unique System Identifier of the registration record that opened this version. |
-| `entity_name` | STRING | Owner's name (organisation, or person when the owner is an individual). |
+| `entity_name` | STRING | Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it. |
 | `entity_type_code` | STRING | Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. |
 | `entity_type` | STRING | Meaning of entity_type_code, such as Corporation or Individual. |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). |

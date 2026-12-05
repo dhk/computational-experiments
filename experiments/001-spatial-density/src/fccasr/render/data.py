@@ -35,7 +35,9 @@ select f.snapshot_date,
        d.structure_type,
        d.structure_state_code as state,
        d.structure_city as city,
-       o.entity_name as owner,
+       case when o.owner_sk is not null and o.entity_name is null
+                 and (o.entity_type_code is null or o.entity_type_code = 'I')
+            then 'Name withheld' else o.entity_name end as owner,
        f.status_code,
        s.status,
        s.date_constructed

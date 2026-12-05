@@ -94,7 +94,7 @@ def registrations(snapshot: date) -> dict[str, list[str]]:
     else:
         ra.append(_ra("1000004", 104, "G", date_action="11/27/2026"))
         co.append(_co("1000004", 104, lat=(41, 0, 0.0), lon=(100, 0, 0.0)))
-        en.append(_en("1000004", 104, "FOURTH EXAMPLE CORP"))
+        en.append(_en("1000004", 104, "FOURTH EXAMPLE CORP", code=""))  # entity type not given
         en.append(_en("1000004", 104, "FOURTH|REP LLC", etype="R", phone="5550123"))
     return {"RA": ra, "CO": co, "EN": en, "RE": re_, "HS": hs, "SC": sc}
 

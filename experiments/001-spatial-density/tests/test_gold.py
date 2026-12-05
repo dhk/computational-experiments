@@ -1,5 +1,7 @@
 from datetime import date
 
+from fccasr.render import data as rdata
+
 
 def test_fact_snapshot_resolves_dimensions_as_of_each_date(q):
     rows = q("""select f.snapshot_date, s.status_code
@@ -37,3 +39,16 @@ def test_dim_date_covers_backfill_and_snapshots(q):
 def test_dim_structure_one_row_per_registration(q):
     assert q("""select count(*), count(distinct registration_number)
                 from '$root/gold/dim_structure.parquet'""") == [(4, 4)]
+
+
+def test_owner_names_withheld_for_individuals_and_missing_types(q, built):
+    rows = dict(q("""select registration_number, entity_name from '$root/gold/dim_owner.parquet'
+                     where is_current"""))
+    assert rows["1000001"] == "EXAMPLE TOWERS INC"
+    assert rows["1000002"] is None  # entity type I
+    assert rows["1000004"] is None  # entity type not given
+    assert q("""select count(*) from '$root/gold/dim_owner.parquet'
+                where (entity_type_code is null or entity_type_code = 'I') and entity_name is not null""") == [(0,)]
+    owners = {r["registration_number"]: r["owner"]
+              for r in rdata.towers_from_parquet(built / "gold").to_pylist()}
+    assert owners == {"1000001": "EXAMPLE TOWERS INC", "1000002": "Name withheld", "1000004": "Name withheld"}
