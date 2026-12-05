@@ -290,7 +290,7 @@ As delivered, every field as text: FCC ULS LO licence records from every family 
 | `max_long_direction` | STRING | As delivered, text. E or W |
 | `nepa` | STRING | As delivered, text. Environmental (NEPA) indicator |
 | `quiet_zone_notification_date` | STRING | As delivered, text, a date as mm/dd/yyyy. Date a radio quiet zone was notified |
-| `tower_registration_number` | STRING | As delivered, text. ASR registration number of the structure the site is on |
+| `tower_registration_number` | STRING | As delivered, text. ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null. |
 | `height_of_support_structure` | STRING | As delivered, text. Height of the supporting structure |
 | `overall_height_of_structure` | STRING | As delivered, text. Overall height of the structure including appurtenances |
 | `structure_type` | STRING | As delivered, text. FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array). |
@@ -537,6 +537,7 @@ ULS frequency history, SCD Type 2: assigned frequency and power.
 | `location_number` | INT64 | Number of the location within the licence. Antennas and frequencies refer to their location by this number. |
 | `antenna_number` | INT64 | Number of the antenna within its location. |
 | `frequency_assigned` | NUMERIC | Assigned frequency, in MHz. |
+| `freq_seq_id` | INT64 | Sequence number of the frequency record |
 | `frequency_upper_band` | NUMERIC | Upper edge of an assigned band |
 | `class_station_code` | STRING | FCC class of station code |
 | `power_output` | NUMERIC | Transmitter output power |
@@ -668,7 +669,7 @@ Typed: FCC ULS LO licence records from every family file, per snapshot (https://
 | `max_long_direction` | STRING | E or W |
 | `nepa` | STRING | Environmental (NEPA) indicator |
 | `quiet_zone_notification_date` | DATE | Date a radio quiet zone was notified |
-| `tower_registration_number` | STRING | ASR registration number of the structure the site is on |
+| `tower_registration_number` | STRING | ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null. |
 | `height_of_support_structure` | NUMERIC | Height of the supporting structure |
 | `overall_height_of_structure` | NUMERIC | Overall height of the structure including appurtenances |
 | `structure_type` | STRING | FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array). |
@@ -820,6 +821,7 @@ ULS licence dimension (SCD Type 2); licensee names for organisations only.
 | `licence_sk` | STRING | Surrogate key of one version of a licence (uls_dim_licence). |
 | `unique_system_identifier` | INT64 | ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier. |
 | `call_sign` | STRING | Call sign of the licence. |
+| `uls_record_url` | STRING | The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here. |
 | `source_family` | STRING | The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging). |
 | `service_group` | STRING | Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging. |
 | `radio_service_code` | STRING | Two-letter FCC radio service code of the licence. |

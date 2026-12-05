@@ -132,7 +132,7 @@ record_types:
     max_long_direction: {description: E or W, for the far corner of an area location.}
     nepa: {description: Environmental (NEPA) indicator, as filed.}
     quiet_zone_notification_date: {description: Date a radio quiet zone was notified, if required.}
-    tower_registration_number: {description: ASR registration number of the structure the site is on, exactly as filed.}
+    tower_registration_number: {description: "ASR registration number of the structure the site is on, as filed. Silver stores placeholders such as N/A as null."}
     height_of_support_structure: {description: Height of the supporting structure, in metres, as filed.}
     overall_height_of_structure: {description: Overall height of the structure including appurtenances, in metres, as filed.}
     structure_type: {description: "FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."}
@@ -226,6 +226,7 @@ tables:
     licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
     licensee_name: {description: "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."}
     licensee_frn: {description: FCC Registration Number of the licensee.}
+    uls_record_url: {description: "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."}
     licensee_applicant_type_code: {description: "Licensee's applicant type, as filed; I is an individual."}
     service_group: {description: "Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging."}
   uls_dim_licence: *licence

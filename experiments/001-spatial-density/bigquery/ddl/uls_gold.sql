@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr.uls_dim_licence` (
   `licence_sk` STRING OPTIONS (description = "Surrogate key of one version of a licence (uls_dim_licence)."),
   `unique_system_identifier` INT64 OPTIONS (description = "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."),
   `call_sign` STRING OPTIONS (description = "Call sign of the licence."),
+  `uls_record_url` STRING OPTIONS (description = "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."),
   `source_family` STRING OPTIONS (description = "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."),
   `service_group` STRING OPTIONS (description = "Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging."),
   `radio_service_code` STRING OPTIONS (description = "Two-letter FCC radio service code of the licence."),

@@ -126,7 +126,7 @@ def excluded_zip(snap: date) -> dict[str, str]:
 
 def nsde() -> str:
     header = ["Item Code", "NDC11", "Proprietary Name", "Product Type", "Marketing Category",
-              "Application Number or Citation", "Dosage Form", "Marketing Start Date", "Marketing End Date",
+              "Application Number or Monograph ID", "Dosage Form", "Marketing Start Date", "Marketing End Date",
               "Billing Unit", "Inactivation Date", "Reactivation Date"]
     rows = [
         ["0999-0101-30", "00999010130", "Examplol", "HUMAN PRESCRIPTION DRUG", "ANDA", "ANDA299001", "TABLET",
@@ -200,18 +200,23 @@ def nadac(snap: date) -> str:
 
 
 def asp_payment_limit() -> str:
-    preamble = ["October 2026 ASP Pricing File (made-up sample)", "Payment allowance limits for Medicare Part B drugs", ""]
-    header = ["HCPCS Code", "Short Description", "HCPCS Code Dosage", "Payment Limit", "Vaccine AWP%",
-              "Vaccine Limit", "Blood AWP%", "Blood Limit", "Clotting Factor", "Notes"]
-    rows = [["J9990", "Fictimab injection", "10 MG", "12.345", "", "", "", "", "", ""],
-            ["Q9990", "Examplol oral", "1 MG", "0.250", "", "", "", "", "", ""],
-            ["90999", "A CPT-coded line", "1 ML", "99.000", "", "", "", "", "", ""]]  # withheld
+    # Laid out like CMS's section 508 CSV: title and note lines, rows of bare commas, and two
+    # trailing columns with no header.
+    preamble = ["Payment Allowance Limits for Medicare Part B Drugs (made-up sample),,,,,,,,,,,,", ",,,,,,,,,,,,",
+                '"Effective October 1, 2026 through December 31, 2026",,,,,,,,,,,,', ",,,,,,,,,,,,",
+                "Note 1: Made up.,,,,,,,,,,,,", ",,,,,,,,,,,,"]
+    header = ["HCPCS Code", "Short Description", "HCPCS Code Dosage", "Payment Limit", "Co-insurance Percentage",
+              "Vaccine AWP%", "Vaccine Limit", "Blood AWP%", "Blood limit", "Clotting Factor", "Notes", "", ""]
+    rows = [["J9990", "Fictimab injection", "10 MG", "12.345", "20.000", "", "", "", "", "", "", "", ""],
+            ["Q9990", "Examplol oral", "1 MG", "0.250", "20.000", "", "", "", "", "", "", "", ""],
+            ["90999", "A CPT-coded line", "1 ML", "99.000", "20.000", "", "", "", "", "", "", "", ""],  # withheld
+            [""] * 13]
     return _csv(header, rows, preamble)
 
 
 def asp_ndc_hcpcs() -> str:
-    preamble = ["October 2026 ASP NDC-HCPCS Crosswalk (made-up sample)"]
-    header = ["2026 CODE", "Short Description", "LABELER NAME", "Drug Name", "NDC2", "HCPCS dosage",
+    preamble = ["October 2026 ASP NDC - HCPCS Crosswalk (made-up sample),,,,,,,,,", ",,,,,,,,,"]
+    header = ["_2026_CODE", "Short Description", "LABELER NAME", "Drug Name", "NDC2", "HCPCS dosage",
               "PKG SIZE", "PKG QTY", "BILLUNITS", "BILLUNITSPKG"]
     rows = [["J9990", "Fictimab injection", "FICTION BIO INC", "FICTIMAB", "54321-0012-01", "10 MG", "1", "1",
              "10", "10"],
@@ -234,7 +239,8 @@ def mdrp_product() -> str:
              "30", "01/15/2020", "01/15/2020", "AB", "EXAMPLOL HCL", "N", "N", "01/15/2020", "", "02",
              "ANDA299001", "", "N"],  # older quarter: superseded
             ["2026", "3", "FICTION BIO INC", "54321001201", "54321", "0012", "01", "S", "2", "", "ML", "1",
-             "06/01/2023", "06/01/2023", "", "FICTIMAB", "N", "N", "06/01/2023", "", "07", "BLA299003", "", "N"]]
+             "06/01/2023", "06/01/2023", "", "FICTIMAB", "N", "N", "06/01/2023", "", "07", "BLA299003",
+             "03/04/2015 12:00:00 AM", "N"]]  # CMS writes some dates with a time
     return _csv(header, rows)
 
 

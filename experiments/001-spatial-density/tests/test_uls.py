@@ -114,6 +114,33 @@ def test_asr_number_normalised_to_seven_digits():
         assert got == want, raw
 
 
+def test_not_applicable_tower_numbers_are_null_and_not_rejected(sql):
+    con = duckdb.connect()
+    expr = silver.NOT_APPLICABLE.format(col="x")
+    cases = {"N/A": True, "NA": True, "n/a": True, " N / A ": True, "N.A.": True,
+             "12345678": False, "1000001": False, "NAB": False, "": False}
+    for raw, want in cases.items():
+        assert con.execute(f"select {expr} from (select ?::varchar as x)", [raw]).fetchone()[0] is want, raw
+    rows = sql(f"select tower_registration_number, asr_registration_number from '$silver/uls_lo/{LAST}/data.parquet' "
+               "where unique_system_identifier = 5002 and location_number = 1")
+    assert rows == [(None, None)]
+    assert sql(f"select count(*) from '$silver/uls_rejects/{LAST}/data.parquet' "
+               "where column_name = 'tower_registration_number'")[0][0] == 0
+
+
+def test_timestamps_with_fractional_seconds_parse(sql):
+    con = duckdb.connect()
+    expr = silver.typed_expr(next(f for f in LAYOUTS["EM"] if f.name == "status_date"))
+    for raw in ("2006-06-23 14:59:05.186", "2025-01-18 15:08:05.373", "2006-06-23 14:59:05",
+                "06/23/2006 14:59:05.1", "06/23/2006"):
+        assert con.execute(f"select {expr} from (select ?::varchar as status_date)", [raw]).fetchone()[0], raw
+    rows = sql(f"select cast(status_date as varchar) from '$silver/uls_em/{LAST}/data.parquet' "
+               "where unique_system_identifier = 5001")
+    assert rows == [("2006-06-23 14:59:05.186",)]
+    assert sql(f"select count(*) from '$silver/uls_rejects/{LAST}/data.parquet' "
+               "where column_name = 'status_date'")[0][0] == 0
+
+
 def test_scd2_tracks_a_turned_antenna_and_a_cancelled_licence(sql):
     rows = sql("select azimuth, valid_from, valid_to from '$silver/uls_antenna_history_scd2.parquet' "
                "where unique_system_identifier = 5001 and location_number = 1 order by valid_from")
@@ -166,10 +193,32 @@ def test_renderer_packs_active_beams_linked_to_towers(root):
     beams = rdata.pack_beams(ants, paths, towers, "test")
     calls = set(beams["ant"]["call"])
     assert "KCCC003" not in calls  # cancelled licence
+    # every antenna belongs to exactly one structure or one licence site
+    assert all((t >= 0) != (s >= 0) for t, s in zip(beams["ant"]["tower"], beams["ant"]["site"]))
     reg = {towers["reg"][t] for t in beams["ant"]["tower"] if t >= 0}
     assert reg == {"1000001", "1000002"}
+    off = sum(t < 0 for t in beams["ant"]["tower"])
+    assert beams["meta"]["antennas_not_on_a_structure"] == off
+    assert beams["meta"]["sites"] == len(beams["sites"]["lat"]) == len({s for s in beams["ant"]["site"] if s >= 0})
     assert beams["path"]["tower"] == [towers["reg"].index("1000001"), towers["reg"].index("1000002")]
     assert beams["dict"]["svc"][beams["ant"]["svc"][0]] == "Microwave (MG)"
+
+
+
+def test_licences_link_to_their_fcc_record(root, sql):
+    from fccasr.uls.gold import ULS_RECORD_URL
+
+    assert ULS_RECORD_URL == "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey="
+    rows = sql("select unique_system_identifier, uls_record_url from '$gold/uls_dim_licence.parquet'")
+    assert rows and all(url == f"{ULS_RECORD_URL}{usi}" for usi, url in rows)
+    towers = rdata.pack_towers(rdata.towers_from_parquet(root / "gold"), None, "test")
+    ants, paths = rdata.beams_from_parquet(pipeline.paths(root)["gold"])
+    beams = rdata.pack_beams(ants, paths, towers, "test")
+    assert beams["meta"]["uls_record_url"] == ULS_RECORD_URL
+    for kind in ("ant", "path"):
+        assert len(beams[kind]["usi"]) == len(beams[kind]["call"])
+    known = dict(sql("select call_sign, unique_system_identifier from '$gold/uls_dim_licence.parquet'"))
+    assert all(known[c] == u for c, u in zip(beams["ant"]["call"], beams["ant"]["usi"]))
 
 
 def test_beam_views():
@@ -177,6 +226,8 @@ def test_beam_views():
     assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1
     wedge = views.beam_wedge_view_sql("p")
     assert "v_beam_wedge" in wedge and "st_makepolygon" in wedge and "license_status = 'A'" in wedge
+    # BigQuery has no radians() or degrees().
+    assert "radians(" not in wedge and "degrees(" not in wedge
     assert "beamwidth < 360" in wedge and "not coverage" in wedge.lower()
     assert "st_makeline" in views.microwave_path_view_sql("p")
 
@@ -203,3 +254,27 @@ def test_every_derived_and_gold_column_is_described_and_private_fields_marked():
     gold_sql = (EXP / "bigquery" / "ddl" / "uls_gold.sql").read_text()
     assert set(re.findall(r"fcc_asr\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
     assert not re.search(r"`(email|phone|street_address|sex|convicted)`", (EXP / "bigquery/ddl/uls_silver.sql").read_text())
+
+
+def test_frequency_records_told_apart_by_sequence_number_are_all_kept():
+    con = duckdb.connect()
+    con.sql("""create table fr as select * from (values
+        (1, 1, 1, 6000.0, 1, 'micro', 1), (1, 1, 1, 6000.0, 2, 'micro', 2),
+        (1, 1, 1, 6000.0, null, 'micro', 3), (1, 1, 1, 6000.0, 2, 'micro', 4))
+        t(unique_system_identifier, location_number, antenna_number, frequency_assigned, freq_seq_id,
+          source_family, _line_number)""")
+    spec, report = silver.FREQUENCY, {}
+    key = ", ".join(spec.key)
+    view = silver._dedup(con, "fr", spec.key, key, report, spec.name, spec.nullable_key)
+    assert con.sql(f"select freq_seq_id from {view} order by freq_seq_id nulls last").fetchall() == [(1,), (2,), (None,)]
+    assert report["uls_frequency_duplicate_keys"] == 1  # only the repeated sequence number 2
+
+
+def test_history_written_with_an_older_key_is_refused(tmp_path):
+    import pyarrow as pa
+
+    from fccasr import scd2
+    old = tmp_path / "uls_frequency_history_scd2.parquet"
+    pq.write_table(pa.table({"unique_system_identifier": [1]}), old)
+    with pytest.raises(ValueError, match="freq_seq_id"):
+        scd2.merge_file(duckdb.connect(), silver.FREQUENCY, "s", old, LAST)

@@ -57,6 +57,15 @@ def test_owner_move_opens_a_version_but_a_contact_change_does_not(q):
                 where registration_number = '1000001' and history_source = 'observed'""") == [(1,)]
 
 
+def test_owner_history_withholds_names_of_individuals_and_missing_types(q):
+    rows = q("""select registration_number, entity_type_code, entity_name, first_name, last_name, city, state
+                from '$root/silver/owner_history_scd2.parquet'
+                where registration_number in ('1000002', '1000004') order by 1, valid_from""")
+    assert rows == [("1000002", "I", None, None, None, "EXAMPLEVILLE", "KS"),
+                    ("1000002", "I", None, None, None, "OTHERTOWN", "KS"),
+                    ("1000004", None, None, None, None, "EXAMPLEVILLE", "KS")]
+
+
 def test_contact_details_stay_in_bronze(built):
     bronze = pq.read_schema(built / "bronze" / "reg_en" / "2026-11-29" / "data.parquet")
     assert CONTACT <= set(bronze.names)

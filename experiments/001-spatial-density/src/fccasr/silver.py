@@ -28,7 +28,10 @@ from . import scd2
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
-TIMESTAMP_FORMATS = "['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y', '%Y-%m-%d']"
+# Fractional seconds need their own formats: strptime will not ignore a trailing
+# ".186", so "2006-06-23 14:59:05.186" failed every pattern above it (%f takes 1 to 6 digits).
+TIMESTAMP_FORMATS = ("['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y %H:%M:%S.%f', "
+                     "'%Y-%m-%d %H:%M:%S.%f', '%m/%d/%Y', '%Y-%m-%d']")
 
 # Columns kept only in bronze (private). Silver and gold are published, so these
 # never leave bronze. Applied to every entity, not only entity_type_code 'I':
@@ -53,6 +56,11 @@ STATUS = scd2.SCD2Spec(
     tracked=("status_code", "date_constructed", "date_dismantled"),
     carried=("unique_system_identifier", "application_purpose", "date_action", "date_issued"),
 )
+# An owner whose entity type is Individual, or missing, may be a person, so its name is
+# withheld from the owner history and everything built on it (gold dim_owner, BigQuery,
+# the map). The entity type, FRN, city and state stay. Decided by DHK on 2026-12-05.
+OWNER_NAME_FIELDS = ("entity_name", "first_name", "mi", "last_name", "suffix")
+NAME_WITHHELD_ENTITY_TYPES = ("I",)  # and a missing entity type
 BACKFILL_SOURCE = "backfill_application"
 # Application outcomes that did not take effect. Assumption to verify against real files.
 INEFFECTIVE_APPLICATION_STATUS = ("D", "W", "R", "P")
@@ -194,8 +202,20 @@ def build_registration(con: duckdb.DuckDBPyConnection, silver_root: Path, snap: 
     return reg
 
 
+def owner_name_withheld(alias: str) -> str:
+    """True where the owner's name is withheld: entity type Individual or not given."""
+    types = ", ".join(f"'{t}'" for t in NAME_WITHHELD_ENTITY_TYPES)
+    return f"(nullif(upper(trim({alias}.entity_type_code)), '') is null or upper(trim({alias}.entity_type_code)) in ({types}))"
+
+
+def _owner_cols(alias: str) -> str:
+    withheld = owner_name_withheld(alias)
+    return ", ".join(f"case when {withheld} then null else {alias}.{c} end as {c}" if c in OWNER_NAME_FIELDS
+                     else f"{alias}.{c}" for c in OWNER.tracked)
+
+
 def owner_snapshot(con) -> pa.Table:
-    cols = ", ".join(f"en.{c}" for c in OWNER.tracked)
+    cols = _owner_cols("en")
     return con.sql(f"""
         select r.registration_number, {cols}, r.unique_system_identifier
         from registration r join reg_en en using (unique_system_identifier)
@@ -211,7 +231,7 @@ def status_snapshot(con) -> pa.Table:
 
 def owner_events_from_applications(con) -> pa.Table:
     """Owner per effective application, dated by its action date. Unverified against real files."""
-    cols = ", ".join(f"en.{c}" for c in OWNER.tracked)
+    cols = _owner_cols("en")
     bad = ", ".join(f"'{s}'" for s in INEFFECTIVE_APPLICATION_STATUS)
     return con.sql(f"""
         select ra.registration_number, {cols}, ra.unique_system_identifier,

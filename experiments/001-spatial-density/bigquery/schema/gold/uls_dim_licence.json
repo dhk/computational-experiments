@@ -18,6 +18,12 @@
     "description": "Call sign of the licence."
   },
   {
+    "name": "uls_record_url",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."
+  },
+  {
     "name": "source_family",
     "type": "STRING",
     "mode": "NULLABLE",

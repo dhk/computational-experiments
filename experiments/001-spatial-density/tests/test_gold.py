@@ -1,5 +1,7 @@
 from datetime import date
 
+from fccasr.render import data as rdata
+
 
 def test_fact_snapshot_resolves_dimensions_as_of_each_date(q):
     rows = q("""select f.snapshot_date, s.status_code
@@ -37,3 +39,30 @@ def test_dim_date_covers_backfill_and_snapshots(q):
 def test_dim_structure_one_row_per_registration(q):
     assert q("""select count(*), count(distinct registration_number)
                 from '$root/gold/dim_structure.parquet'""") == [(4, 4)]
+
+
+def test_owner_names_withheld_for_individuals_and_missing_types(q, built):
+    rows = dict(q("""select registration_number, entity_name from '$root/gold/dim_owner.parquet'
+                     where is_current"""))
+    assert rows["1000001"] == "EXAMPLE TOWERS INC"
+    assert rows["1000002"] is None  # entity type I
+    assert rows["1000004"] is None  # entity type not given
+    assert q("""select count(*) from '$root/gold/dim_owner.parquet'
+                where (entity_type_code is null or entity_type_code = 'I') and entity_name is not null""") == [(0,)]
+    owners = {r["registration_number"]: r["owner"]
+              for r in rdata.towers_from_parquet(built / "gold").to_pylist()}
+    assert owners == {"1000001": "EXAMPLE TOWERS INC", "1000002": "Name withheld", "1000004": "Name withheld"}
+
+
+def test_structures_link_to_their_fcc_record(q, built):
+    from fccasr.gold import ASR_RECORD_URL
+
+    assert ASR_RECORD_URL == "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey="
+    rows = q("""select unique_system_identifier, asr_record_url from '$root/gold/dim_structure.parquet'""")
+    assert rows and all(url == f"{ASR_RECORD_URL}{usi}" for usi, url in rows)
+    # the map carries each structure's identifier and the base address, so a withheld owner still links out
+    towers = rdata.pack_towers(rdata.towers_from_parquet(built / "gold"), None, "test")
+    assert towers["meta"]["asr_record_url"] == ASR_RECORD_URL
+    usi = dict(rows)
+    assert len(towers["usi"]) == len(towers["reg"]) and all(isinstance(u, int) for u in towers["usi"])
+    assert {towers["meta"]["asr_record_url"] + str(u) for u in towers["usi"]} <= {usi[u] for u in towers["usi"]}

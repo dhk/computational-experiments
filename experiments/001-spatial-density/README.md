@@ -2,7 +2,7 @@
 
 Research specification: [Open Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3). Tracking issue: #2.
 
-This directory currently holds the data pipeline for the experiment's point corpus, the FCC Antenna Structure Registration (ASR) database. The density experiment itself comes next.
+This directory holds the data pipeline for the experiment's point corpus, the FCC Antenna Structure Registration (ASR) database, and the density methods compared on it.
 
 ## Data pipeline
 
@@ -25,6 +25,29 @@ uv run fccasr build <snapshot-date>
 `acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date>`; use the files' own date (`curl -R` keeps it), not the download date.
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
+
+On lobster, start each session with `source /home/dhk/src/ce-publish/scripts/lobster-sync.sh` ([`scripts/lobster-sync.sh`](../../scripts/lobster-sync.sh)). It needs `$D` set to the data folder, refuses to run over uncommitted changes, fetches and detaches at `origin/main` (main itself is checked out in another worktree), runs `uv sync --extra dev --extra density`, and leaves you in this folder with the commit it is on.
+
+## Grid overlays and comparators
+
+The reference method and its comparators, as the specification defines them: overlapping square windows 100, 10 and 3 miles wide at half-width stride (twelve memberships per point), plain grids at the same widths, native H3 cells, H3 k=1 neighbourhoods, and K-means and MiniBatch K-means. All are built on the contiguous-US corpus; the squares run north–south and east–west and are exactly their width tall on the ground, and the common objective and K-means work in an equal-area plane (EPSG:5070, miles). Incremental counts are checked against a full recount under a simulated update stream, and every method is scored on a common fixed-area objective. Choices and definitions: [`docs/design/001-grid-overlays.md`](docs/design/001-grid-overlays.md).
+
+```
+uv sync --extra dev --extra density
+uv run fccasr density                          # from local gold Parquet; writes results/<snapshot>/grid-overlays.{md,json}
+uv run fccasr density --source bigquery        # from the published fcc_asr dataset
+uv run fccasr density --source pack --pack towers.json   # from the published map's data
+uv run fccasr density --squares plane         # the first run's squares on the Albers plane (2026-11-29 results)
+uv run fccasr density-bq                       # print the bq commands that load the grid cells; --execute runs them
+```
+
+`density` also writes every grid's cells to `data/density/<snapshot>/`:
+
+- `grid_cells.parquet`: one row per occupied cell of all 15 layouts, with its count, rank, centre, area and outline as WKT. `density-bq` loads it as `fcc_asr.exp001_grid_cells` and creates the view `fcc_asr.v_grid_cells`, which turns the outline into a GEOGRAPHY for Data Studio and GIS tools.
+- `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map, with an opacity slider and a minimum count per cell. Counts cover every structure in the contiguous US, not the map's filters.
+- `grids/<layout>.json`: every occupied cell of the six square layouts, for the map's "Every cell" option, loaded only when it is ticked.
+
+First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md), with squares on the Albers plane (rerun `fccasr density` for north-up squares). Run from gold Parquet on lobster; its timings are not the controlled benchmark the specification calls for.
 
 ## Renderers
 
@@ -50,7 +73,9 @@ uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single com
 
 One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
 
-`render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+`render` writes `data/site/`: `index.html`, `towers.json`, a US states outline, and the licence data as `beams/index.json` (per-structure antenna and path counts) plus one file per 1° tile under `beams/t/`. Zoomed out, the page draws structure counts per area; from zoom 7 it draws each structure, and from zoom 8 it fetches only the tiles in view and draws their beams and microwave paths. Licences whose location cites no ASR structure (rooftops, short poles: most of them) are grouped by filed position into licence sites under `beams/s/`; the page draws them as a layer of their own, off by default, counted per area zoomed out and as rings with their beams from zoom 8. The structure filters do not apply to them, since the licence records hold no owner, type or height for the structure. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+
+An optional **Background map** (streets from OpenStreetMap, terrain from USGS The National Map's shaded relief) is off by default; with it off the page requests no tiles. Sources, licences and the reasons for these two are in [docs/basemaps.md](docs/basemaps.md); the sources are one constant, `BASEMAPS`, in `index.html`.
 
 The filters combine: owner, status, structure type (grouped into towers, tower arrays, poles and masts, on buildings, and other structures), height, state, a radius round an address, and an area drawn on the map. Address search sends the typed text, and nothing else, to OpenStreetMap's [Nominatim](https://nominatim.org/) geocoder, whose [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows searches a person triggers at up to one a second with attribution; the page waits a second between searches and caches answers. The geocoder is one constant, `GEOCODER`, in `index.html`, so it can be swapped.
 

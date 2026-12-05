@@ -111,3 +111,10 @@ def test_only_rxnorms_own_rows_reach_silver_and_gold(q, built):
         hits = q(f"select count(*) from (select * from '{f}') t where t::varchar like '%88888888888%' "
                  f"or t::varchar like '%SPL-ONLY NAME%'")
         assert hits == [(0,)], f
+
+
+def test_mdrp_dates_with_a_time_parse(q):
+    assert q("select reactivation_date::varchar from '$root/silver/mdrp_product/2026-11-22/data.parquet' "
+             "where ndc11 = '54321001201'") == [("2015-03-04",)]
+    assert q("select count(*) from '$root/silver/rejects/2026-11-22/data.parquet' "
+             "where source_table = 'cms_mdrp_product' and reason = 'bad_date'") == [(0,)]

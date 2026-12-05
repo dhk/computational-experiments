@@ -97,7 +97,8 @@ def test_demo_is_marked_synthetic_and_deterministic():
     assert b["meta"]["synthetic"] is True
     n = len(b["ant"]["az"])
     assert n and all(len(v) == n for v in b["ant"].values())
-    assert all(0 <= t < t1["meta"]["count"] for t in b["ant"]["tower"])
+    assert all(0 <= t < t1["meta"]["count"] or s >= 0 for t, s in zip(b["ant"]["tower"], b["ant"]["site"]))
+    assert b["meta"]["sites"] == len(b["sites"]["lat"]) > 0
     m = len(b["path"]["lat0"])
     assert all(len(v) == m for v in b["path"].values())
 
@@ -105,8 +106,8 @@ def test_demo_is_marked_synthetic_and_deterministic():
 def test_write_site(tmp_path, gold):
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     paths = site.write_site(tmp_path / "site", towers, data.empty_beams())
-    names = {p.name for p in paths}
-    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams.json"}
+    names = {str(p.relative_to(tmp_path / "site")) for p in paths}
+    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams/index.json"}
     html = (tmp_path / "site" / "index.html").read_text()
     assert "towers.json" in html and "deck.gl@9.4.1" in html
     assert json.loads((tmp_path / "site" / "towers.json").read_text())["meta"]["count"] == towers["meta"]["count"]
@@ -162,3 +163,60 @@ def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
     tree = subprocess.run(["git", "--git-dir", str(remote), "ls-tree", "--name-only", "gh-pages"],
                           check=True, capture_output=True, text=True).stdout.split()
     assert "CNAME" in tree and "index.html" in tree
+
+
+def test_background_map_is_off_by_default(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    html = (tmp_path / "site" / "index.html").read_text()
+    # the first option is selected by default, and it must be None so the page loads no tiles until asked
+    assert '<select id="bg"><option value="">None</option>' in html
+    assert "tile.openstreetmap.org" in html and "USGSShadedReliefOnly" in html
+    assert '<div id="bgAttrib" hidden>' in html
+
+
+def test_beams_split_into_tiles_by_structure(tmp_path):
+    t = demo.towers(n=400)
+    towers = data.pack_towers(t, demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    beams = demo.beams(towers)
+    site.write_site(tmp_path, towers, beams)
+    index = json.loads((tmp_path / "beams" / "index.json").read_text())
+    assert len(index["na"]) == len(towers["reg"]) == len(index["np"])
+    assert index["meta"]["antennas"] == sum(t >= 0 for t in beams["ant"]["tower"])
+    seen_a = seen_p = 0
+    for key in index["tiles"]:
+        tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
+        for kind in ("ant", "path"):
+            cols = tile[kind]
+            assert len({len(v) for v in cols.values()}) == 1
+            for tw in cols["tower"]:
+                assert site.tile_key(towers["lat"][tw], towers["lon"][tw]) == key
+        seen_a += len(tile["ant"]["tower"])
+        seen_p += len(tile["path"]["tower"])
+    assert seen_a == sum(index["na"]) and seen_p == sum(index["np"])
+    assert not (tmp_path / "beams.json").exists()
+
+
+def test_licence_sites_go_in_their_own_tiles(tmp_path):
+    t = demo.towers(n=400)
+    towers = data.pack_towers(t, demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    beams = demo.beams(towers)
+    site.write_site(tmp_path, towers, beams)
+    index = json.loads((tmp_path / "beams" / "index.json").read_text())
+    summary = index["site_tiles"]
+    assert summary and index["meta"]["sites"] == len(beams["sites"]["lat"]) == sum(v[0] for v in summary.values())
+    assert index["meta"]["site_antennas"] == sum(t < 0 for t in beams["ant"]["tower"])
+    assert index["meta"]["site_paths"] == sum(t < 0 for t in beams["path"]["tower"]) > 0
+    for key, (n_sites, n_ant, n_path, mlat, mlon) in summary.items():
+        tile = json.loads((tmp_path / "beams" / "s" / f"{key}.json").read_text())
+        S = tile["sites"]
+        assert len(S["lat"]) == n_sites and len(tile["ant"]["site"]) == n_ant and len(tile["path"]["site"]) == n_path
+        assert all(site.tile_key(la, lo) == key for la, lo in zip(S["lat"], S["lon"]))
+        assert all(0 <= j < n_sites for j in tile["ant"]["site"] + tile["path"]["site"])
+        # site rows take their position from their site, so they carry none of their own
+        assert not {"lat", "lon", "tower"} & set(tile["ant"]) and not {"lat0", "lon0"} & set(tile["path"])
+        assert site.tile_key(mlat, mlon) == key
+    # structure tiles carry no site rows
+    for key in index["tiles"]:
+        tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
+        assert "site" not in tile["ant"] and all(tw >= 0 for tw in tile["ant"]["tower"])

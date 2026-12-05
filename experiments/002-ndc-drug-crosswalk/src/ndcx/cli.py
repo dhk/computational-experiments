@@ -54,6 +54,12 @@ def main(argv=None) -> None:
     l.add_argument("--layers", default="bronze,silver,gold")
     l.add_argument("--execute", action="store_true")
 
+    sy = sub.add_parser("bq-sync", help="compare every BigQuery table with the repo's definitions and print "
+                        "(or with --execute apply) only the differences: missing tables, new columns, descriptions")
+    sy.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    sy.add_argument("--layers", default="bronze,silver,gold")
+    sy.add_argument("--execute", action="store_true")
+
     ds = sub.add_parser("datasets", help="print (or with --execute run) bq commands that set each dataset's "
                         "description and licence note; --create makes the datasets")
     ds.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
@@ -97,8 +103,17 @@ def main(argv=None) -> None:
             for p in bigquery.write_ddl(args.out, args.project):
                 print(p)
     elif args.cmd == "bq-load":
-        bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project,
-                                            tuple(args.layers.split(","))), execute=args.execute)
+        layers = tuple(args.layers.split(","))
+        bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project, layers), execute=args.execute)
+        if args.execute:
+            # A load with --replace can reset a table's schema, so put the definitions back.
+            bigquery.sync(HERE / "bigquery" / "schemas", HERE / "bigquery" / "ddl", args.project, execute=True,
+                          layers=layers)
+        else:
+            print("# with --execute, bq-sync then reapplies column descriptions to the loaded tables")
+    elif args.cmd == "bq-sync":
+        bigquery.sync(HERE / "bigquery" / "schemas", HERE / "bigquery" / "ddl", args.project,
+                      execute=args.execute, layers=tuple(args.layers.split(",")))
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
     elif args.cmd == "bq-public":

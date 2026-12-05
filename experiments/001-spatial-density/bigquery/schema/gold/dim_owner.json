@@ -21,7 +21,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Owner's name (organisation, or person when the owner is an individual)."
+    "description": "Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it."
   },
   {
     "name": "entity_type_code",

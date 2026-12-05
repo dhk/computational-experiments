@@ -40,7 +40,7 @@ _MACROS = """
 create or replace macro pstr(s) as nullif(trim(s), '');
 create or replace macro pdate(s) as cast(try_strptime(nullif(trim(s), ''),
     ['%Y%m%d', '%Y-%m-%d', '%m/%d/%Y', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S',
-     '%Y-%m-%dT%H:%M:%S.%f']) as date);
+     '%Y-%m-%dT%H:%M:%S.%f', '%m/%d/%Y %I:%M:%S %p']) as date);
 create or replace macro pnum(s) as try_cast(replace(replace(nullif(trim(s), ''), ',', ''), '$', '') as double);
 create or replace macro pdec(s) as try_cast(replace(replace(nullif(trim(s), ''), ',', ''), '$', '') as decimal(18, 5));
 create or replace macro pbool(s) as case
@@ -539,6 +539,7 @@ class Silver:
                 select code as hcpcs_code, eq as effective_quarter, pstr(short_description) as short_description,
                        pstr(hcpcs_code_dosage) as hcpcs_code_dosage,
                        try_cast(pnum(payment_limit) as decimal(18, 3)) as payment_limit,
+                       try_cast(pnum(co_insurance_percentage) as decimal(9, 3)) as co_insurance_percentage,
                        date '{snap}' as snapshot_date
                 from asp_typed where regexp_full_match(coalesce(code, ''), '{LEVEL_II}')
                 qualify row_number() over (partition by code, eq order by _line_number) = 1

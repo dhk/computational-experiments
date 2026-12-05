@@ -96,6 +96,31 @@ def main(argv=None) -> None:
                     help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
     vw.add_argument("--execute", action="store_true")
 
+    dn = sub.add_parser("density", help="build the overlapping windows and every comparator on the corpus, "
+                        "replay an update stream and score them (needs: uv sync --extra density)")
+    dn.add_argument("--source", choices=("parquet", "bigquery", "pack"), default="parquet",
+                    help="gold Parquet under --data (default), BigQuery, or a towers.json from render/publish")
+    dn.add_argument("--pack", type=Path, help="towers.json path, with --source pack")
+    dn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    dn.add_argument("--dataset", default="fcc_asr")
+    dn.add_argument("--snapshot-date", type=date.fromisoformat)
+    dn.add_argument("--out", type=Path, help="results folder (default: results/<snapshot-date>)")
+    dn.add_argument("--seed", type=int, default=1)
+    dn.add_argument("--stream-ops", type=int, default=20000)
+    dn.add_argument("--k", default=None, help="comma-separated K-means k values (default: the sweep in clusters.py)")
+    dn.add_argument("--full-kmeans-max-k", type=int, default=3000,
+                    help="largest k for full K-means; MiniBatch runs every k (default: %(default)s)")
+    dn.add_argument("--squares", choices=("north-up", "plane"), default="north-up",
+                    help="north-up cells along meridians and parallels (default), or the first run's squares "
+                         "on the Albers plane, to reproduce the 2026-11-29 results")
+
+    dq = sub.add_parser("density-bq", help="print (or with --execute run) the bq commands that load the grid "
+                        "cells written by `density` and create the v_grid_cells view")
+    dq.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest density output")
+    dq.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    dq.add_argument("--dataset", default="fcc_asr")
+    dq.add_argument("--execute", action="store_true")
+
     # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
     ua = sub.add_parser("uls-acquire", help="download the complete FCC ULS licence zips into uls/raw/<date>/")
     ua.add_argument("--snapshot-date", type=date.fromisoformat)
@@ -161,10 +186,12 @@ def main(argv=None) -> None:
         from .render import site
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
-        for p in site.write_site(out, towers, beams):
+        grids, grid_cells = _grids_for(args, towers)
+        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells):
             print(p)
-        print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
-              f"{len(beams['path']['lat0'])} microwave paths")
+        print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
+              f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
+        _print_left_out(beams)
         if args.serve:
             site.serve(out, args.serve)
     elif args.cmd == "publish":
@@ -172,6 +199,13 @@ def main(argv=None) -> None:
     elif args.cmd == "views":
         from .render import views
         bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)
+    elif args.cmd == "density":
+        _density(args)
+    elif args.cmd == "density-bq":
+        from .density import export
+        root = args.data / "density"
+        d = root / args.snapshot_date.isoformat() if args.snapshot_date else export.latest_dir(root)
+        bigquery.run(export.bq_commands(d / "grid_cells.parquet", args.project, args.dataset), execute=args.execute)
     elif args.cmd.startswith("uls-"):
         _uls(args)
     elif args.cmd == "bq-public":
@@ -212,6 +246,49 @@ if __name__ == "__main__":
     main()
 
 
+def _density(args) -> None:
+    from .density import clusters, corpus, run
+    c = corpus.load(args.source, data_root=args.data, pack=args.pack, project_id=args.project,
+                    dataset=args.dataset, snapshot_date=args.snapshot_date)
+    out = args.out or HERE / "results" / (c.snapshot_date or "undated")
+    ks = tuple(int(k) for k in args.k.split(",")) if args.k else clusters.K_SWEEP
+    grids_dir = args.data / "density" / (c.snapshot_date or "undated")
+    r = run.run(c, out, seed=args.seed, stream_ops=args.stream_ops, k_sweep=ks,
+                full_kmeans_max_k=args.full_kmeans_max_k, data_dir=grids_dir,
+                frame="plane" if args.squares == "plane" else "geo")
+    print(f"{r['corpus']['points']:,} points, {r['total_seconds']:.0f} s; wrote {out}/grid-overlays.md and .json")
+    e = r["exports"]
+    print(f"grids: {grids_dir}/grid_cells.parquet ({e['grid_cells.parquet']['rows']:,} cells), "
+          f"grids.json for the map ({e['grids.json']['bytes'] / 1048576:.1f} MB) and every cell of "
+          f"{len(e['grids/']['layers'])} layers in grids/ ({e['grids/']['bytes'] / 1048576:.1f} MB); "
+          "`fccasr render` picks it up, `fccasr density-bq` loads the cells to BigQuery")
+
+
+def _grids_for(args, towers: dict) -> tuple[dict | None, dict]:
+    """The density grid layer for this snapshot, and every cell of its north-up square layers: from a
+    local `fccasr density` run if there is one, otherwise the copy committed under results/<snapshot>/."""
+    from .density import export
+    snap = towers["meta"].get("snapshot_date")
+    if towers["meta"].get("synthetic") or not snap:
+        return None, {}
+    for p in (args.data / "density" / snap / "grids.json", HERE / "results" / snap / "grids.json"):
+        if p.exists():
+            grids = json.loads(p.read_text())
+            cells = export.read_all_cells(p.parent / "grids")
+            note = "" if grids.get("meta", {}).get("squares") else \
+                " (squares on the Albers plane, drawn tilted; rerun `fccasr density` for north-up squares)"
+            print(f"grid layer: {p}, all cells for {len(cells)} layers{note}")
+            return grids, cells
+    return None, {}
+
+
+def _print_left_out(beams: dict) -> None:
+    m = beams.get("meta", {})
+    a, p = m.get("antennas_not_on_a_structure", 0), m.get("paths_not_on_a_structure", 0)
+    if a or p:
+        print(f"not on an ASR structure, drawn as {m.get('sites', 0)} licence sites: {a} antennas, {p} microwave paths")
+
+
 def _render_data(args) -> tuple[dict, dict]:
     """The towers and beams payloads for ``render`` and ``publish``."""
     from .render import data as rdata
@@ -250,12 +327,14 @@ def _publish(args) -> None:
     domain = args.domain or None
     canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
     site_dir, pages_dir = args.data / "site", args.data / "pages"
-    site.write_site(site_dir, towers, beams, canonical=canonical)
+    grids, grid_cells = _grids_for(args, towers)
+    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells)
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")
-    print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
-          f"{len(beams['path']['lat0'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
+    print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
+          f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
+    _print_left_out(beams)
     errors, warnings = publish.check_sizes(files)
     for w in warnings:
         print("warning:", w)

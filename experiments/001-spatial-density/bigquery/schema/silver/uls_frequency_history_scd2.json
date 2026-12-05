@@ -30,6 +30,12 @@
     "description": "Assigned frequency, in MHz."
   },
   {
+    "name": "freq_seq_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Sequence number of the frequency record"
+  },
+  {
     "name": "frequency_upper_band",
     "type": "NUMERIC",
     "mode": "NULLABLE",
