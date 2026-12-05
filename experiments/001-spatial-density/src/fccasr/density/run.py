@@ -75,10 +75,13 @@ def _layout_widths(layout) -> list[float]:
 
 
 def _centers(layout, keys: list[int]) -> tuple[np.ndarray, np.ndarray]:
-    if isinstance(layout, windows.SquareLayout):
+    """Candidate centres on the plane, where the common objective scores them."""
+    if isinstance(layout, windows.SquareLayout) and layout.frame == "plane":
         c = np.array([layout.center(k) for k in keys]) if keys else np.zeros((0, 2))
         return c[:, 0], c[:, 1]
-    ll = np.array([layout.center_latlng(k) for k in keys])
+    if isinstance(layout, windows.SquareLayout):
+        return corpus_mod.project(*layout.centers_latlng(keys))
+    ll = np.array([layout.center_latlng(k) for k in keys]) if keys else np.zeros((0, 2))
     return corpus_mod.project(ll[:, 0], ll[:, 1])
 
 
@@ -108,21 +111,27 @@ def build_layouts(c, layouts) -> tuple[list[dict], dict]:
     return rows, counts_by
 
 
-def top_windows(c, counts_by, n: int = 10) -> dict:
+def top_windows(c, counts_by, n: int = 10, frame: str = "geo") -> dict:
     """The densest overlapping windows at each scale, located, for reading the results."""
     out = {}
     states = np.array(c.state)
     for w in windows.SCALES_MI:
-        lay = windows.SquareLayout(w, True)
+        lay = windows.SquareLayout(w, True, frame)
         rows = []
         for key, cnt in windows.top(counts_by[lay.name], n):
-            x0, y0, x1, y1 = lay.bounds(key)
-            m = (c.x >= x0) & (c.x < x1) & (c.y >= y0) & (c.y < y1)
-            cx, cy = lay.center(key)
-            lat, lon = corpus_mod.unproject([cx], [cy])
+            if frame == "plane":
+                x0, y0, x1, y1 = lay.bounds(key)
+                m = (c.x >= x0) & (c.x < x1) & (c.y >= y0) & (c.y < y1)
+                cx, cy = lay.center(key)
+                lat, lon = (float(v[0]) for v in corpus_mod.unproject([cx], [cy]))
+                where = {"bounds_mi": [x0, y0, x1, y1]}
+            else:
+                m = lay.contains(key, c.lat, c.lon)
+                lat, lon = lay.center_latlng(key)
+                where = {"bounds_deg": [round(v, 5) for v in lay.bounds_latlng(key)]}  # S, W, N, E
             st = Counter(states[m].tolist()).most_common(2)
-            rows.append({"count": cnt, "center_lat": round(float(lat[0]), 4), "center_lon": round(float(lon[0]), 4),
-                         "states": [s for s, _ in st], "bounds_mi": [x0, y0, x1, y1]})
+            rows.append({"count": cnt, "center_lat": round(lat, 4), "center_lon": round(lon, 4),
+                         "states": [s for s, _ in st], **where})
         out[f"{w:g}"] = rows
     return out
 
@@ -228,20 +237,20 @@ def replay(c, layouts, ops) -> list[dict]:
     return rows
 
 
-def replay_reference_bounds(c, ops) -> dict:
+def replay_reference_bounds(c, ops, frame: str = "geo") -> dict:
     """The specification's bounds on the three overlapping scales together: 12 per insert or
     delete, at most 24 per relocation."""
-    idx = windows.IncrementalCounts([windows.SquareLayout(w, True) for w in windows.SCALES_MI])
-    idx.bulk_load(c.ids, c.x, c.y)
+    idx = windows.IncrementalCounts([windows.SquareLayout(w, True, frame) for w in windows.SCALES_MI])
+    idx.bulk_load(c.ids, c.x, c.y, c.lat, c.lon)
     per = {"insert": [], "delete": [], "relocate": []}
     for op in ops:
         before = idx.adjustments
         if op[0] == "insert":
-            idx.insert(op[1], op[2], op[3])
+            idx.insert(op[1], *op[2:])
         elif op[0] == "delete":
             idx.delete(op[1])
         else:
-            idx.relocate(op[1], op[2], op[3])
+            idx.relocate(op[1], *op[2:])
         per[op[0]].append(idx.adjustments - before)
     return {"matches_full_recount": idx.recount() == idx.counts,
             **{k: {"min": min(v), "max": max(v), "mean": statistics.fmean(v)} for k, v in per.items() if v}}
@@ -271,16 +280,24 @@ def evaluate_all(c, layouts, counts_by, fits) -> dict:
     return out
 
 
+SQUARES = {"geo": "north-up: rows of meridian arc on GRS80, columns of longitude scaled to each row's "
+                  "middle parallel, from 96W",
+           "plane": "squares on the EPSG:5070 plane, anchored at its origin"}
+
+
 def run(c, out_dir: Path, *, seed: int = 1, stream_ops: int = 20000, k_sweep=clusters.K_SWEEP,
-        full_kmeans_max_k: int = 3000, data_dir: Path | None = None) -> dict:
-    """``data_dir``, when given, receives the grids themselves (``export.write``)."""
+        full_kmeans_max_k: int = 3000, data_dir: Path | None = None, frame: str = "geo") -> dict:
+    """``data_dir``, when given, receives the grids themselves (``export.write``).
+
+    ``frame`` picks the squares: ``"geo"`` (north-up, the default) or ``"plane"`` (the first
+    implementation's Albers squares, to reproduce the 2026-11-29 results)."""
     t_start = time.perf_counter()
-    layouts = windows.square_layouts() + h3cells.h3_layouts(windows.SCALES_MI)
+    layouts = windows.square_layouts(frame=frame) + h3cells.h3_layouts(windows.SCALES_MI)
     layout_rows, counts_by = build_layouts(c, layouts)
     exports = export.write(c, layouts, counts_by, _layout_widths, data_dir) if data_dir else None
     ops = update_stream(c, stream_ops, seed)
     stream_rows = replay(c, layouts, ops)
-    bounds = replay_reference_bounds(c, ops)
+    bounds = replay_reference_bounds(c, ops, frame)
     fits = []
     for k in k_sweep:
         if k > len(c):
@@ -296,12 +313,12 @@ def run(c, out_dir: Path, *, seed: int = 1, stream_ops: int = 20000, k_sweep=clu
                    "exclusions": c.exclusions, "plane": corpus_mod.PLANE_CRS,
                    "units": "international miles", "origin": "EPSG:5070 natural origin (23N, 96W)",
                    "extent_mi": [float(c.x.min()), float(c.y.min()), float(c.x.max()), float(c.y.max())],
-                   "distortion": corpus_mod.distortion(c.lat, c.lon)},
+                   "distortion": corpus_mod.distortion(c.lat, c.lon), "squares": SQUARES[frame]},
         "settings": {"seed": seed, "stream_ops": stream_ops, "k_sweep": list(k_sweep),
                      "full_kmeans_max_k": full_kmeans_max_k, "minibatch_batch_size": clusters.BATCH_SIZE,
                      "duplicate_overlap": evaluate.DUPLICATE_OVERLAP, "top_n": list(evaluate.TOP_N)},
         "versions": _versions(), "environment": _environment(),
-        "layouts": layout_rows, "top_windows": top_windows(c, counts_by),
+        "layouts": layout_rows, "top_windows": top_windows(c, counts_by, frame=frame),
         "stream": {"kind": "simulated (deterministic seed); the corpus has one snapshot, so no observed "
                            "changes yet", "ops": Counter(op[0] for op in ops), "reference_bounds": bounds,
                    "per_layout": stream_rows},
@@ -335,6 +352,8 @@ def summary_markdown(r: dict) -> str:
          f"Corpus: {c['points']:,} structures, {c['source']}, snapshot {c['snapshot_date']}. "
          f"Plane {c['plane']} in {c['units']}, origin {c['origin']}. Generated {r['generated_at']}.", "",
          "Exclusions: " + ", ".join(f"{k} {v:,}" for k, v in c["exclusions"].items()) + ".", ""]
+    if c.get("squares"):
+        L += [f"Squares: {c['squares']}. Every method is still scored on the plane.", ""]
     d = c["distortion"]
     L += [f"Projection scale at the corpus points: meridional {d['meridional_scale']['min']:.4f} to "
           f"{d['meridional_scale']['max']:.4f}, parallel {d['parallel_scale']['min']:.4f} to "

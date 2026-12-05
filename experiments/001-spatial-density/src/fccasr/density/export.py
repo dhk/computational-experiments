@@ -4,12 +4,17 @@
 overlapping windows, the plain grids, native H3 cells and H3 neighbourhoods.
 Outlines are WKT polygons in longitude/latitude (WGS 84 order, NAD83 values;
 the two differ by about a metre). Square outlines are densified along each
-edge because a straight edge on the Albers plane is a slight curve in
-latitude/longitude.
+edge: a north-up cell's east–west edges follow parallels, which a GEOGRAPHY
+would otherwise join by a geodesic bowed towards the pole, and a straight edge
+on the Albers plane is a slight curve in latitude/longitude.
 
 ``grids.json`` is the map's copy: the densest cells of the layouts worth
 drawing, packed small, with the ten most distinct places at each layout marked
-so the map can outline them.
+so the map can outline them. North-up square layers carry each cell's row and
+column rather than its outline, with the frame's constants in ``meta.squares``,
+and the page rebuilds the outlines. Every occupied cell of those layers goes in
+``grids/<layout>.json`` for the map's all-cells view, ordered the same way, so
+the first cells and the ``top`` indexes match ``grids.json``.
 """
 
 from __future__ import annotations
@@ -32,18 +37,27 @@ def _edge_points(width: float) -> int:
     return 8 if width >= 50 else 2
 
 
+def _ring(x0, y0, x1, y1, k: int):
+    """Corner-to-corner walk round each box (columns of x0, y0, x1, y1), k points per edge, anticlockwise."""
+    t = np.arange(k) / k
+    xs = np.hstack([x0 + (x1 - x0) * t, np.repeat(x1, k, 1), x1 - (x1 - x0) * t, np.repeat(x0, k, 1)])
+    ys = np.hstack([np.repeat(y0, k, 1), y0 + (y1 - y0) * t, np.repeat(y1, k, 1), y1 - (y1 - y0) * t])
+    return xs, ys
+
+
 def square_outlines(layout: windows.SquareLayout, keys: list[int], decimals: int | None = None) -> list[list[tuple]]:
     """Each cell's outline as a closed ring of (lon, lat), densified along the edges."""
     if not keys:
         return []
     k = _edge_points(layout.width)
-    b = np.array([layout.bounds(key) for key in keys])            # n × (x0, y0, x1, y1)
-    t = np.arange(k) / k
-    x0, y0, x1, y1 = (b[:, i:i + 1] for i in range(4))
-    xs = np.hstack([x0 + (x1 - x0) * t, np.repeat(x1, k, 1), x1 - (x1 - x0) * t, np.repeat(x0, k, 1)])
-    ys = np.hstack([np.repeat(y0, k, 1), y0 + (y1 - y0) * t, np.repeat(y1, k, 1), y1 - (y1 - y0) * t])
-    lat, lon = corpus_mod.unproject(xs.ravel(), ys.ravel())
-    lat, lon = lat.reshape(xs.shape), lon.reshape(xs.shape)
+    if layout.frame == "geo":
+        s_, w_, n_, e_ = (v[:, None] for v in layout.bounds_latlng_many(keys))
+        lon, lat = _ring(w_, s_, e_, n_, k)
+    else:
+        b = np.array([layout.bounds(key) for key in keys])         # n × (x0, y0, x1, y1)
+        xs, ys = _ring(*(b[:, i:i + 1] for i in range(4)), k)
+        lat, lon = corpus_mod.unproject(xs.ravel(), ys.ravel())
+        lat, lon = lat.reshape(xs.shape), lon.reshape(xs.shape)
     if decimals is not None:
         lat, lon = np.round(lat, decimals), np.round(lon, decimals)
     rings = []
@@ -75,7 +89,11 @@ def outlines(layout, keys, decimals=None):
 
 
 def centers_latlng(layout, keys) -> tuple[np.ndarray, np.ndarray]:
+    if not len(keys):
+        return np.zeros(0), np.zeros(0)
     if isinstance(layout, windows.SquareLayout):
+        if layout.frame == "geo":
+            return layout.centers_latlng(keys)
         c = np.array([layout.center(k) for k in keys])
         return corpus_mod.unproject(c[:, 0], c[:, 1])
     ll = np.array([layout.center_latlng(k) for k in keys])
@@ -149,27 +167,51 @@ def map_layers(layouts, widths_of) -> list:
     return keep
 
 
+def _north_up(lay) -> bool:
+    return isinstance(lay, windows.SquareLayout) and lay.frame == "geo"
+
+
+def _rows_cols(keys) -> tuple[list[int], list[int]]:
+    ij = [windows.unpack(k) for k in keys]
+    return [i for i, _ in ij], [j for _, j in ij]
+
+
 def map_pack(c, layouts, counts_by: dict, widths_of, top: int = MAP_TOP) -> dict:
+    """The map's grids.json. Every occupied cell of the north-up square layers is returned under
+    ``"cells"`` (``write`` puts each layer in its own file and leaves the key out of grids.json)."""
     out = {"meta": {"snapshot_date": c.snapshot_date, "points": len(c),
                     "note": "Counts cover every registered structure in the contiguous US at this snapshot, "
                             "not the map's filters.",
                     "layers": []},
-           "layers": {}}
+           "layers": {}, "cells": {}}
+    if any(_north_up(lay) for lay in layouts):
+        out["meta"]["squares"] = {"frame": "geo", "lon0": windows.LON0, "a_mi": windows.A_MI, "e2": windows.E2,
+                                  "note": "Row j spans meridian arc [j*stride, j*stride + width) miles from the "
+                                          "equator on GRS80; column i spans longitude lon0 + i*s to "
+                                          "lon0 + i*s + width/stride*s, s = stride miles of the row's middle parallel."}
     for lay in map_layers(layouts, widths_of):
         keys, counts = _ordered(counts_by[lay.name])
         shown_keys, shown_counts = keys[:top], counts[:top]
-        rings = outlines(lay, shown_keys, decimals=4)
         # the most distinct densest places, by the same duplicate rule as the comparison
         width = lay.width if isinstance(lay, windows.SquareLayout) else max(widths_of(lay))
         lat, lon = centers_latlng(lay, shown_keys)
         x, y = corpus_mod.project(lat, lon)
         kept, _ = evaluate.distinct(x, y, range(len(shown_keys)), width, MAP_OUTLINE)
-        out["meta"]["layers"].append({"id": lay.name, "label": _label(lay), "family": family(lay),
-                                      "cells": len(keys), "shown": len(shown_keys),
-                                      "max": int(counts[0]) if len(counts) else 0,
-                                      "min_shown": int(shown_counts[-1]) if len(shown_counts) else 0})
-        out["layers"][lay.name] = {"n": shown_counts.tolist(), "top": kept,
-                                   "poly": [[v for p in r for v in p] for r in rings]}
+        meta = {"id": lay.name, "label": _label(lay), "family": family(lay),
+                "cells": len(keys), "shown": len(shown_keys),
+                "max": int(counts[0]) if len(counts) else 0,
+                "min_shown": int(shown_counts[-1]) if len(shown_counts) else 0}
+        layer = {"n": shown_counts.tolist(), "top": kept}
+        if _north_up(lay):
+            meta |= {"width": lay.width, "stride": lay.stride, "all": True}
+            i, j = _rows_cols(keys)
+            layer |= {"i": i[:top], "j": j[:top]}
+            out["cells"][lay.name] = {"id": lay.name, "n": counts.tolist(), "i": i, "j": j}
+        else:
+            rings = outlines(lay, shown_keys, decimals=4)
+            layer["poly"] = [[v for p in r for v in p] for r in rings]
+        out["meta"]["layers"].append(meta)
+        out["layers"][lay.name] = layer
     return out
 
 
@@ -180,16 +222,40 @@ def write(c, layouts, counts_by: dict, widths_of, data_dir: Path) -> dict:
     tbl = cells_table(layouts, counts_by, c.snapshot_date, widths_of)
     pq.write_table(tbl, data_dir / "grid_cells.parquet", compression="zstd")
     pack = map_pack(c, layouts, counts_by, widths_of)
+    cells = pack.pop("cells")
     (data_dir / "grids.json").write_text(json.dumps(pack, separators=(",", ":")))
+    write_all_cells(data_dir / "grids", cells)
     return {"grid_cells.parquet": {"rows": tbl.num_rows, "bytes": (data_dir / "grid_cells.parquet").stat().st_size},
             "grids.json": {"bytes": (data_dir / "grids.json").stat().st_size,
-                           "layers": [m["id"] for m in pack["meta"]["layers"]]}}
+                           "layers": [m["id"] for m in pack["meta"]["layers"]]},
+            "grids/": {"bytes": sum(p.stat().st_size for p in (data_dir / "grids").glob("*.json")),
+                       "layers": sorted(cells)}}
+
+
+def write_all_cells(folder: Path, cells: dict) -> list[Path]:
+    """One file per layer for the map's all-cells view; replaces whatever the folder held."""
+    folder = Path(folder)
+    if folder.exists():
+        for old in folder.glob("*.json"):
+            old.unlink()
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, payload in cells.items():
+        p = folder / f"{name}.json"
+        p.write_text(json.dumps(payload, separators=(",", ":")))
+        written.append(p)
+    return written
+
+
+def read_all_cells(folder: Path) -> dict:
+    folder = Path(folder)
+    return {p.stem: json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))} if folder.is_dir() else {}
 
 
 TABLE = "exp001_grid_cells"
 VIEW = "v_grid_cells"
 TABLE_DESCRIPTION = ("Experiment 001 grid overlays: every occupied cell of the overlapping 100, 10 and 3 mile "
-                     "windows, the plain grids, native H3 cells and H3 k=1 neighbourhoods, with the number of "
+                     "north-up windows, the plain grids, native H3 cells and H3 k=1 neighbourhoods, with the number of "
                      "registered structures in it. Built by `fccasr density` from the gold snapshot; contiguous "
                      "US only. Source: FCC Antenna Structure Registration. CC BY 4.0.")
 

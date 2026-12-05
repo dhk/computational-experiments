@@ -93,11 +93,13 @@ def split_beams(beams: dict, towers: dict) -> tuple[dict, dict[str, dict], dict[
 
 
 def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
-               grids: dict | None = None) -> list[Path]:
+               grids: dict | None = None, grid_cells: dict | None = None) -> list[Path]:
     """``canonical`` is the page's public address, for search engines; omit it for local use.
 
     ``grids`` is the density grid layer from ``fccasr density`` (``grids.json``); without it the
     page offers no grid layer, and any grids.json left from an earlier render is removed.
+    ``grid_cells`` maps a layer id to every occupied cell of it, written to ``grids/<id>.json`` for
+    the page's all-cells view.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -132,11 +134,19 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
         dump(bdir / "s" / f"{key}.json", tile)
         written.append(bdir / "s" / f"{key}.json")
     (out_dir / "beams.json").unlink(missing_ok=True)  # the old single file, from an earlier render
+    gdir = out_dir / "grids"
+    if gdir.exists():
+        shutil.rmtree(gdir)  # left from an earlier render
     if grids is None:
         (out_dir / "grids.json").unlink(missing_ok=True)  # left from an earlier render
     else:
         dump(out_dir / "grids.json", grids)
         written.append(out_dir / "grids.json")
+        if grid_cells:
+            gdir.mkdir()
+            for name, payload in grid_cells.items():
+                dump(gdir / f"{name}.json", payload)
+                written.append(gdir / f"{name}.json")
     return written
 
 
