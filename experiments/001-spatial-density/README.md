@@ -50,7 +50,7 @@ uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single com
 
 One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
 
-`render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+`render` writes `data/site/`: `index.html`, `towers.json`, a US states outline, and the licence data as `beams/index.json` (per-structure antenna and path counts) plus one file per 1° tile under `beams/t/`. Zoomed out, the page draws structure counts per area; from zoom 7 it draws each structure, and from zoom 8 it fetches only the tiles in view and draws their beams and microwave paths. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
 
 An optional **Background map** (streets from OpenStreetMap, terrain from USGS The National Map's shaded relief) is off by default; with it off the page requests no tiles. Sources, licences and the reasons for these two are in [docs/basemaps.md](docs/basemaps.md); the sources are one constant, `BASEMAPS`, in `index.html`.
 

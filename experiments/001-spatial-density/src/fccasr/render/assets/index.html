@@ -338,7 +338,12 @@ async function getJSON(url, label) {
 let T, B, N, deckgl, states, beamErr = null;
 const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false,
            near: null, area: null};  // near and area are per-structure masks, built once per search or loop
-let shown = new Uint32Array(0), nShown = 0, antByTower = null, pathsByTower = null, radiating = null, hTopAll = 700;
+let shown = new Uint32Array(0), nShown = 0, radiating = null, hTopAll = 700;
+// Detail depends on zoom: below Z_DOTS structures are drawn as counts per cell; from Z_BEAMS
+// the beams and paths of the tiles in view are fetched and drawn. Tiles are TILE_DEG degrees
+// square, keyed by the position of the structure their antennas and paths belong to.
+const Z_DOTS = 7, Z_BEAMS = 8, TILE_MAX = 64, TILE_CACHE = 256;
+let tiles = new Map(), tileSet = new Set(), tileLoading = new Map(), view = {zoom: 3.4, bounds: null}, tooWide = false;
 let groups = [], typeGroup = [], groupMembers = [];
 let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
 
@@ -505,6 +510,7 @@ function fitTo(ring) {
     .fitBounds([[w, s], [e, n]], {padding: 48});
   deckgl.setProps({initialViewState: {longitude: vp.longitude, latitude: vp.latitude, zoom: Math.min(vp.zoom, 14),
     minZoom: 2, maxZoom: 14, transitionDuration: 600}});
+  setTimeout(onView, 650);  // a programmatic move may not report its end
 }
 
 // --- Drawn area (lasso) ---
@@ -618,8 +624,10 @@ function legend(mode) {
   }
   else rows = [[C.border, 'Low'], [C.accent, '150 m'], [C.text, '300 m and taller'], [GREY, 'Height not given']];
   let html = rows.map(([c, t]) => `<div><i style="background:rgb(${c})"></i>${esc(t)}</div>`).join('');
-  if ($('showWedges').checked && B.ant.az.length) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
-  if ($('showPaths').checked && B.path.lat0.length) html += `<div><i style="background:rgb(${C.purple})"></i>Microwave path</div>`;
+  if (view.zoom < Z_DOTS) html = `<div><i style="background:rgb(${C.accent})"></i>Structures per area; zoom in for each one</div>`;
+  const beamsOn = view.zoom >= Z_BEAMS;
+  if (beamsOn && $('showWedges').checked && B.meta.antennas) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
+  if (beamsOn && $('showPaths').checked && B.meta.paths) html += `<div><i style="background:rgb(${C.purple})"></i>Microwave path</div>`;
   $('legend').innerHTML = html;
 }
 
@@ -635,15 +643,65 @@ function wedgePoly(lat, lon, az, bw, km) {
   return pts;
 }
 
+function tileKey(lat, lon) { const d = B.meta.tile_deg || 1; return Math.floor(lat / d) + '_' + Math.floor(lon / d); }
+
+// Keys of the tiles that cover the view, with one tile of margin for wedges and paths that
+// reach in from outside; null when the view spans more than TILE_MAX of them.
+function tilesInView() {
+  if (!view.bounds) return [];
+  const d = B.meta.tile_deg || 1, [w, s_, e, n] = view.bounds;
+  const y0 = Math.floor(s_ / d) - 1, y1 = Math.floor(n / d) + 1, x0 = Math.floor(w / d) - 1, x1 = Math.floor(e / d) + 1;
+  if ((y1 - y0 + 1) * (x1 - x0 + 1) > TILE_MAX * 4) return null;
+  const keys = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y + '_' + x; if (tileSet.has(k)) keys.push(k); }
+  return keys.length > TILE_MAX ? null : keys;
+}
+
+function loadTile(key) {
+  if (tiles.has(key)) { const t = tiles.get(key); tiles.delete(key); tiles.set(key, t); return Promise.resolve(t); }
+  if (tileLoading.has(key)) return tileLoading.get(key);
+  const pr = fetch('beams/t/' + key + '.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(t => {
+      t.byTower = new Map();
+      t.ant.tower.forEach((tw, a) => (t.byTower.get(tw) || t.byTower.set(tw, []).get(tw)).push(a));
+      tiles.set(key, t);
+      while (tiles.size > TILE_CACHE) tiles.delete(tiles.keys().next().value);  // least recently used first
+      return t;
+    }).finally(() => tileLoading.delete(key));
+  tileLoading.set(key, pr);
+  return pr;
+}
+
+function ensureTiles() {
+  tooWide = false;
+  if (view.zoom < Z_BEAMS || !($('showWedges').checked || $('showPaths').checked) || !tileSet.size) return;
+  const keys = tilesInView();
+  if (keys === null) { tooWide = true; return; }
+  const missing = keys.filter(k => !tiles.has(k) && !tileLoading.has(k));
+  if (missing.length) Promise.allSettled(missing.map(loadTile)).then(redraw);
+}
+
+let redrawTimer = null;
+function redraw() { clearTimeout(redrawTimer); redrawTimer = setTimeout(() => deckgl.setProps({layers: layers()}), 30); }
+
+let viewTimer = null;
+function onView() {
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => {
+    const vp = deckgl.getViewports()[0];
+    if (!vp) return;
+    view = {zoom: vp.zoom, bounds: vp.getBounds()};
+    ensureTiles();
+    redraw();
+  }, 120);
+}
+
+const shortCount = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+
 function layers() {
-  const mode = $('colour').value;
-  const pos = new Float32Array(nShown * 2), col = new Uint8Array(nShown * 4);
+  const mode = $('colour').value, dots = view.zoom >= Z_DOTS, beamsOn = view.zoom >= Z_BEAMS;
   const on = new Uint8Array(N);
-  for (let j = 0; j < nShown; j++) {
-    const i = shown[j]; on[i] = 1;
-    pos[2 * j] = T.lon[i]; pos[2 * j + 1] = T.lat[i];
-    const c = colourOf(i, mode); col.set([c[0], c[1], c[2], 200], 4 * j);
-  }
+  for (let j = 0; j < nShown; j++) on[shown[j]] = 1;
   const bg = BASEMAPS[$('bg').value];
   const out = [];
   if (bg) out.push(bgLayer($('bg').value, bg));
@@ -656,34 +714,75 @@ function layers() {
   if (areaPoly) out.push(new deck.PolygonLayer({id: 'area', data: [areaPoly], getPolygon: d => d, ...ring}));
   if (lasso && lasso.ll.length > 1) out.push(new deck.PathLayer({id: 'lasso', data: [lasso.ll], getPath: d => d,
     getColor: [...C.accent, 255], widthUnits: 'pixels', getWidth: 2}));
-  const A = B.ant; let drawn = 0, skipped = 0;
-  if ($('showWedges').checked && A.az.length) {
+  let drawn = 0, skipped = 0, loaded = 0;
+  const keys = beamsOn && !tooWide ? (tilesInView() || []) : [];
+  const inView = keys.map(k => tiles.get(k)).filter(Boolean);
+  loaded = inView.length;
+  if (beamsOn && $('showWedges').checked) {
     const km = +$('wlen').value, polys = [];
-    for (let a = 0; a < A.az.length; a++) {
-      const t = A.tower[a];
-      if (t >= 0 && !on[t]) continue;
-      const az = A.az[a], bw = A.bw[a];
-      if (az == null || bw == null || bw <= 0 || bw >= 360) { skipped++; continue; }
-      polys.push({a, polygon: wedgePoly(A.lat[a], A.lon[a], az, Math.max(bw, 1), km)}); drawn++;
+    for (const t of inView) {
+      const A = t.ant;
+      for (let a = 0; a < A.az.length; a++) {
+        if (!on[A.tower[a]]) continue;
+        const az = A.az[a], bw = A.bw[a];
+        if (az == null || bw == null || bw <= 0 || bw >= 360) { skipped++; continue; }
+        polys.push({polygon: wedgePoly(A.lat[a], A.lon[a], az, Math.max(bw, 1), km)}); drawn++;
+      }
     }
     out.push(new deck.SolidPolygonLayer({id: 'wedges', data: polys, getPolygon: d => d.polygon,
       getFillColor: [...C.accent, 40], pickable: false}));
   }
-  if ($('showPaths').checked && B.path.lat0.length) {
-    const P = B.path, segs = [];
-    for (let p = 0; p < P.lat0.length; p++) if (!(P.tower && P.tower[p] >= 0 && !on[P.tower[p]])) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
+  if (beamsOn && $('showPaths').checked) {
+    const segs = [];
+    for (const t of inView) {
+      const P = t.path;
+      for (let p = 0; p < P.lat0.length; p++) if (on[P.tower[p]]) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
+    }
     out.push(new deck.LineLayer({id: 'paths', data: segs, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
       getColor: [...C.purple, 170], getWidth: 1.2, widthUnits: 'pixels'}));
   }
-  out.push(new deck.ScatterplotLayer({id: 'towers', data: {length: nShown, attributes: {
-      getPosition: {value: pos, size: 2}, getFillColor: {value: col, size: 4}}},
-    radiusUnits: 'meters', getRadius: 450, radiusMinPixels: 1.4, radiusMaxPixels: 7,
-    pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
-    onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.index >= 0 && showCard(shown[info.index])}));
-  $('beamHint').textContent = A.az.length
-    ? `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.')
-    : beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
-    : 'No licence data is loaded yet, so there are no beams to draw.';
+  if (dots) {
+    const pos = new Float32Array(nShown * 2), col = new Uint8Array(nShown * 4);
+    for (let j = 0; j < nShown; j++) {
+      const i = shown[j];
+      pos[2 * j] = T.lon[i]; pos[2 * j + 1] = T.lat[i];
+      const c = colourOf(i, mode); col.set([c[0], c[1], c[2], 200], 4 * j);
+    }
+    out.push(new deck.ScatterplotLayer({id: 'towers', data: {length: nShown, attributes: {
+        getPosition: {value: pos, size: 2}, getFillColor: {value: col, size: 4}}},
+      radiusUnits: 'meters', getRadius: 450, radiusMinPixels: 1.4, radiusMaxPixels: 7,
+      pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
+      onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.index >= 0 && showCard(shown[info.index])}));
+  } else {
+    // Counts: the shown structures bucketed into cells about 64 pixels across at this zoom.
+    const cell = 45 / Math.pow(2, Math.floor(view.zoom)), cells = new Map();
+    for (let j = 0; j < nShown; j++) {
+      const i = shown[j], k = Math.floor(T.lat[i] / cell) * 100000 + Math.floor(T.lon[i] / cell);
+      let c = cells.get(k);
+      if (!c) cells.set(k, c = {n: 0, x: 0, y: 0, rad: 0});
+      c.n++; c.x += T.lon[i]; c.y += T.lat[i]; c.rad += radiating[i];
+    }
+    const data = [...cells.values()].map(c => ({n: c.n, rad: c.rad, p: [c.x / c.n, c.y / c.n]}));
+    out.push(new deck.ScatterplotLayer({id: 'clusters', data, getPosition: d => d.p,
+      radiusUnits: 'pixels', getRadius: d => Math.min(26, 7 + 2.6 * Math.log2(d.n)),
+      getFillColor: [...C.accent, 150], stroked: true, getLineColor: [...C.bg, 255], lineWidthMinPixels: 1,
+      pickable: true, autoHighlight: true, highlightColor: [...C.text, 120],
+      onClick: info => { if (lassoOn || !info.object) return;
+        deckgl.setProps({initialViewState: {longitude: info.object.p[0], latitude: info.object.p[1],
+          zoom: Math.min(14, Math.floor(view.zoom) + 2), minZoom: 2, maxZoom: 14, transitionDuration: 500}});
+        setTimeout(onView, 550); }}));
+    out.push(new deck.TextLayer({id: 'cluster-counts', data, getPosition: d => d.p, getText: d => shortCount(d.n),
+      getSize: 11, getColor: [...C.bg, 255], fontWeight: 600, getTextAnchor: 'middle', getAlignmentBaseline: 'center',
+      characterSet: '0123456789.k', pickable: false}));
+  }
+  const hasBeams = B.meta.antennas || B.meta.paths;
+  $('beamHint').textContent = !hasBeams
+    ? (beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
+               : 'No licence data is loaded yet, so there are no beams to draw.')
+    : !beamsOn ? 'Zoom in to see beams and microwave paths.'
+    : tooWide ? 'Zoom in further to load beams for this area.'
+    : loaded < keys.length ? `Loading beams, ${loaded} of ${keys.length} areas…`
+    : `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.');
   legend(mode);
   return out;
 }
@@ -705,10 +804,12 @@ function setBackground() {
   deckgl.setProps({layers: layers()});
 }
 
-function showCard(i) {
-  const ants = antByTower ? (antByTower.get(i) || []) : [];
-  const nPaths = pathsByTower ? (pathsByTower.get(i) || 0) : 0;
-  const A = B.ant;
+async function showCard(i) {
+  const nAnt = B.na[i] || 0, nPaths = B.np[i] || 0;
+  let tile = null;
+  if (nAnt) { try { tile = await loadTile(tileKey(T.lat[i], T.lon[i])); } catch (e) { tile = null; } }
+  const ants = tile ? (tile.byTower.get(i) || []) : [];
+  const A = tile ? tile.ant : {svc: [], call: [], az: [], bw: [], f: []};
   const antHtml = ants.slice(0, 8).map(a =>
     `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
   $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">ASR ${esc(T.reg[i])}</span>
@@ -720,7 +821,7 @@ function showCard(i) {
     <dt>Height</dt><dd>${T.h[i] >= 0 ? T.h[i] + ' m above ground' : 'not given'}</dd>
     <dt>State</dt><dd>${esc(T.dict.state[T.s[i]])}</dd>
     <dt>Position</dt><dd>${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</dd>
-    <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
+    <dt>Antennas</dt><dd>${nAnt ? fmt(nAnt) + ' licensed' : 'none on record'}</dd>${antHtml}
     ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}
     <dt>Microwave paths</dt><dd>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</dd></dl>`;
   $('card').classList.add('on');
@@ -730,7 +831,7 @@ function showCard(i) {
 function update() {
   filter();
   $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures`;
-  $('finding').textContent = B.ant.az.length ? `${fmt(countRad())} of them carry licensed transmitters.` : '';
+  $('finding').textContent = B.meta.antennas ? `${fmt(countRad())} of them carry licensed transmitters.` : '';
   deckgl.setProps({layers: layers()});
 }
 function countRad() { let n = 0; for (let j = 0; j < nShown; j++) n += radiating[shown[j]]; return n; }
@@ -756,20 +857,18 @@ function filterStateList() {
 async function main() {
   [T, B, states] = await Promise.all([
     getJSON('towers.json', 'structures'),
-    getJSON('beams.json', 'beams').catch(e => { beamErr = e.message; return null; }),
+    getJSON('beams/index.json', 'licence index').catch(e => { beamErr = e.message; return null; }),
     getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
   ]);
-  B = B || {dict: {svc: []}, ant: {az: [], tower: []}, path: {lat0: []}};
+  B = B || {meta: {antennas: 0, paths: 0}, dict: {svc: []}, na: [], np: [], tiles: []};
   N = T.reg.length;
   radiating = new Uint8Array(N);
-  antByTower = new Map();
-  B.ant.tower.forEach((t, a) => { if (t >= 0) { radiating[t] = 1; (antByTower.get(t) || antByTower.set(t, []).get(t)).push(a); } });
-  pathsByTower = new Map();
-  (B.path.tower || []).forEach(t => { if (t >= 0) pathsByTower.set(t, (pathsByTower.get(t) || 0) + 1); });
+  B.na.forEach((n, t) => { if (n > 0) radiating[t] = 1; });
+  tileSet = new Set(B.tiles);
   const m = T.meta;
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
   $('credit').textContent = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
-    : 'FCC Antenna Structure Registration' + (B.ant.az.length ? ' and Universal Licensing System' : '') +
+    : 'FCC Antenna Structure Registration' + (B.meta.antennas ? ' and Universal Licensing System' : '') +
       (m.snapshot_date ? ', weekly files of ' + new Date(m.snapshot_date + 'T00:00:00Z').toLocaleDateString('en-US', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '') + '.';
   $('nominal').textContent = m.nominal_note;
   $('year').textContent = new Date().getFullYear();
@@ -777,7 +876,7 @@ async function main() {
   setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
   setupTypes();
   setupStates();
-  if (!B.ant.az.length) { $('radOnly').disabled = true; $('colour').value = 'type'; }
+  if (!B.meta.antennas) { $('radOnly').disabled = true; $('colour').value = 'type'; }
   let hTop = 100; for (const h of T.h) if (h > hTop) hTop = h;
   hTopAll = Math.ceil(hTop / 50) * 50;
   for (const id of ['hmin', 'hmax']) $(id).max = hTopAll;
@@ -785,8 +884,11 @@ async function main() {
 
   deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
     initialViewState: {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
-    controller: true, layers: [],
-    getTooltip: ({index, layer}) => layer && layer.id === 'towers' && index >= 0
+    controller: true, layers: [], onViewStateChange: onView, onLoad: onView,
+    getTooltip: ({index, layer, object}) => layer && layer.id === 'clusters' && object
+      ? {text: `${fmt(object.n)} structures` + (B.meta.antennas ? `, ${fmt(object.rad)} with licensed transmitters` : '') + '\nClick to zoom in',
+         style: {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'}}
+      : layer && layer.id === 'towers' && index >= 0
       ? {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`,
          style: {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'}} : null});
   $('status').textContent = '';
@@ -811,7 +913,7 @@ async function main() {
   $('areaClear').addEventListener('click', () => { clearArea(); update(); });
   setupLasso();
   $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
-  for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => deckgl.setProps({layers: layers()}));
+  for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => { ensureTiles(); deckgl.setProps({layers: layers()}); });
   $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });
   $('reset').addEventListener('click', resetFilters);
   $('bg').addEventListener('change', setBackground);
