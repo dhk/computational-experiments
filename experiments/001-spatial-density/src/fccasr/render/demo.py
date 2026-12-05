@@ -97,15 +97,16 @@ def beams(tower_pack: dict, seed: int = 2) -> dict:
     st_names = tower_pack["dict"]["status"]
     live = [i for i, s in enumerate(tower_pack["st"]) if st_names[s] in ("Constructed", "Granted")]
     lat, lon = tower_pack["lat"], tower_pack["lon"]
-    ant = {k: [] for k in ("tower", "lat", "lon", "az", "bw", "gain", "erp", "f", "svc", "call")}
-    path = {k: [] for k in ("tower", "lat0", "lon0", "lat1", "lon1", "f", "svc", "call")}
+    ant = {k: [] for k in ("tower", "site", "lat", "lon", "az", "bw", "gain", "erp", "f", "svc", "call")}
+    path = {k: [] for k in ("tower", "site", "lat0", "lon0", "lat1", "lon1", "f", "svc", "call")}
+    sites = {"lat": [], "lon": []}
     # Coarse grid so a microwave hop finds a neighbouring tower without an n^2 search.
     grid: dict[tuple[int, int], list[int]] = {}
     for i in live:
         grid.setdefault((int(lat[i] * 2), int(lon[i] * 2)), []).append(i)
 
     def add(t, az, bw, gain, erp, f, svc, call):
-        for k, v in zip(ant, (t, lat[t], lon[t], round(az, 1), bw, gain, erp, f, svc, call)):
+        for k, v in zip(ant, (t, -1, lat[t], lon[t], round(az, 1), bw, gain, erp, f, svc, call)):
             ant[k].append(v)
 
     n_call = 0
@@ -133,10 +134,34 @@ def beams(tower_pack: dict, seed: int = 2) -> dict:
             az = (math.degrees(math.atan2(y, x)) + 360) % 360
             f = round(rng.choice((6175.0, 11245.0, 18000.0)), 3)
             add(t, az, round(rng.uniform(1.0, 3.0), 1), 38.0, None, f, 0, call)
-            for k, v in zip(path, (t, lat[t], lon[t], lat[j], lon[j], f, 0, call)):
+            for k, v in zip(path, (t, -1, lat[t], lon[t], lat[j], lon[j], f, 0, call)):
                 path[k].append(v)
-    return {"meta": {"source": "synthetic", "synthetic": True, "note": NOMINAL_NOTE},
-            "dict": {"svc": SERVICES}, "ant": ant, "path": path}
+    # Licence sites with no ASR structure: rooftops and short poles a few kilometres from a tower,
+    # each with one to three antennas, and now and then a microwave hop back to that tower.
+    n_ant_on = len(ant["tower"])
+    for t in live:
+        if rng.random() > 0.25:
+            continue
+        s = len(sites["lat"])
+        slat = round(lat[t] + rng.uniform(-0.06, 0.06), 5)
+        slon = round(lon[t] + rng.uniform(-0.06, 0.06), 5)
+        sites["lat"].append(slat)
+        sites["lon"].append(slon)
+        n_call += 1
+        call = f"SYN{n_call:05d}"
+        base = rng.uniform(0, 360)
+        for k in range(rng.randint(1, 3)):
+            for key, v in zip(ant, (-1, s, slat, slon, round((base + 120 * k) % 360, 1), 90.0, 12.0,
+                                    round(rng.uniform(10, 100), 1), round(rng.choice((460.0, 851.0)), 3), 1, call)):
+                ant[key].append(v)
+        if rng.random() < 0.1:
+            for key, v in zip(path, (-1, s, slat, slon, lat[t], lon[t], 11245.0, 0, call)):
+                path[key].append(v)
+    n_site_ant = len(ant["tower"]) - n_ant_on
+    return {"meta": {"source": "synthetic", "synthetic": True, "note": NOMINAL_NOTE,
+                     "antennas_not_on_a_structure": n_site_ant,
+                     "paths_not_on_a_structure": sum(t < 0 for t in path["tower"]), "sites": len(sites["lat"])},
+            "dict": {"svc": SERVICES}, "sites": sites, "ant": ant, "path": path}
 
 
 DEMO_SNAPSHOT = date(2026, 11, 29)

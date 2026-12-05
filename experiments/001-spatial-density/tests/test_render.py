@@ -97,7 +97,8 @@ def test_demo_is_marked_synthetic_and_deterministic():
     assert b["meta"]["synthetic"] is True
     n = len(b["ant"]["az"])
     assert n and all(len(v) == n for v in b["ant"].values())
-    assert all(0 <= t < t1["meta"]["count"] for t in b["ant"]["tower"])
+    assert all(0 <= t < t1["meta"]["count"] or s >= 0 for t, s in zip(b["ant"]["tower"], b["ant"]["site"]))
+    assert b["meta"]["sites"] == len(b["sites"]["lat"]) > 0
     m = len(b["path"]["lat0"])
     assert all(len(v) == m for v in b["path"].values())
 
@@ -194,3 +195,28 @@ def test_beams_split_into_tiles_by_structure(tmp_path):
         seen_p += len(tile["path"]["tower"])
     assert seen_a == sum(index["na"]) and seen_p == sum(index["np"])
     assert not (tmp_path / "beams.json").exists()
+
+
+def test_licence_sites_go_in_their_own_tiles(tmp_path):
+    t = demo.towers(n=400)
+    towers = data.pack_towers(t, demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    beams = demo.beams(towers)
+    site.write_site(tmp_path, towers, beams)
+    index = json.loads((tmp_path / "beams" / "index.json").read_text())
+    summary = index["site_tiles"]
+    assert summary and index["meta"]["sites"] == len(beams["sites"]["lat"]) == sum(v[0] for v in summary.values())
+    assert index["meta"]["site_antennas"] == sum(t < 0 for t in beams["ant"]["tower"])
+    assert index["meta"]["site_paths"] == sum(t < 0 for t in beams["path"]["tower"]) > 0
+    for key, (n_sites, n_ant, n_path, mlat, mlon) in summary.items():
+        tile = json.loads((tmp_path / "beams" / "s" / f"{key}.json").read_text())
+        S = tile["sites"]
+        assert len(S["lat"]) == n_sites and len(tile["ant"]["site"]) == n_ant and len(tile["path"]["site"]) == n_path
+        assert all(site.tile_key(la, lo) == key for la, lo in zip(S["lat"], S["lon"]))
+        assert all(0 <= j < n_sites for j in tile["ant"]["site"] + tile["path"]["site"])
+        # site rows take their position from their site, so they carry none of their own
+        assert not {"lat", "lon", "tower"} & set(tile["ant"]) and not {"lat0", "lon0"} & set(tile["path"])
+        assert site.tile_key(mlat, mlon) == key
+    # structure tiles carry no site rows
+    for key in index["tiles"]:
+        tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
+        assert "site" not in tile["ant"] and all(tw >= 0 for tw in tile["ant"]["tower"])

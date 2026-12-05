@@ -128,10 +128,11 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
 def empty_beams() -> dict:
     """No beam data: the ULS licence tables have not been built for this data root."""
     return {"meta": {"source": "none", "synthetic": False, "note": NOMINAL_NOTE},
-            "dict": {"svc": []},
-            "ant": {"tower": [], "lat": [], "lon": [], "az": [], "bw": [], "gain": [], "erp": [],
+            "dict": {"svc": []}, "sites": {"lat": [], "lon": []},
+            "ant": {"tower": [], "site": [], "lat": [], "lon": [], "az": [], "bw": [], "gain": [], "erp": [],
                     "f": [], "svc": [], "call": []},
-            "path": {"tower": [], "lat0": [], "lon0": [], "lat1": [], "lon1": [], "f": [], "svc": [], "call": []}}
+            "path": {"tower": [], "site": [], "lat0": [], "lon0": [], "lat1": [], "lon1": [], "f": [], "svc": [],
+                     "call": []}}
 
 
 def wedge(lat: float, lon: float, azimuth: float, beamwidth: float, length_km: float,
@@ -209,34 +210,52 @@ def _num(v, nd=1):
 
 
 def pack_beams(antennas: pa.Table, paths: pa.Table, tower_pack: dict, source: str) -> dict:
-    """Columnar JSON in the shape the viewer reads; ``tower`` indexes the tower pack.
+    """Columnar JSON in the shape the viewer reads.
 
-    Only antennas on a structure in the tower pack, and paths with either end on one, are kept.
-    The rest (most licensed locations cite no ASR number) cannot be filtered by any tower facet,
-    and nationwide they run to millions of rows: hundreds of megabytes that a browser cannot
-    parse or draw. ``meta`` counts what was left out."""
+    An antenna on a structure in the tower pack, or a path with either end on one, carries that
+    structure's index in ``tower`` and -1 in ``site``. Every other row (most licensed locations
+    cite no ASR number) belongs to a licence site instead: the antenna's own position, or a path's
+    transmit end, rounded to five decimals (about a metre), so antennas filed at one spot share a
+    site. ``site`` holds that site's index into ``sites`` and ``tower`` is -1. Sites cannot be
+    filtered by any structure facet; the viewer draws them as a layer of their own."""
     tower_ix = {r: i for i, r in enumerate(tower_pack["reg"])}
-    a_all, p_all = antennas.to_pylist(), paths.to_pylist()
-    a_rows = [r for r in a_all if r["registration_number"] in tower_ix]
-    p_tower = lambda r: tower_ix.get(r["registration_number"], tower_ix.get(r.get("receiver_registration_number"), -1))
-    p_rows = [r for r in p_all if p_tower(r) >= 0]
+    a_rows, p_rows = antennas.to_pylist(), paths.to_pylist()
+    site_ix: dict[tuple[float, float], int] = {}
+    sites = {"lat": [], "lon": []}
+
+    def site_of(lat, lon) -> int:
+        k = (round(float(lat), 5), round(float(lon), 5))
+        i = site_ix.get(k)
+        if i is None:
+            i = site_ix[k] = len(sites["lat"])
+            sites["lat"].append(k[0])
+            sites["lon"].append(k[1])
+        return i
+
+    a_tower = [tower_ix.get(r["registration_number"], -1) for r in a_rows]
+    p_tower = [tower_ix.get(r["registration_number"], tower_ix.get(r.get("receiver_registration_number"), -1))
+               for r in p_rows]
+    a_site = [-1 if t >= 0 else site_of(r["latitude"], r["longitude"]) for r, t in zip(a_rows, a_tower)]
+    p_site = [-1 if t >= 0 else site_of(r["lat0"], r["lon0"]) for r, t in zip(p_rows, p_tower)]
     label = lambda r: f"{r.get('service_group') or 'Unknown service'} ({r.get('radio_service_code') or '??'})"
     svc, _ = _dict_encode([label(r) for r in a_rows + p_rows])
     svc_ix = {v: i for i, v in enumerate(svc)}
-    ant = {"tower": [tower_ix[r["registration_number"]] for r in a_rows],
+    ant = {"tower": a_tower, "site": a_site,
            "lat": [round(float(r["latitude"]), 5) for r in a_rows],
            "lon": [round(float(r["longitude"]), 5) for r in a_rows],
            "az": [_num(r["az"]) for r in a_rows], "bw": [_num(r["bw"]) for r in a_rows],
            "gain": [_num(r["gain"]) for r in a_rows], "erp": [_num(r["erp"]) for r in a_rows],
            "f": [_num(r["f"], 3) for r in a_rows], "svc": [svc_ix[label(r)] for r in a_rows],
            "call": [r["call_sign"] for r in a_rows]}
-    path = {"tower": [p_tower(r) for r in p_rows],
+    path = {"tower": p_tower, "site": p_site,
             "lat0": [round(float(r["lat0"]), 5) for r in p_rows], "lon0": [round(float(r["lon0"]), 5) for r in p_rows],
             "lat1": [round(float(r["lat1"]), 5) for r in p_rows], "lon1": [round(float(r["lon1"]), 5) for r in p_rows],
             "f": [_num(r["f"], 3) for r in p_rows], "svc": [svc_ix[label(r)] for r in p_rows],
             "call": [r["call_sign"] for r in p_rows]}
+    on_a = sum(t >= 0 for t in a_tower)
     return {"meta": {"source": source, "synthetic": False, "note": NOMINAL_NOTE,
-                     "linked_antennas": len(a_rows), "antennas": len(a_rows),
-                     "antennas_not_on_a_structure": len(a_all) - len(a_rows),
-                     "paths_not_on_a_structure": len(p_all) - len(p_rows)},
-            "dict": {"svc": svc}, "ant": ant, "path": path}
+                     "linked_antennas": on_a, "antennas": on_a,
+                     "antennas_not_on_a_structure": len(a_rows) - on_a,
+                     "paths_not_on_a_structure": sum(t < 0 for t in p_tower),
+                     "sites": len(sites["lat"])},
+            "dict": {"svc": svc}, "sites": sites, "ant": ant, "path": path}

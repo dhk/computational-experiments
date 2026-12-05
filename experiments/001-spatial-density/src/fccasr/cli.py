@@ -163,8 +163,8 @@ def main(argv=None) -> None:
         towers, beams = _render_data(args)
         for p in site.write_site(out, towers, beams):
             print(p)
-        print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
-              f"{len(beams['path']['lat0'])} microwave paths")
+        print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
+              f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
         _print_left_out(beams)
         if args.serve:
             site.serve(out, args.serve)
@@ -217,7 +217,7 @@ def _print_left_out(beams: dict) -> None:
     m = beams.get("meta", {})
     a, p = m.get("antennas_not_on_a_structure", 0), m.get("paths_not_on_a_structure", 0)
     if a or p:
-        print(f"left out, not on an ASR structure: {a} antennas, {p} microwave paths")
+        print(f"not on an ASR structure, drawn as {m.get('sites', 0)} licence sites: {a} antennas, {p} microwave paths")
 
 
 def _render_data(args) -> tuple[dict, dict]:
@@ -262,8 +262,8 @@ def _publish(args) -> None:
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")
-    print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
-          f"{len(beams['path']['lat0'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
+    print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
+          f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
     _print_left_out(beams)
     errors, warnings = publish.check_sizes(files)
     for w in warnings:
