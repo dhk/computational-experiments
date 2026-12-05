@@ -1,0 +1,212 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA aeronautical study number, the key of a determination. Matches faa_study_number on RA records. FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "circular_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FAA advisory circular cited in the determination, such as 70/7460-1K. FCC data element: \"Circular Number\"."
+  },
+  {
+    "name": "latitude_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Whole degrees of latitude in the FAA determination. FCC data element: \"Latitude Degrees\"."
+  },
+  {
+    "name": "latitude_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Minutes of latitude. FCC data element: \"Latitude Minutes\"."
+  },
+  {
+    "name": "latitude_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Seconds of latitude. FCC data element: \"Latitude Seconds\"."
+  },
+  {
+    "name": "latitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "N or S. FCC data element: \"Latitude Direction\"."
+  },
+  {
+    "name": "latitude_total_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "The whole latitude in seconds of arc, unsigned. FCC data element: \"Latitude Total Seconds\"."
+  },
+  {
+    "name": "longitude_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Whole degrees of longitude in the FAA determination. FCC data element: \"Longitude Degrees\"."
+  },
+  {
+    "name": "longitude_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Minutes of longitude. FCC data element: \"Longitude Minutes\"."
+  },
+  {
+    "name": "longitude_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Seconds of longitude. FCC data element: \"Longitude Seconds\"."
+  },
+  {
+    "name": "longitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "E or W. FCC data element: \"Longitude Direction\"."
+  },
+  {
+    "name": "longitude_total_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "The whole longitude in seconds of arc, unsigned. FCC data element: \"Longitude Total Seconds\"."
+  },
+  {
+    "name": "height_ground_elevation",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Ground elevation in the FAA determination, in meters. FCC data element: \"Height Ground Elevation\"."
+  },
+  {
+    "name": "height_overall_structure",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall structure height in the FAA determination, in meters. FCC data element: \"Height Overall Structure\"."
+  },
+  {
+    "name": "height_overall_amsl",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Overall height above mean sea level in the FAA determination, in meters. FCC data element: \"Height Overall AMSL\"."
+  },
+  {
+    "name": "faa_date_issued",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FAA issued the determination. FCC data element: \"FAA Date Issued\"."
+  },
+  {
+    "name": "faa_date_keyed",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the determination was entered. FCC data element: \"FAA Date Keyed\"."
+  },
+  {
+    "name": "faa_date_expiration",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date the FAA determination expires. FCC data element: \"FAA Date Expiration\"."
+  },
+  {
+    "name": "date_action",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the most recent action on the FAA determination. FCC data element: \"Date Action\"."
+  },
+  {
+    "name": "date_faa_final",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Date FAA Final\". FCC data element: \"Date FAA Final\"."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City in the FAA determination. FCC data element: \"City\"."
+  },
+  {
+    "name": "state_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter state code in the FAA determination. FCC data element: \"State Code\"."
+  },
+  {
+    "name": "business_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Business name in the FAA determination. FCC data element: \"Business Name\"."
+  },
+  {
+    "name": "first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "First name of the person named in the FAA determination. FCC data element: \"First Name\"."
+  },
+  {
+    "name": "middle_initial",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Middle initial of the person named in the FAA determination. FCC data element: \"Middle Initial\"."
+  },
+  {
+    "name": "last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Last name of the person named in the FAA determination. FCC data element: \"Last Name\"."
+  },
+  {
+    "name": "suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name suffix of the person named in the FAA determination. FCC data element: \"Suffix\"."
+  },
+  {
+    "name": "faa_emi_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"FAA EMI Flag\". FCC data element: \"FAA EMI Flag\"."
+  },
+  {
+    "name": "version",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Version number of the determination record. Higher is newer. FCC data element: \"Version\"."
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude in signed decimal degrees, as given in the FAA determination (south is negative). Computed in silver from degrees, minutes and seconds, or from total seconds."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude in signed decimal degrees, as given in the FAA determination (west is negative). Computed in silver from degrees, minutes and seconds, or from total seconds."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

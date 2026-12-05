@@ -1,0 +1,74 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File number of the returned or dismissed application. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "reason_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the application was returned or dismissed. Codes: D Dismissal; R Return. FCC data element: \"Reason Type\"."
+  },
+  {
+    "name": "reason_description",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Short reason for the return or dismissal. FCC data element: \"Reason Description\"."
+  },
+  {
+    "name": "reason_comment",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Comment on the return or dismissal. FCC data element: \"Reason Comment\"."
+  },
+  {
+    "name": "reason_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the return or dismissal. FCC data element: \"Reason Date\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

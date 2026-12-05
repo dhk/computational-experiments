@@ -37,11 +37,18 @@ def main(argv=None) -> None:
 
     sub.add_parser("sample", help="write the synthetic sample snapshots into raw/")
 
-    d = sub.add_parser("ddl", help="regenerate bigquery/ddl/*.sql")
+    d = sub.add_parser("ddl", help="regenerate bigquery/ddl/*.sql, bigquery/schema/ and "
+                       "docs/data-dictionary.md from the pipeline and bigquery/columns.yml")
     d.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     d.add_argument("--out", type=Path, default=HERE / "bigquery" / "ddl")
     d.add_argument("--apply", action="store_true", help="print (or with --execute run) the bq commands")
     d.add_argument("--execute", action="store_true")
+
+    de = sub.add_parser("describe", help="print (or with --execute run) bq update commands that set "
+                        "every table and column description on existing tables")
+    de.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    de.add_argument("--layers", default="bronze,silver,gold")
+    de.add_argument("--execute", action="store_true")
 
     l = sub.add_parser("bq-load", help="print (or with --execute run) bq load commands for a snapshot")
     l.add_argument("snapshot_date", type=date.fromisoformat)
@@ -98,6 +105,9 @@ def main(argv=None) -> None:
         else:
             for p in bigquery.write_ddl(args.out, args.project):
                 print(p)
+    elif args.cmd == "describe":
+        bigquery.run(bigquery.describe_commands(args.project, tuple(args.layers.split(","))),
+                     execute=args.execute)
     elif args.cmd == "bq-load":
         cmds = bigquery.load_commands(args.data, args.snapshot_date, args.project,
                                       tuple(args.layers.split(",")))

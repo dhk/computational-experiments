@@ -1,0 +1,116 @@
+[
+  {
+    "name": "owner_sk",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of one ownership version (a hash of registration number and valid_from)."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "entity_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association."
+  },
+  {
+    "name": "entity_type_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Kind of entity in words, when the code is H (Other). FCC data element: \"Entity Type - Other\"."
+  },
+  {
+    "name": "licensee_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Licensee ID\". FCC data element: \"Licensee ID\"."
+  },
+  {
+    "name": "entity_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Owner's name (organisation, or person when the owner is an individual)."
+  },
+  {
+    "name": "first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "First name of the contact. FCC data element: \"First Name\"."
+  },
+  {
+    "name": "mi",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Middle initial of the contact. FCC data element: \"MI\"."
+  },
+  {
+    "name": "last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Last name of the contact. FCC data element: \"Last Name\"."
+  },
+  {
+    "name": "suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name suffix of the contact, such as Jr. FCC data element: \"Suffix\"."
+  },
+  {
+    "name": "frn",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC Registration Number of the owner."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the owner's mailing address."
+  },
+  {
+    "name": "state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter state code of the owner's mailing address."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Unique System Identifier of the registration record that opened this version."
+  },
+  {
+    "name": "attr_hash",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Hash of the tracked attributes. A new version opens when it changes."
+  },
+  {
+    "name": "valid_from",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date."
+  },
+  {
+    "name": "valid_to",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "First snapshot date this version was no longer seen (exclusive). Null while current."
+  },
+  {
+    "name": "is_current",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True for the version in force in the latest snapshot."
+  },
+  {
+    "name": "history_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Where the version came from: observed (seen in a weekly snapshot) or backfill_application (rebuilt from past applications, before the first snapshot)."
+  }
+]

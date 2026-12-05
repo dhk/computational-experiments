@@ -1,0 +1,224 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "faa_study_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FAA aeronautical study number, the key of a determination. Matches faa_study_number on RA records. FCC data element: \"FAA Study Number\"."
+  },
+  {
+    "name": "circular_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FAA advisory circular cited in the determination, such as 70/7460-1K. FCC data element: \"Circular Number\"."
+  },
+  {
+    "name": "latitude_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whole degrees of latitude in the FAA determination. FCC data element: \"Latitude Degrees\"."
+  },
+  {
+    "name": "latitude_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Minutes of latitude. FCC data element: \"Latitude Minutes\"."
+  },
+  {
+    "name": "latitude_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Seconds of latitude. FCC data element: \"Latitude Seconds\"."
+  },
+  {
+    "name": "latitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. N or S. FCC data element: \"Latitude Direction\"."
+  },
+  {
+    "name": "latitude_total_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. The whole latitude in seconds of arc, unsigned. FCC data element: \"Latitude Total Seconds\"."
+  },
+  {
+    "name": "longitude_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Whole degrees of longitude in the FAA determination. FCC data element: \"Longitude Degrees\"."
+  },
+  {
+    "name": "longitude_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Minutes of longitude. FCC data element: \"Longitude Minutes\"."
+  },
+  {
+    "name": "longitude_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Seconds of longitude. FCC data element: \"Longitude Seconds\"."
+  },
+  {
+    "name": "longitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. E or W. FCC data element: \"Longitude Direction\"."
+  },
+  {
+    "name": "longitude_total_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. The whole longitude in seconds of arc, unsigned. FCC data element: \"Longitude Total Seconds\"."
+  },
+  {
+    "name": "height_ground_elevation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Ground elevation in the FAA determination, in meters. FCC data element: \"Height Ground Elevation\"."
+  },
+  {
+    "name": "height_overall_structure",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Overall structure height in the FAA determination, in meters. FCC data element: \"Height Overall Structure\"."
+  },
+  {
+    "name": "height_overall_amsl",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Overall height above mean sea level in the FAA determination, in meters. FCC data element: \"Height Overall AMSL\"."
+  },
+  {
+    "name": "faa_date_issued",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the FAA issued the determination. FCC data element: \"FAA Date Issued\"."
+  },
+  {
+    "name": "faa_date_keyed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the determination was entered. FCC data element: \"FAA Date Keyed\"."
+  },
+  {
+    "name": "faa_date_expiration",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date the FAA determination expires. FCC data element: \"FAA Date Expiration\"."
+  },
+  {
+    "name": "date_action",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date of the most recent action on the FAA determination. FCC data element: \"Date Action\"."
+  },
+  {
+    "name": "date_faa_final",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. FCC data element \"Date FAA Final\". FCC data element: \"Date FAA Final\"."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. City in the FAA determination. FCC data element: \"City\"."
+  },
+  {
+    "name": "state_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter state code in the FAA determination. FCC data element: \"State Code\"."
+  },
+  {
+    "name": "business_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Business name in the FAA determination. FCC data element: \"Business Name\"."
+  },
+  {
+    "name": "first_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. First name of the person named in the FAA determination. FCC data element: \"First Name\"."
+  },
+  {
+    "name": "middle_initial",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Middle initial of the person named in the FAA determination. FCC data element: \"Middle Initial\"."
+  },
+  {
+    "name": "last_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Last name of the person named in the FAA determination. FCC data element: \"Last Name\"."
+  },
+  {
+    "name": "suffix",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name suffix of the person named in the FAA determination. FCC data element: \"Suffix\"."
+  },
+  {
+    "name": "faa_emi_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC data element \"FAA EMI Flag\". FCC data element: \"FAA EMI Flag\"."
+  },
+  {
+    "name": "version",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Version number of the determination record. Higher is newer. FCC data element: \"Version\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

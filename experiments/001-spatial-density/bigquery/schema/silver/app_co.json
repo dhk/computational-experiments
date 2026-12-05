@@ -1,0 +1,140 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "coordinate_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the point is a single tower or one position in an antenna array. Codes: T Tower; A Array. FCC data element: \"Coordinate Type\"."
+  },
+  {
+    "name": "latitude_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Whole degrees of latitude (NAD83). FCC data element: \"Latitude Degrees\"."
+  },
+  {
+    "name": "latitude_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Minutes of latitude. FCC data element: \"Latitude Minutes\"."
+  },
+  {
+    "name": "latitude_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Seconds of latitude. FCC data element: \"Latitude Seconds\"."
+  },
+  {
+    "name": "latitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "N or S. FCC data element: \"Latitude Direction\"."
+  },
+  {
+    "name": "latitude_total_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "The whole latitude in seconds of arc, unsigned. FCC data element: \"Latitude Total Seconds\"."
+  },
+  {
+    "name": "longitude_degrees",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Whole degrees of longitude (NAD83). FCC data element: \"Longitude Degrees\"."
+  },
+  {
+    "name": "longitude_minutes",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Minutes of longitude. FCC data element: \"Longitude Minutes\"."
+  },
+  {
+    "name": "longitude_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Seconds of longitude. FCC data element: \"Longitude Seconds\"."
+  },
+  {
+    "name": "longitude_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "E or W. FCC data element: \"Longitude Direction\"."
+  },
+  {
+    "name": "longitude_total_seconds",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "The whole longitude in seconds of arc, unsigned. FCC data element: \"Longitude Total Seconds\"."
+  },
+  {
+    "name": "array_tower_position",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "This tower's position number within an antenna array. FCC data element: \"Array Tower Position\"."
+  },
+  {
+    "name": "array_total_tower",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of towers in the antenna array. FCC data element: \"Array Total Tower\"."
+  },
+  {
+    "name": "latitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Latitude in signed decimal degrees, NAD83 (south is negative). Computed in silver from degrees, minutes and seconds, or from total seconds when those are missing."
+  },
+  {
+    "name": "longitude",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Longitude in signed decimal degrees, NAD83 (west is negative). Computed in silver from degrees, minutes and seconds, or from total seconds when those are missing."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

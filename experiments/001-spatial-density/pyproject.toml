@@ -7,6 +7,7 @@ license = "MIT"
 dependencies = [
     "duckdb>=1.5,<2",  # 2.x wheels crash on pre-AVX2 CPUs (Illegal instruction)
     "pyarrow>=15",
+    "pyyaml>=6",
 ]
 
 [project.optional-dependencies]

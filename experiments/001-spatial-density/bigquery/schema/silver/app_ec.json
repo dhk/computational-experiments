@@ -1,0 +1,104 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC record type of the row, such as RA, EN or CO. FCC data element: \"Record Type\"."
+  },
+  {
+    "name": "content_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the row belongs to an application or a registration. Codes: APP Application; REG Registration. FCC data element: \"Content Indicator\"."
+  },
+  {
+    "name": "file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC application file number. Joins application records to each other. FCC data element: \"File Number\"."
+  },
+  {
+    "name": "registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. FCC data element: \"Registration Number\"."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "FCC's internal key for one application or registration. Every record of that filing (RA, EN, CO, RE and so on) carries the same value. FCC data element: \"Unique System Identifier\"."
+  },
+  {
+    "name": "waiver_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Waiver Indicator\". FCC data element: \"Waiver Indicator\"."
+  },
+  {
+    "name": "other_federal_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Other Federal Agency Flag\". FCC data element: \"Other Federal Agency Flag\"."
+  },
+  {
+    "name": "fed_lands_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Federal Agency Reason\". FCC data element: \"Federal Agency Reason\"."
+  },
+  {
+    "name": "fed_agency_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name of the other federal agency involved. FCC data element: \"Federal Agency Name\"."
+  },
+  {
+    "name": "national_notice_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date of national public notice. FCC data element: \"National Notice Date\"."
+  },
+  {
+    "name": "env_assessment_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Environmental Assessment Indicator\". FCC data element: \"Environmental Assessment Indicator\"."
+  },
+  {
+    "name": "env_cert_flag",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Certification Indicator\". FCC data element: \"Certification Indicator\"."
+  },
+  {
+    "name": "env_cert_basis",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC data element \"Basis for Certification\". FCC data element: \"Basis for Certification\"."
+  },
+  {
+    "name": "local_notice_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date of local public notice. FCC data element: \"Local Notice Date\"."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]
