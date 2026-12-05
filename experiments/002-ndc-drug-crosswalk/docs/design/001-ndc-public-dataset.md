@@ -1,10 +1,10 @@
 # An integrated, public NDC drug dataset in BigQuery
 
-- **Experiment:** 002, NDC–CMS drug crosswalk. No Research Ledger entry yet (see *Decisions*).
+- **Experiment:** 002, NDC–CMS drug crosswalk. Research Ledger entry approved (decision 6).
 - **Request UUID:** `6adc60b8-bf84-494b-96df-079f483c89ea`
 - **Response UUID:** `4a4c11a2-2ebf-410b-bb02-d5abdd811c2a`
 - **Date:** 2026-12-05
-- **Status:** proposal for the owner's review. Nothing has been built, no Google Cloud resource has been created, and nothing has been made public.
+- **Status:** decisions approved by the owner on 2026-12-05. Pipeline built and tested on made-up files only. No Google Cloud resource has been created, and nothing has been made public.
 
 ## Question
 
@@ -17,7 +17,7 @@ This note covers which sources are authoritative, which of them may be republish
 1. **Make the FDA NDC Directory the spine, with FDA's NSDE file for history.** The Directory is the only authoritative list of every listed NDC, but it drops a record once its marketing end date passes, so weekly snapshots plus NSDE's marketing-end and inactivation dates are what make history possible (section 1).
 2. **Use RxNorm's Current Prescribable Content, not the full RxNorm release.** It is public domain and needs no UMLS licence. The full release needs a UMLS licence and carries proprietary sources that must not be republished (section 2).
 3. **Classify with FDA's pharmacologic classes first, MED-RT second. Leave ATC and USP out of the public layers.** FDA's Established Pharmacologic Class (EPC) and related classes ship inside the NDC and SPL data. WHO's ATC terms forbid commercial redistribution and modification, which CC BY 4.0 would allow; USP states no licence for its Medicare Model Guidelines (section 3).
-4. **Bring in four CMS files in phase 1: NADAC, the ASP payment limits with their NDC–HCPCS crosswalk, and the Medicaid Drug Rebate Program product file.** Add Medicaid State Drug Utilization Data and Part D formulary files in phase 2. **Drop CPT-coded rows from the public layers**, because the AMA's licence forbids redistributing CPT (section 4).
+4. **Bring in four CMS files in phase 1: NADAC, the ASP payment limits with their NDC–HCPCS crosswalk, and the Medicaid Drug Rebate Program product file.** Medicaid State Drug Utilization Data was added to phase 1 on 2026-12-05 (section 4); Part D formulary files stay in phase 2. **Drop CPT-coded rows from the public layers**, because the AMA's licence forbids redistributing CPT (section 4).
 5. **Key everything on an 11-digit, unhyphenated `ndc11`,** derived only from hyphenated NDCs, and carry a forward-compatible `ndc12` for FDA's 12-digit format, which takes effect on 7 March 2033 (section 5).
 6. **Don't duplicate what Google already hosts.** Google announced RxNorm and HCPCS Level II as BigQuery public datasets in 2017, but their freshness is unverified from here. Check with the query in section 6 before the build; this dataset's value is the NDC-centred integration, not a second copy of RxNorm.
 7. **Same architecture and tooling as Experiment 001**: DuckDB builds bronze, silver and gold locally as Parquet; batch loads to project `computational-experiments`, datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold, public after the first load checks out).
@@ -68,11 +68,13 @@ FDA classes answer "what kind of drug is this" well. They do not answer "what co
 | **NADAC** (National Average Drug Acquisition Cost) | Price per unit per NDC, with effective dates | Weekly files; monthly rates released the first Monday on or after the 15th ([Medicaid.gov, pharmacy pricing](https://www.medicaid.gov/medicaid/prescription-drugs/pharmacy-pricing)) | Since December 2024, generic monthly rates use a three-month moving average. Annual datasets are on data.gov ([NADAC 2026](https://catalog-beta.data.gov/dataset/nadac-national-average-drug-acquisition-cost-2026)) | 1 |
 | **ASP payment limits and NDC–HCPCS crosswalk** | Payment limit per HCPCS billing unit; crosswalk from NDC to HCPCS | Quarterly (January, April, July, October), plus a seasonal vaccine release ([CMS, ASP pricing files](https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files)) | Some files are revised after release, so a quarter can change after we load it. Includes vaccine rows that use CPT codes (see below) | 1 |
 | **Medicaid Drug Rebate Program product file** | One row per NDC: labeler, drug category and type, COD status, FDA approval and market dates, unit type, units per package, termination date, application number ([Medicaid.gov, MDRP data](https://www.medicaid.gov/medicaid/prescription-drugs/medicaid-drug-rebate-program/medicaid-drug-rebate-program-data)) | Quarterly, with weekly files of newly reported drugs | COD status replaced the DESI rating. A good second opinion on market and termination dates | 1 |
-| **State Drug Utilization Data** | State × year × quarter × NDC × utilization type: units, prescriptions, amounts reimbursed ([field descriptions](https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf)) | Quarterly | Counts under 11 are suppressed, with secondary suppression; a flag marks them. The best large fact table for dashboard tests | 2 |
+| **State Drug Utilization Data** | State × year × quarter × NDC × utilization type: units, prescriptions, amounts reimbursed ([field descriptions](https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf)) | Quarterly | Counts under 11 are suppressed, with secondary suppression; a flag marks them. The best large fact table for dashboard tests. Past years are revised (see below) | 1 |
 | **Part D formulary files** | Plan formulary × RxCUI, with an "11-digit proxy" NDC, tier, prior authorisation, step therapy, quantity limits ([PUF record layout 2027](https://data.cms.gov/sites/default/files/2026-10/PUFRecordLayout-2027.pdf)) | Monthly and quarterly releases | The NDC is a representative proxy for the RxCUI, so join on RxCUI, not NDC | 2 |
 | **Part D Spending by Drug** | Brand name × generic name × manufacturer; no NDC or RxCUI ([data dictionary](https://data.cms.gov/sites/default/files/2025-05/Medicare%20Part%20D%20Spending%20by%20Drug%20Data%20Dictionary%2020250425_508.pdf)) | Annual and quarterly | Joins only by name matching, which is lossy | Defer |
 
 **CPT codes must not be republished.** HCPCS Level I is the AMA's CPT. CMS's licence for CPT content limits use to internal use in CMS-administered programs and prohibits "transferring copies of CPT to any party not bound by this agreement," "creating any modified or derivative work of CPT" and "making any commercial use of CPT" ([CMS, CPT licence](https://www.cms.gov/license/ama)). CMS's older ASP downloads went through that licence page; the current page shows no licence gate ([ASP pricing files](https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files)), but the CPT codes inside are still the AMA's. **Proposal:** silver keeps only HCPCS Level II codes (a letter followed by four digits) and drops rows whose code is CPT, recording the count in the rejects report. Bronze keeps the files as delivered and stays private.
+
+**Medicaid State Drug Utilization Data: terms and fit (added 2026-12-05).** The owner asked for it alongside NADAC. Data.gov's catalogue labels each annual SDUD dataset public domain, with access level "public" ([U.S. public domain label](https://www.usa.gov/publicdomain/label/1.0/), as cited by the data.gov entries). CMS suppresses counts under 11 itself and applies secondary suppression so suppressed cells can't be recovered from totals ([SDUD FAQ](https://www.medicaid.gov/medicaid/prescription-drugs/state-drug-utilization-data/state-drug-utilization-data-faq); [field descriptions](https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf)); no other use or redistribution condition is stated. It fits phase 1 cleanly: it joins on the same package NDC as NADAC, its labeler, product and package segments build an `ndc11` without ambiguity, and it carries no personal data. Two cautions: CMS revises past years (an annual file can be replaced long after its year ends), so gold keeps the latest snapshot's row per NDC, state, quarter and utilisation type; and it is the largest source here, so one year should be sized before the archive is loaded.
 
 **CMS terms otherwise.** The CMS pages above state no data licence beyond disclaimers that the files do not modify statute; I treat them as U.S. Government works ([17 U.S.C. § 105](https://www.law.cornell.edu/uscode/text/17/105)).
 
@@ -203,12 +205,27 @@ Shared code with Experiment 001 (SCD2 merge, manifest, dry-run BigQuery commands
 
 ## Decisions for the owner
 
+**Approved 2026-12-05:** the owner said yes to all six picks below.
+
 1. **Source exclusions.** Exclude ATC, USP MMG and SNOMED-based classes from the public layers, use RxNorm's prescribable subset only, and drop CPT rows in silver. (My pick: yes to all.)
 2. **Licence.** CC BY 4.0 on silver and gold, matching Experiment 001, with the NLM statement and FDA caveats in each description. (My pick: CC BY 4.0, for consistency across the two datasets.)
 3. **Project and billing.** Same project `computational-experiments`, three new datasets `ndc_bronze`, `ndc_silver`, `ndc`. Billing is already on there. (My pick: same project.)
 4. **Public access.** Silver and gold public by IAM grant after the first real load checks out; bronze private. (My pick: as for Experiment 001.)
-5. **Phase 1 scope.** FDA NDC Directory, NSDE, RxNorm prescribable, FDA classes, NADAC, ASP and crosswalk, MDRP product file. Phase 2: SDUD, Part D formulary, MED-RT, full SPL. (My pick: as listed.)
+5. **Phase 1 scope.** FDA NDC Directory, NSDE, RxNorm prescribable, FDA classes, NADAC, ASP and crosswalk, MDRP product file. Phase 2: SDUD, Part D formulary, MED-RT, full SPL. (My pick: as listed. SDUD later moved to phase 1 at the owner's request.)
 6. **Research Ledger.** The repository links each experiment to a ledger question. This one is a dataset and dashboard testbed more than a research question; open a ledger entry anyway, or record it as infrastructure. (My pick: a short ledger entry, so the repository's convention holds.)
+
+## As built (2026-12-05)
+
+The pipeline in `src/ndcx/` follows this note, with these differences:
+
+- **No DailyMed mapping files in phase 1.** Classes come from the Directory's `PHARM_CLASSES` and RxCUIs from RxNorm's `RXNSAT` NDC attributes, which already carry what the mapping files would add.
+- **`dim_substance` is keyed on the substance name,** because the Directory's product file carries UNII preferred names, not UNII codes. Adding UNII codes needs the SPL or UNII files (phase 2).
+- **NSDE and MDRP history backfill is deferred.** Histories start from the first observed snapshot; NSDE and MDRP dates travel as attributes.
+- **RxNorm's ingredient hierarchy is not yet in gold.** `RXNREL` relationships are kept in silver (`rxnorm_relationship`).
+- **`ndc_wide` is a table,** rebuilt with gold, so dashboard tools that can't query views still see it.
+- **CMS files are read as CSV only.** Excel downloads are saved as CSV by hand and given a canonical name (`data/README.md`).
+- **The relabel event was dropped** from `fact_package_change`: the labeler code is part of the NDC, so a relabelled package is a new NDC. Labeler name changes appear as `labeler_renamed`.
+- **Column lists are unverified.** They follow each source's published definitions; the bronze layer keeps any unexpected column in `_extra_fields` and the build report lists missing and unexpected columns per file, so the first real build will show where a list is wrong.
 
 ## What this note did not verify
 

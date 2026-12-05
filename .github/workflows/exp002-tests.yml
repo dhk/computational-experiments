@@ -1,0 +1,25 @@
+name: Experiment 002 tests
+
+on:
+  pull_request:
+    paths: ["experiments/002-ndc-drug-crosswalk/**", ".github/workflows/exp002-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["experiments/002-ndc-drug-crosswalk/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/002-ndc-drug-crosswalk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      - run: uv run pytest -q

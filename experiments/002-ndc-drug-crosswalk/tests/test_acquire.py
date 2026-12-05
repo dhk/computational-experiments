@@ -1,0 +1,46 @@
+import hashlib
+import json
+import shutil
+from datetime import date
+
+import pytest
+
+from ndcx import sample
+from ndcx.acquire import acquire, register_local
+
+
+@pytest.mark.parametrize("via", [
+    "python",
+    pytest.param("curl", marks=pytest.mark.skipif(not shutil.which("curl"), reason="curl not installed")),
+])
+def test_acquire_records_provenance(tmp_path, via):
+    src = tmp_path / "src"
+    src.mkdir()
+    sample._zip(src / "ndctext.zip", sample.ndc_zip(sample.SNAPSHOTS[0]))
+    snap_dir = acquire(tmp_path / "raw", snapshot_date=date(2026, 11, 22),
+                       targets={"ndctext.zip": (src / "ndctext.zip").as_uri()}, via=via)
+    m = json.loads((snap_dir / "manifest.json").read_text())
+    f = m["files"]["ndctext.zip"]
+    assert m["snapshot_date"] == "2026-11-22"
+    assert f["sha256"] == hashlib.sha256((src / "ndctext.zip").read_bytes()).hexdigest()
+    assert f["bytes"] == (src / "ndctext.zip").stat().st_size and f["url"].startswith("file:")
+
+
+def test_register_keeps_downloads_and_reports_unrecognised_files(tmp_path):
+    d = tmp_path / "raw" / "2026-11-22"
+    d.mkdir(parents=True)
+    (d / "nadac_2026.csv").write_text(sample.nadac(sample.SNAPSHOTS[0]))
+    (d / "notes.txt").write_text("not a source")
+    m = register_local(d, date(2026, 11, 22))
+    assert set(m["files"]) == {"nadac_2026.csv", "notes.txt"}
+    assert m["unrecognised"] == ["notes.txt"]
+    assert m["files"]["nadac_2026.csv"]["url"] is None
+
+
+def test_build_refuses_files_missing_from_the_manifest(tmp_path):
+    from ndcx import pipeline
+    root = tmp_path / "data"
+    sample.write_sample(root / "raw")
+    (root / "raw" / "2026-11-22" / "sdud_2024.csv").write_text(sample.sdud())
+    with pytest.raises(ValueError, match="register"):
+        pipeline.build_snapshot(root, date(2026, 11, 22))
