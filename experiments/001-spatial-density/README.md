@@ -47,7 +47,7 @@ uv run fccasr density-bq                       # print the bq commands that load
 - `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map, with an opacity slider and a minimum count per cell. Counts cover every structure in the contiguous US, not the map's filters.
 - `grids/<layout>.json`: every occupied cell of the six square layouts, for the map's "Every cell" option, loaded only when it is ticked.
 
-First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md), with squares on the Albers plane (rerun `fccasr density` for north-up squares). Timings there come from a development container, not the controlled benchmark the specification calls for.
+First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md), with squares on the Albers plane (rerun `fccasr density` for north-up squares). Run from gold Parquet on lobster; its timings are not the controlled benchmark the specification calls for.
 
 ## Renderers
 
