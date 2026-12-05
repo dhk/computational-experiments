@@ -111,6 +111,13 @@ def main(argv=None) -> None:
     dn.add_argument("--full-kmeans-max-k", type=int, default=3000,
                     help="largest k for full K-means; MiniBatch runs every k (default: %(default)s)")
 
+    dq = sub.add_parser("density-bq", help="print (or with --execute run) the bq commands that load the grid "
+                        "cells written by `density` and create the v_grid_cells view")
+    dq.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest density output")
+    dq.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    dq.add_argument("--dataset", default="fcc_asr")
+    dq.add_argument("--execute", action="store_true")
+
     # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
     ua = sub.add_parser("uls-acquire", help="download the complete FCC ULS licence zips into uls/raw/<date>/")
     ua.add_argument("--snapshot-date", type=date.fromisoformat)
@@ -176,7 +183,7 @@ def main(argv=None) -> None:
         from .render import site
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
-        for p in site.write_site(out, towers, beams):
+        for p in site.write_site(out, towers, beams, grids=_grids_for(args, towers)):
             print(p)
         print(f"{towers['meta']['count']} structures, {len(beams['ant']['az'])} antennas, "
               f"{len(beams['path']['lat0'])} microwave paths")
@@ -189,6 +196,11 @@ def main(argv=None) -> None:
         bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)
     elif args.cmd == "density":
         _density(args)
+    elif args.cmd == "density-bq":
+        from .density import export
+        root = args.data / "density"
+        d = root / args.snapshot_date.isoformat() if args.snapshot_date else export.latest_dir(root)
+        bigquery.run(export.bq_commands(d / "grid_cells.parquet", args.project, args.dataset), execute=args.execute)
     elif args.cmd.startswith("uls-"):
         _uls(args)
     elif args.cmd == "bq-public":
@@ -235,9 +247,25 @@ def _density(args) -> None:
                     dataset=args.dataset, snapshot_date=args.snapshot_date)
     out = args.out or HERE / "results" / (c.snapshot_date or "undated")
     ks = tuple(int(k) for k in args.k.split(",")) if args.k else clusters.K_SWEEP
+    grids_dir = args.data / "density" / (c.snapshot_date or "undated")
     r = run.run(c, out, seed=args.seed, stream_ops=args.stream_ops, k_sweep=ks,
-                full_kmeans_max_k=args.full_kmeans_max_k)
+                full_kmeans_max_k=args.full_kmeans_max_k, data_dir=grids_dir)
     print(f"{r['corpus']['points']:,} points, {r['total_seconds']:.0f} s; wrote {out}/grid-overlays.md and .json")
+    e = r["exports"]
+    print(f"grids: {grids_dir}/grid_cells.parquet ({e['grid_cells.parquet']['rows']:,} cells), "
+          f"grids.json for the map ({e['grids.json']['bytes'] / 1048576:.1f} MB); "
+          "`fccasr render` picks it up, `fccasr density-bq` loads the cells to BigQuery")
+
+
+def _grids_for(args, towers: dict) -> dict | None:
+    """The density grid layer written by `fccasr density` for this snapshot, if there is one."""
+    if towers["meta"].get("synthetic") or not towers["meta"].get("snapshot_date"):
+        return None
+    p = args.data / "density" / towers["meta"]["snapshot_date"] / "grids.json"
+    if not p.exists():
+        return None
+    print(f"grid layer: {p}")
+    return json.loads(p.read_text())
 
 
 def _render_data(args) -> tuple[dict, dict]:
@@ -278,7 +306,7 @@ def _publish(args) -> None:
     domain = args.domain or None
     canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
     site_dir, pages_dir = args.data / "site", args.data / "pages"
-    site.write_site(site_dir, towers, beams, canonical=canonical)
+    site.write_site(site_dir, towers, beams, canonical=canonical, grids=_grids_for(args, towers))
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")

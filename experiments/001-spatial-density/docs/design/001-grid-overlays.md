@@ -37,6 +37,10 @@ This is not yet the discovery-quality evaluation the specification calls for, wh
 
 The corpus has one snapshot, so `fact_registration_change` is empty and there are no observed changes to replay. The stream is simulated and labelled as such: 20,000 operations from seed 1, about 30% inserts near existing structures, 30% deletes and 40% relocations (half short moves under 5 miles, half anywhere), with some inserts placed exactly on stride lines. Every layout's incremental counts are compared with a full recount at the end.
 
+## Outputs
+
+Each run writes `grid_cells.parquet`, every occupied cell of every layout (1,235,654 rows, about 120 MB, for 2026-11-29), and `grids.json` for the map. The table's `rank` is a dense rank by count within a layout, and `for_widths_mi` names the window widths an H3 layout is a comparator for. Outlines are densified (8 points per edge for squares 50 miles or wider) before they are taken back to latitude and longitude, so a 100-mile square keeps its true curved shape. The map shows the densest 4,000 cells of each layout rather than all of them, to keep the page near 4.5 MB; the outlined cells are the 10 most distinct by the same 25% overlap rule as the comparison. H3 neighbourhoods are in the table but not on the map, because 7-cell disks at the same resolution overlap and read as noise.
+
 ## Not yet done
 
 Synthetic cluster injection, maintained top-k rankings, persistence (DuckDB or BigQuery storage of counters), MiniBatch `partial_fit` under the stream, repeated controlled timings on documented hardware, and replay of real changes once a second snapshot is loaded.

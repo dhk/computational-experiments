@@ -13,8 +13,13 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 STATIC = ("index.html", "us-states-10m.json", "NOTICE.md")
 
 
-def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None) -> list[Path]:
-    """``canonical`` is the page's public address, for search engines; omit it for local use."""
+def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
+               grids: dict | None = None) -> list[Path]:
+    """``canonical`` is the page's public address, for search engines; omit it for local use.
+
+    ``grids`` is the density grid layer from ``fccasr density`` (``grids.json``); without it the
+    page offers no grid layer, and any grids.json left from an earlier render is removed.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -29,7 +34,10 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
         else:
             shutil.copyfile(ASSETS / name, out_dir / name)
         written.append(out_dir / name)
-    for name, payload in (("towers.json", towers), ("beams.json", beams)):
+    if grids is None and (out_dir / "grids.json").exists():
+        (out_dir / "grids.json").unlink()
+    payloads = [("towers.json", towers), ("beams.json", beams)] + ([("grids.json", grids)] if grids else [])
+    for name, payload in payloads:
         p = out_dir / name
         p.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         written.append(p)

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import clusters, evaluate, h3cells, windows
+from . import clusters, evaluate, export, h3cells, windows
 from . import corpus as corpus_mod
 
 TOPK = (10, 100, 1000)
@@ -272,10 +272,12 @@ def evaluate_all(c, layouts, counts_by, fits) -> dict:
 
 
 def run(c, out_dir: Path, *, seed: int = 1, stream_ops: int = 20000, k_sweep=clusters.K_SWEEP,
-        full_kmeans_max_k: int = 3000) -> dict:
+        full_kmeans_max_k: int = 3000, data_dir: Path | None = None) -> dict:
+    """``data_dir``, when given, receives the grids themselves (``export.write``)."""
     t_start = time.perf_counter()
     layouts = windows.square_layouts() + h3cells.h3_layouts(windows.SCALES_MI)
     layout_rows, counts_by = build_layouts(c, layouts)
+    exports = export.write(c, layouts, counts_by, _layout_widths, data_dir) if data_dir else None
     ops = update_stream(c, stream_ops, seed)
     stream_rows = replay(c, layouts, ops)
     bounds = replay_reference_bounds(c, ops)
@@ -307,6 +309,7 @@ def run(c, out_dir: Path, *, seed: int = 1, stream_ops: int = 20000, k_sweep=clu
                    {"size_max": int(f["sizes"].max()), "size_p50": float(np.median(f["sizes"])),
                     "rms_mi_p50": float(np.median(f["rms_mi"]))} for f in fits],
         "quality": quality,
+        "exports": exports,
         "total_seconds": time.perf_counter() - t_start,
     }
     out_dir = Path(out_dir)

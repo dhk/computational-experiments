@@ -35,7 +35,13 @@ uv sync --extra dev --extra density
 uv run fccasr density                          # from local gold Parquet; writes results/<snapshot>/grid-overlays.{md,json}
 uv run fccasr density --source bigquery        # from the published fcc_asr dataset
 uv run fccasr density --source pack --pack towers.json   # from the published map's data
+uv run fccasr density-bq                       # print the bq commands that load the grid cells; --execute runs them
 ```
+
+`density` also writes every grid's cells to `data/density/<snapshot>/`:
+
+- `grid_cells.parquet`: one row per occupied cell of all 15 layouts, with its count, rank, centre, area and outline as WKT. `density-bq` loads it as `fcc_asr.exp001_grid_cells` and creates the view `fcc_asr.v_grid_cells`, which turns the outline into a GEOGRAPHY for Data Studio and GIS tools.
+- `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map. Counts cover every structure in the contiguous US, not the map's filters.
 
 First results, snapshot 2026-11-29: [`results/2026-11-29/grid-overlays.md`](results/2026-11-29/grid-overlays.md). Timings there come from a development container, not the controlled benchmark the specification calls for.
 

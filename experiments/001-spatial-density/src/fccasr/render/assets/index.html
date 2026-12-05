@@ -251,6 +251,11 @@ input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-off
     <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km, fixed, not range</label>
     <input type="range" id="wlen" min="1" max="40" step="1" value="5">
     <p class="hint" id="beamHint"></p>
+    <div id="gridBox" hidden>
+      <h2><label for="grid">Density grid</label></h2>
+      <select id="grid"><option value="">None</option></select>
+      <p class="hint" id="gridHint"></p>
+    </div>
     <h2><label for="colour">Colour by</label></h2>
     <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
     <div class="actions"><button type="button" class="btn" id="reset">Reset filters</button></div>
@@ -325,6 +330,7 @@ const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hm
 let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null, hTopAll = 700;
 let groups = [], typeGroup = [], groupMembers = [];
 let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
+let G = null; const gridCache = new Map();  // grids.json from `fccasr density`, and each layer's cells once built
 
 function setupFacet(key, boxId, dict, defaults) {
   const box = $(boxId);
@@ -604,7 +610,56 @@ function legend(mode) {
   let html = rows.map(([c, t]) => `<div><i style="background:rgb(${c})"></i>${esc(t)}</div>`).join('');
   if ($('showWedges').checked && B.ant.az.length) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
   if ($('showPaths').checked && B.path.lat0.length) html += `<div><i style="background:rgb(${C.purple})"></i>Microwave path</div>`;
+  const gm = gridMeta($('grid').value);
+  if (gm) html += `<div><i class="area" style="background:linear-gradient(90deg, rgb(${C.border}), rgb(${C.accent}), rgb(${C.text}))"></i>${esc(gm.label)}, ${fmt(gm.min_shown)} to ${fmt(gm.max)} structures</div>` +
+    `<div><i class="area" style="background:none;border:2px solid rgb(${C.text})"></i>Most distinct dense cells</div>`;
   $('legend').innerHTML = html;
+}
+
+// Density grid cells: counts cover every structure at the snapshot, so they do not follow the filters.
+function gridMeta(id) { return G && G.meta.layers.find(m => m.id === id); }
+function gridCells(id) {
+  if (gridCache.has(id)) return gridCache.get(id);
+  const L = G.layers[id], top = new Set(L.top), cells = [];
+  let rank = 0, prev = null;
+  for (let k = 0; k < L.n.length; k++) {
+    if (L.n[k] !== prev) { rank++; prev = L.n[k]; }
+    const f = L.poly[k], ring = [];
+    for (let v = 0; v < f.length; v += 2) ring.push([f[v], f[v + 1]]);
+    cells.push({ring, n: L.n[k], rank, top: top.has(k)});
+  }
+  gridCache.set(id, cells);
+  return cells;
+}
+// Log scale, because counts run from one structure to thousands; same ramp as height.
+function gridColour(n, max) {
+  const x = max > 1 ? Math.log(n) / Math.log(max) : 1;
+  return x < 0.5 ? mix(C.border, C.accent, x / 0.5) : mix(C.accent, C.text, (x - 0.5) / 0.5);
+}
+function gridLayers() {
+  const id = $('grid').value, m = gridMeta(id);
+  if (!m) return [];
+  const cells = gridCells(id), a = m.family === 'overlap' || m.family === 'h3_disk' ? 90 : 150;
+  return [
+    new deck.PolygonLayer({id: 'grid', data: cells, getPolygon: d => d.ring, filled: true, stroked: false,
+      getFillColor: d => [...gridColour(d.n, m.max), a], pickable: true, autoHighlight: true,
+      highlightColor: [...C.text, 60], updateTriggers: {getFillColor: id}}),
+    new deck.PolygonLayer({id: 'gridTop', data: cells.filter(d => d.top), getPolygon: d => d.ring, filled: false,
+      stroked: true, getLineColor: [...C.text, 230], lineWidthUnits: 'pixels', getLineWidth: 2, pickable: false}),
+  ];
+}
+function gridHint() {
+  const m = gridMeta($('grid').value);
+  $('gridHint').textContent = !m ? 'Shade the map by how many structures fall in each cell.'
+    : `Densest ${fmt(m.shown)} of ${fmt(m.cells)} occupied cells, ${fmt(m.min_shown)} to ${fmt(m.max)} structures each. ` +
+      `The ${G.layers[m.id].top.length} most distinct are outlined. Counts cover every structure in the contiguous US, not the filters above.`;
+}
+function setupGrids() {
+  if (!G || !G.meta || !G.meta.layers.length) return;
+  $('grid').innerHTML = '<option value="">None</option>' +
+    G.meta.layers.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+  $('gridBox').hidden = false;
+  gridHint();
 }
 
 function wedgePoly(lat, lon, az, bw, km) {
@@ -631,6 +686,7 @@ function layers() {
   const out = [
     new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
       getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7}),
+    ...gridLayers(),
   ];
   const ring = {stroked: true, filled: true, getFillColor: [...C.accent, 18], getLineColor: [...C.accent, 220],
                 lineWidthUnits: 'pixels', getLineWidth: 1.5, pickable: false};
@@ -716,10 +772,11 @@ function filterStateList() {
 }
 
 async function main() {
-  [T, B, states] = await Promise.all([
+  [T, B, states, G] = await Promise.all([
     getJSON('towers.json', 'structures'),
     getJSON('beams.json', 'beams').catch(() => null),
     getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
+    getJSON('grids.json', 'density grids').catch(() => null),
   ]);
   B = B || {dict: {svc: []}, ant: {az: [], tower: []}, path: {lat0: []}};
   N = T.reg.length;
@@ -737,6 +794,7 @@ async function main() {
   setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
   setupTypes();
   setupStates();
+  setupGrids();
   if (!B.ant.az.length) { $('radOnly').disabled = true; $('colour').value = 'type'; }
   let hTop = 100; for (const h of T.h) if (h > hTop) hTop = h;
   hTopAll = Math.ceil(hTop / 50) * 50;
@@ -746,9 +804,14 @@ async function main() {
   deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
     initialViewState: {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
     controller: true, layers: [],
-    getTooltip: ({index, layer}) => layer && layer.id === 'towers' && index >= 0
-      ? {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`,
-         style: {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'}} : null});
+    getTooltip: ({index, layer, object}) => {
+      const style = {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'};
+      if (layer && layer.id === 'towers' && index >= 0)
+        return {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`, style};
+      if (layer && layer.id === 'grid' && object)
+        return {text: `${fmt(object.n)} structure${object.n === 1 ? '' : 's'} in this cell\nRank ${fmt(object.rank)} by count${object.top ? ', one of the most distinct' : ''}`, style};
+      return null;
+    }});
   $('status').textContent = '';
 
   let ot;
@@ -773,6 +836,7 @@ async function main() {
   $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
   for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => deckgl.setProps({layers: layers()}));
   $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });
+  $('grid').addEventListener('change', () => { gridHint(); deckgl.setProps({layers: layers()}); });
   $('reset').addEventListener('click', resetFilters);
   update();
 }
