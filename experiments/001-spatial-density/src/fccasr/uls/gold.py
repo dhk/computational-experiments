@@ -24,11 +24,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import duckdb
-import pyarrow as pa
-import pyarrow.parquet as pq
-
-from ..silver import _write
+from .. import duck
 from .silver import ANTENNA, LICENCE, LOCATION, PATH, history_path
 
 GOLD_TABLES = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
@@ -63,15 +59,20 @@ def _as_of(alias: str, key_on: str, snap: str = "s.snapshot_date") -> str:
             f"and {snap} < coalesce({alias}.valid_to, date '9999-12-31')")
 
 
+def _then(con, base: str, other: str, cols: str, on: str) -> None:
+    """Left-join ``other`` onto every row of temp table ``base`` (aliased ``s``), adding ``cols``."""
+    con.sql(f"create or replace temp table {base} as select s.*, {cols} from {base} s left join {other} on {on}")
+
+
 def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = None) -> dict:
     silver_root, gold_root = Path(silver_root), Path(gold_root)
     asr_gold_root = Path(asr_gold_root) if asr_gold_root else gold_root
-    con = duckdb.connect()
+    con = duck.connect(gold_root.parent / ".duckdb_tmp")
     for t in ("uls_hd", "uls_lo", "uls_an", "uls_fr", "uls_pa"):
         con.sql(f"create view {t} as select * from read_parquet('{silver_root}/{t}/*/data.parquet', "
                 f"union_by_name = true)")
     for spec in (LICENCE, LOCATION, ANTENNA, PATH):
-        con.register(spec.name + "_h", pq.read_table(history_path(silver_root, spec)))
+        con.sql(f"create view {spec.name}_h as select * from read_parquet('{history_path(silver_root, spec)}')")
     con.sql("create temp table service_groups (source_family varchar, service_group varchar)")
     con.executemany("insert into service_groups values (?, ?)", list(SERVICE_GROUPS.items()))
 
@@ -139,91 +140,115 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
         left join pos using (snapshot_date, unique_system_identifier, location_number)
         order by snapshot_date, unique_system_identifier, location_number
     """)
-    con.sql(f"""
+    # The two facts join each snapshot row to several large tables. One query with
+    # every join holds every hash table at once, which ran a 15 GB machine out of
+    # memory on the real licence files; one join per step lets DuckDB spill. Each
+    # join keys only on the snapshot row, so the steps give the same rows.
+    con.sql("""
+        create temp table _an as
+        select * from uls_an
+        where unique_system_identifier is not null and location_number is not null
+          and antenna_number is not null
+        qualify row_number() over (
+            partition by snapshot_date, unique_system_identifier, location_number, antenna_number
+            order by source_family, _line_number) = 1
+    """)
+    con.sql("""
+        create temp table _an_fr as
+        select snapshot_date, unique_system_identifier, location_number, antenna_number,
+               min(frequency_assigned) as frequency_min_mhz,
+               max(coalesce(frequency_upper_band, frequency_assigned)) as frequency_max_mhz,
+               count(*) as frequency_count, max(power_erp) as max_power_erp_w, max(eirp) as max_eirp_dbm
+        from uls_fr group by all
+    """)
+    _then(con, "_an", "_an_fr fr", "fr.frequency_min_mhz, fr.frequency_max_mhz, fr.frequency_count, "
+          "fr.max_power_erp_w, fr.max_eirp_dbm",
+          "fr.snapshot_date = s.snapshot_date and fr.unique_system_identifier = s.unique_system_identifier "
+          "and fr.location_number = s.location_number and fr.antenna_number = s.antenna_number")
+    _then(con, "_an", "uls_antenna_h a", "a.uls_antenna_sk as _antenna_sk",
+          _as_of('a', 'a.unique_system_identifier = s.unique_system_identifier '
+                 'and a.location_number = s.location_number and a.antenna_number = s.antenna_number'))
+    _then(con, "_an", "uls_bridge_structure_location b",
+          "b.structure_sk as _structure_sk, b.asr_registration_number as _asr_registration_number, "
+          "b.match_quality as _match_quality, b.latitude as _latitude, b.longitude as _longitude",
+          "b.snapshot_date = s.snapshot_date and b.unique_system_identifier = s.unique_system_identifier "
+          "and b.location_number = s.location_number")
+    _then(con, "_an", "uls_dim_licence l",
+          "l.licence_sk as _licence_sk, l.service_group as _service_group, "
+          "l.radio_service_code as _radio_service_code, l.license_status as _license_status",
+          _as_of('l', 'l.unique_system_identifier = s.unique_system_identifier'))
+    con.sql("""
         create temp table uls_fact_antenna_snapshot as
-        with s as (
-            select * from uls_an
-            where unique_system_identifier is not null and location_number is not null
-              and antenna_number is not null
-            qualify row_number() over (
-                partition by snapshot_date, unique_system_identifier, location_number, antenna_number
-                order by source_family, _line_number) = 1
-        ),
-        fr as (
-            select snapshot_date, unique_system_identifier, location_number, antenna_number,
-                   min(frequency_assigned) as frequency_min_mhz,
-                   max(coalesce(frequency_upper_band, frequency_assigned)) as frequency_max_mhz,
-                   count(*) as frequency_count, max(power_erp) as max_power_erp_w, max(eirp) as max_eirp_dbm
-            from uls_fr group by all
-        )
         select s.snapshot_date, cast(strftime(s.snapshot_date, '%Y%m%d') as integer) as snapshot_date_key,
-               s.unique_system_identifier, s.call_sign, l.licence_sk, l.service_group, l.radio_service_code,
-               l.license_status, s.location_number, s.antenna_number, a.uls_antenna_sk as antenna_sk,
-               b.structure_sk, b.asr_registration_number, b.match_quality, b.latitude, b.longitude,
+               s.unique_system_identifier, s.call_sign, s._licence_sk as licence_sk,
+               s._service_group as service_group, s._radio_service_code as radio_service_code,
+               s._license_status as license_status, s.location_number, s.antenna_number,
+               s._antenna_sk as antenna_sk, s._structure_sk as structure_sk,
+               s._asr_registration_number as asr_registration_number, s._match_quality as match_quality,
+               s._latitude as latitude, s._longitude as longitude,
                s.antenna_type_code, s.azimuth, s.beamwidth, s.tilt, s.gain, s.height_to_tip,
                s.height_to_center_raat, s.polarization_code, s.path_number,
-               fr.frequency_min_mhz, fr.frequency_max_mhz, coalesce(fr.frequency_count, 0) as frequency_count,
-               greatest(s.maximum_erp, fr.max_power_erp_w) as max_erp_w, fr.max_eirp_dbm
-        from s
-        left join uls_dim_licence l on {_as_of('l', 'l.unique_system_identifier = s.unique_system_identifier')}
-        left join uls_antenna_h a on {_as_of('a', '''a.unique_system_identifier = s.unique_system_identifier
-             and a.location_number = s.location_number and a.antenna_number = s.antenna_number''')}
-        left join uls_bridge_structure_location b on b.snapshot_date = s.snapshot_date
-             and b.unique_system_identifier = s.unique_system_identifier and b.location_number = s.location_number
-        left join fr on fr.snapshot_date = s.snapshot_date
-             and fr.unique_system_identifier = s.unique_system_identifier
-             and fr.location_number = s.location_number and fr.antenna_number = s.antenna_number
+               s.frequency_min_mhz, s.frequency_max_mhz, coalesce(s.frequency_count, 0) as frequency_count,
+               greatest(s.maximum_erp, s.max_power_erp_w) as max_erp_w, s.max_eirp_dbm
+        from _an s
         order by s.snapshot_date, s.unique_system_identifier, s.location_number, s.antenna_number
     """)
+    con.sql("drop table _an; drop table _an_fr")
+
+    con.sql("""
+        create temp table _pa as
+        select * from uls_pa
+        where unique_system_identifier is not null and path_number is not null
+        qualify row_number() over (partition by snapshot_date, unique_system_identifier, path_number
+                                   order by source_family, _line_number) = 1
+    """)
+    _then(con, "_pa", "uls_dim_licence l",
+          "l.licence_sk as _licence_sk, l.service_group as _service_group, "
+          "l.radio_service_code as _radio_service_code, l.license_status as _license_status",
+          _as_of('l', 'l.unique_system_identifier = s.unique_system_identifier'))
+    _then(con, "_pa", "uls_path_h p", "p.uls_path_sk as _path_sk",
+          _as_of('p', 'p.unique_system_identifier = s.unique_system_identifier and p.path_number = s.path_number'))
+    for end in ("transmit", "receiver"):
+        _then(con, "_pa", "uls_bridge_structure_location b",
+              f"b.structure_sk as _{end}_structure_sk, b.asr_registration_number as _{end}_asr, "
+              f"b.latitude as _{end}_latitude, b.longitude as _{end}_longitude",
+              f"b.snapshot_date = s.snapshot_date and b.unique_system_identifier = s.unique_system_identifier "
+              f"and b.location_number = s.{end}_location_number")
+    _then(con, "_pa", "uls_fact_antenna_snapshot ant",
+          "ant.frequency_min_mhz as _frequency_min_mhz, ant.frequency_max_mhz as _frequency_max_mhz",
+          "ant.snapshot_date = s.snapshot_date and ant.unique_system_identifier = s.unique_system_identifier "
+          "and ant.location_number = s.transmit_location_number "
+          "and ant.antenna_number = s.transmit_antenna_number")
     con.sql(f"""
         create temp table uls_fact_microwave_path as
-        with s as (
-            select * from uls_pa
-            where unique_system_identifier is not null and path_number is not null
-            qualify row_number() over (partition by snapshot_date, unique_system_identifier, path_number
-                                       order by source_family, _line_number) = 1
-        )
         select s.snapshot_date, cast(strftime(s.snapshot_date, '%Y%m%d') as integer) as snapshot_date_key,
-               s.unique_system_identifier, s.callsign as call_sign, l.licence_sk, l.service_group,
-               l.radio_service_code, l.license_status, s.path_number, p.uls_path_sk as path_sk,
+               s.unique_system_identifier, s.callsign as call_sign, s._licence_sk as licence_sk,
+               s._service_group as service_group, s._radio_service_code as radio_service_code,
+               s._license_status as license_status, s.path_number, s._path_sk as path_sk,
                s.transmit_location_number, s.transmit_antenna_number,
                s.receiver_location_number, s.receiver_antenna_number, s.receiver_callsign, s.path_type_desc,
-               tx.structure_sk as transmit_structure_sk,
-               case when tx.structure_sk is not null then tx.asr_registration_number end
+               s._transmit_structure_sk as transmit_structure_sk,
+               case when s._transmit_structure_sk is not null then s._transmit_asr end
                    as transmit_registration_number,
-               tx.latitude as transmit_latitude,
-               tx.longitude as transmit_longitude,
-               rx.structure_sk as receiver_structure_sk,
-               case when rx.structure_sk is not null then rx.asr_registration_number end
+               s._transmit_latitude as transmit_latitude,
+               s._transmit_longitude as transmit_longitude,
+               s._receiver_structure_sk as receiver_structure_sk,
+               case when s._receiver_structure_sk is not null then s._receiver_asr end
                    as receiver_registration_number,
-               rx.latitude as receiver_latitude,
-               rx.longitude as receiver_longitude,
-               round({_haversine('tx.latitude', 'tx.longitude', 'rx.latitude', 'rx.longitude')} / 1000, 3)
+               s._receiver_latitude as receiver_latitude,
+               s._receiver_longitude as receiver_longitude,
+               round({_haversine('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')} / 1000, 3)
                    as length_km,
-               round({_bearing('tx.latitude', 'tx.longitude', 'rx.latitude', 'rx.longitude')}, 1)
+               round({_bearing('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')}, 1)
                    as bearing_deg,
-               ant.frequency_min_mhz, ant.frequency_max_mhz
-        from s
-        left join uls_dim_licence l on {_as_of('l', 'l.unique_system_identifier = s.unique_system_identifier')}
-        left join uls_path_h p on {_as_of('p', '''p.unique_system_identifier = s.unique_system_identifier
-             and p.path_number = s.path_number''')}
-        left join uls_bridge_structure_location tx on tx.snapshot_date = s.snapshot_date
-             and tx.unique_system_identifier = s.unique_system_identifier
-             and tx.location_number = s.transmit_location_number
-        left join uls_bridge_structure_location rx on rx.snapshot_date = s.snapshot_date
-             and rx.unique_system_identifier = s.unique_system_identifier
-             and rx.location_number = s.receiver_location_number
-        left join uls_fact_antenna_snapshot ant on ant.snapshot_date = s.snapshot_date
-             and ant.unique_system_identifier = s.unique_system_identifier
-             and ant.location_number = s.transmit_location_number
-             and ant.antenna_number = s.transmit_antenna_number
+               s._frequency_min_mhz as frequency_min_mhz, s._frequency_max_mhz as frequency_max_mhz
+        from _pa s
         order by s.snapshot_date, s.unique_system_identifier, s.path_number
     """)
+    con.sql("drop table _pa")
     report = {}
     for t in GOLD_TABLES:
-        tbl: pa.Table = con.sql(f"select * from {t}").to_arrow_table()
-        _write(tbl, gold_root / f"{t}.parquet")
-        report[t] = tbl.num_rows
+        report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
     report["link"] = link_report(con)
     return report
 
