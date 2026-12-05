@@ -15,6 +15,7 @@ read the latest ULS snapshot. They are drawing aids, not coverage.
 from __future__ import annotations
 
 import math
+
 from ..bigquery import LOCATION
 from ..schema import STRUCTURE_TYPES
 from .data import NOMINAL_NOTE, bigquery_tower_sql
