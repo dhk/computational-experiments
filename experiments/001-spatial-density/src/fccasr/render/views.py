@@ -14,6 +14,7 @@ read the latest ULS snapshot. They are drawing aids, not coverage.
 
 from __future__ import annotations
 
+import math
 from ..bigquery import LOCATION
 from ..schema import STRUCTURE_TYPES
 from .data import NOMINAL_NOTE, bigquery_tower_sql
@@ -57,6 +58,8 @@ def beam_wedge_view_sql(project: str, dataset: str = "fcc_asr", km: float = WEDG
     desc = (f"Nominal beam wedges, {km:g} km radius, one per active licensed antenna at the latest ULS snapshot. "
             + NOMINAL_NOTE + " Source: FCC Universal Licensing System. CC BY 4.0.").replace('"', "'")
     r = 6371.0088
+    # BigQuery has no RADIANS() or DEGREES(), so convert with constants.
+    rad, deg = repr(math.pi / 180), repr(180 / math.pi)
     return f"""create or replace view `{project}.{dataset}.v_beam_wedge`
 options (description = "{desc}")
 as
@@ -68,17 +71,17 @@ with a as (
 ),
 pts as (
   select a.snapshot_date, a.unique_system_identifier, a.location_number, a.antenna_number, i,
-         radians(a.latitude) as lat1, radians(a.longitude) as lon1, {km} / {r} as d,
-         radians(cast(a.azimuth as float64) - cast(a.beamwidth as float64) / 2
-                 + cast(a.beamwidth as float64) * i / {steps}) as b
+         a.latitude * {rad} as lat1, a.longitude * {rad} as lon1, {km} / {r} as d,
+         (cast(a.azimuth as float64) - cast(a.beamwidth as float64) / 2
+          + cast(a.beamwidth as float64) * i / {steps}) * {rad} as b
   from a, unnest(generate_array(0, {steps})) as i
 ),
 arc as (
   select snapshot_date, unique_system_identifier, location_number, antenna_number,
          array_agg(st_geogpoint(
-           degrees(lon1 + atan2(sin(b) * sin(d) * cos(lat1),
-                                cos(d) - sin(lat1) * sin(asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b))))),
-           degrees(asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b)))) order by i) as edge
+           (lon1 + atan2(sin(b) * sin(d) * cos(lat1),
+                         cos(d) - sin(lat1) * sin(asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b))))) * {deg},
+           asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b)) * {deg}) order by i) as edge
   from pts group by 1, 2, 3, 4
 )
 -- safe. turns a ring BigQuery rejects into a null wedge rather than a failed query.

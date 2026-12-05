@@ -182,6 +182,8 @@ def test_beam_views():
     assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1
     wedge = views.beam_wedge_view_sql("p")
     assert "v_beam_wedge" in wedge and "st_makepolygon" in wedge and "license_status = 'A'" in wedge
+    # BigQuery has no radians() or degrees().
+    assert "radians(" not in wedge and "degrees(" not in wedge
     assert "beamwidth < 360" in wedge and "not coverage" in wedge.lower()
     assert "st_makeline" in views.microwave_path_view_sql("p")
 
