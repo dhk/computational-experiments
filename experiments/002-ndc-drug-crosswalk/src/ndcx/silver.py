@@ -19,7 +19,9 @@ bronze, which is private, keeps them as delivered.
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from datetime import date
 from pathlib import Path
 
@@ -28,6 +30,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import ndc, scd2
+
+log = logging.getLogger("ndcx")
 
 LEVEL_II = r"^[A-V][0-9]{4}$"          # HCPCS Level II: a letter and four digits
 CPT_SHAPED = r"^[0-9]{4}[0-9AFMTU]$"   # CPT categories I-III and PLA codes: never published
@@ -670,14 +674,10 @@ class Silver:
 
 def build_silver(bronze_root: Path, silver_root: Path, snapshot_date: date, present: dict[str, bool]) -> dict:
     s = Silver(bronze_root, silver_root, snapshot_date, present)
-    s.fda()
-    s.nsde()
-    s.package_status()
-    s.rxnorm()
-    s.nadac()
-    s.asp()
-    s.mdrp()
-    s.sdud()
-    s.write_rejects()
-    s.merge_histories()
+    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.nadac, s.asp, s.mdrp, s.sdud,
+                 s.write_rejects, s.merge_histories):
+        t0 = time.monotonic()
+        log.info("silver %s: starting", step.__name__)
+        step()
+        log.info("silver %s: done in %.0fs", step.__name__, time.monotonic() - t0)
     return s.report

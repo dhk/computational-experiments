@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 from datetime import date
 from pathlib import Path
@@ -13,13 +14,16 @@ from .gold import build_gold
 from .silver import build_silver
 from .sources import check_licence_free
 
+log = logging.getLogger("ndcx")
+
 
 def paths(data_root: Path) -> dict[str, Path]:
     root = Path(data_root)
     return {k: root / k for k in ("raw", "bronze", "silver", "gold", "reports")}
 
 
-def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True) -> dict:
+def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
+                   workers: int | None = None) -> dict:
     p = paths(data_root)
     snap_dir = p["raw"] / snapshot_date.isoformat()
     check_licence_free(snap_dir)
@@ -30,19 +34,28 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True) -> d
                       if f.is_file() and f.name != "manifest.json" and f.name not in manifest["files"])
     if unlisted:
         raise ValueError(f"files not in {snap_dir}/manifest.json (run `ndcx register`): {unlisted}")
-    bronze = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest)
+    log.info("build %s: bronze", snapshot_date)
+    bronze = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest, workers=workers)
     present = {t: s.get("present", False) and not s.get("member_not_found") for t, s in bronze.items()}
     report = {
         "snapshot_date": snapshot_date.isoformat(),
         "manifest": manifest,
         "bronze": bronze,
-        "silver": build_silver(p["bronze"], p["silver"], snapshot_date, present),
+        "silver": _silver(p["bronze"], p["silver"], snapshot_date, present),
     }
     if gold:
+        log.info("build %s: gold", snapshot_date)
         report["gold"] = build_gold(p["silver"], p["gold"])
     p["reports"].mkdir(parents=True, exist_ok=True)
-    (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+    out = p["reports"] / f"{snapshot_date.isoformat()}.json"
+    out.write_text(json.dumps(report, indent=2, default=str) + "\n")
+    log.info("build %s: done; report in %s", snapshot_date, out)
     return report
+
+
+def _silver(*args):
+    log.info("build %s: silver", args[2])
+    return build_silver(*args)
 
 
 def raw_snapshots(data_root: Path) -> list[date]:
@@ -61,3 +74,28 @@ def rebuild(data_root: Path) -> list[dict]:
             shutil.rmtree(target)
     snaps = raw_snapshots(data_root)
     return [build_snapshot(data_root, d, gold=(d == snaps[-1])) for d in snaps]
+
+
+def summary(report: dict) -> dict:
+    """The parts of a build report worth reading first: row counts and column surprises per source."""
+    bronze = {}
+    for table, s in report["bronze"].items():
+        if not s.get("present"):
+            bronze[table] = "absent"
+            continue
+        entry = {"rows": s["rows"], "seconds": s.get("seconds")}
+        for k in ("short_rows", "long_rows", "latin1_lines", "header_not_found", "member_not_found"):
+            if s.get(k):
+                entry[k] = s[k]
+        for k in ("missing_columns", "unexpected_columns"):
+            found = {m: cols for m, cols in (s.get(k) or {}).items() if cols}
+            if found:
+                entry[k] = found
+        bronze[table] = entry
+    out = {"snapshot_date": report["snapshot_date"], "bronze": bronze,
+           "silver_rows": report["silver"]["tables"],
+           "rejects_by_reason": report["silver"].get("rejects_by_reason", {}),
+           "histories": report["silver"].get("histories", {})}
+    if "gold" in report:
+        out["gold_rows"] = report["gold"]
+    return out

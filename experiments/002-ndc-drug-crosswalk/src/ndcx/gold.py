@@ -13,12 +13,16 @@ effective dates, CMS quarters) are attributes.
 
 from __future__ import annotations
 
+import logging
+import time
 from pathlib import Path
 
 import duckdb
 import pyarrow.parquet as pq
 
 from .silver import HISTORIES, history_path
+
+log = logging.getLogger("ndcx")
 
 GOLD_TABLES = (
     "dim_date", "dim_labeler", "dim_product", "dim_package", "dim_substance", "dim_pharm_class",
@@ -151,10 +155,12 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
     report = {}
 
     def materialise(name: str, sql: str) -> None:
+        t0 = time.monotonic()
         t = con.sql(sql).to_arrow_table()
         pq.write_table(t, gold_root / f"{name}.parquet", compression="zstd")
         con.register(name, t)
         report[name] = t.num_rows
+        log.info("gold %s: %s rows in %.0fs", name, f"{t.num_rows:,}", time.monotonic() - t0)
 
     for name, sql in tables.items():
         materialise(name, sql)

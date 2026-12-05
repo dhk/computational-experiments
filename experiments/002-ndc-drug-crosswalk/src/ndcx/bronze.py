@@ -23,10 +23,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
+import multiprocessing
+import os
 import re
 import sys
+import time
 import zipfile
-from contextlib import contextmanager
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
 
@@ -36,6 +40,9 @@ import pyarrow.parquet as pq
 from .sources import SOURCES, Source, find_files
 
 BATCH_ROWS = 100_000
+PROGRESS_ROWS = 1_000_000
+LOG_FORMAT = "%(asctime)s %(message)s"
+log = logging.getLogger("ndcx")
 HEADER_SCAN = 50
 LINEAGE = ("snapshot_date", "_source_family", "_source_member", "_source_sha256",
            "_line_number", "_source_field_count", "_extra_fields")
@@ -97,27 +104,60 @@ def _member_streams(path: Path, source: Source):
                 yield f"{path.name}:{n}", fh
 
 
-@contextmanager
-def _writer(out_path: Path, schema: pa.Schema):
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    cols: dict[str, list] = {n: [] for n in schema.names}
-    w = pq.ParquetWriter(out_path, schema, compression="zstd")
+class _Writer:
+    """Buffers rows column by column and writes them to Parquet in batches.
 
-    def flush():
-        if cols["_line_number"]:
-            w.write_table(pa.table(cols, schema=schema))
-            for v in cols.values():
-                v.clear()
+    Lineage values that are the same for every row of a member (snapshot date,
+    family, member, checksum) are held once in ``consts`` and expanded at flush.
+    """
 
-    try:
-        yield cols, flush
-        flush()
-    finally:
-        w.close()
+    CONST = ("snapshot_date", "_source_family", "_source_member", "_source_sha256")
+
+    def __init__(self, out_path: Path | None, schema: pa.Schema):
+        self.schema = schema
+        self.cols: dict[str, list] = {n: [] for n in schema.names if n not in self.CONST}
+        self.consts: dict = dict.fromkeys(self.CONST)
+        self.tables: list[pa.Table] = []
+        self.w = None
+        if out_path is not None:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            self.w = pq.ParquetWriter(out_path, schema, compression="zstd")
+
+    def set_member(self, **consts) -> None:
+        self.flush()
+        self.consts.update(consts)
+
+    def flush(self) -> None:
+        n = len(self.cols["_line_number"])
+        if not n:
+            return
+        arrays = []
+        for f in self.schema:
+            if f.name in self.CONST:
+                arrays.append(pa.array([self.consts[f.name]] * n, f.type))
+            else:
+                arrays.append(pa.array(self.cols[f.name], f.type))
+        t = pa.Table.from_arrays(arrays, schema=self.schema)
+        if self.w is not None:
+            self.w.write_table(t)
+        else:
+            self.tables.append(t)
+        for v in self.cols.values():
+            v.clear()
+
+    def close(self) -> None:
+        self.flush()
+        if self.w is not None:
+            self.w.close()
+
+    def table(self) -> pa.Table:
+        return pa.concat_tables(self.tables) if self.tables else self.schema.empty_table()
 
 
 def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date: date,
-                 cols: dict, flush, stats: dict) -> None:
+                 writer: _Writer, stats: dict) -> None:
+    writer.set_member(snapshot_date=snapshot_date, _source_family=source.family, _source_member=member,
+                      _source_sha256=sha)
     reader = _reader(_decoded_lines(fh, stats), source)
     if source.header:
         header = _find_header(reader, source, stats)
@@ -138,36 +178,54 @@ def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date
         header = list(source.columns)
         mapping = list(source.columns)
     width = len(header)
+    cols = writer.cols
+    # Bound appends, worked out once per member: the row loop is the hot path.
+    mapped = [(cols[m].append, i) for i, m in enumerate(mapping) if m is not None]
+    absent = [cols[c].append for c in source.columns if c not in mapping]
+    unmapped = [(i, header[i]) for i, m in enumerate(mapping) if m is None]
+    line_app, count_app, extra_app = (cols["_line_number"].append, cols["_source_field_count"].append,
+                                      cols["_extra_fields"].append)
+    trailing = source.trailing_delimiter
+    rows = short = long_ = 0
     for row in reader:
         if not row or (len(row) == 1 and not row[0].strip()):
             continue
-        if source.trailing_delimiter and row and row[-1] == "":
+        if trailing and row[-1] == "":
             row = row[:-1]
         count = len(row)
-        rec = dict.fromkeys(source.columns)
-        extras = {}
-        for i, v in enumerate(row):
-            if i < width:
-                if mapping[i] is not None:
-                    rec[mapping[i]] = v
-                elif v != "":
-                    extras[header[i]] = v
-            elif v != "":
-                extras[f"_pos_{i + 1}"] = v
-        stats["short_rows"] += count < width
-        stats["long_rows"] += count > width
-        for c in source.columns:
-            cols[c].append(rec[c])
-        cols["snapshot_date"].append(snapshot_date)
-        cols["_source_family"].append(source.family)
-        cols["_source_member"].append(member)
-        cols["_source_sha256"].append(sha)
-        cols["_line_number"].append(reader.line_num)
-        cols["_source_field_count"].append(count)
-        cols["_extra_fields"].append(json.dumps(extras, ensure_ascii=False) if extras else None)
-        stats["rows"] += 1
-        if len(cols["_line_number"]) >= BATCH_ROWS:
-            flush()
+        if count >= width:
+            for app, i in mapped:
+                app(row[i])
+        else:
+            short += 1
+            for app, i in mapped:
+                app(row[i] if i < count else None)
+        for app in absent:
+            app(None)
+        extras = None
+        for i, h in unmapped:
+            if i < count and row[i] != "":
+                if extras is None:
+                    extras = {}
+                extras[h] = row[i]
+        if count > width:
+            long_ += 1
+            for i in range(width, count):
+                if row[i] != "":
+                    if extras is None:
+                        extras = {}
+                    extras[f"_pos_{i + 1}"] = row[i]
+        line_app(reader.line_num)
+        count_app(count)
+        extra_app(json.dumps(extras, ensure_ascii=False) if extras else None)
+        rows += 1
+        if rows % BATCH_ROWS == 0:
+            writer.flush()
+            if rows % PROGRESS_ROWS == 0:
+                log.info("bronze %s: %s rows", source.table, f"{stats['rows'] + rows:,}")
+    stats["rows"] += rows
+    stats["short_rows"] += short
+    stats["long_rows"] += long_
 
 
 def build_source(snap_dir: Path, bronze_root: Path, source: Source, snapshot_date: date,
@@ -177,30 +235,67 @@ def build_source(snap_dir: Path, bronze_root: Path, source: Source, snapshot_dat
         return {"present": False}
     if len(paths) > 1 and not source.multi:
         raise ValueError(f"{source.table}: several files match {source.pattern!r}: {[p.name for p in paths]}")
+    t0 = time.monotonic()
+    log.info("bronze %s: reading %s", source.table, ", ".join(p.name for p in paths))
     stats = {"present": True, "files": [p.name for p in paths], "rows": 0, "short_rows": 0, "long_rows": 0,
              "latin1_lines": 0, "preamble_lines": 0, "header_not_found": [], "headers": {},
              "members": []}
     out = Path(bronze_root) / source.table / snapshot_date.isoformat() / "data.parquet"
     files = (manifest or {}).get("files", {})
-    with _writer(out, bronze_schema(source)) as (cols, flush):
+    writer = _Writer(out, bronze_schema(source))
+    try:
         for p in paths:
             sha = (files.get(p.name) or {}).get("sha256")
             for member, fh in _member_streams(p, source):
                 stats["members"].append(member)
-                parse_member(fh, member, source, sha, snapshot_date, cols, flush, stats)
+                parse_member(fh, member, source, sha, snapshot_date, writer, stats)
+    finally:
+        writer.close()
     if not stats["members"]:
         stats["member_not_found"] = True
+    stats["seconds"] = round(time.monotonic() - t0, 1)
+    log.info("bronze %s: %s rows in %.0fs", source.table, f"{stats['rows']:,}", stats["seconds"])
     return stats
 
 
-def build_bronze(snap_dir: Path, bronze_root: Path, snapshot_date: date, manifest: dict | None = None) -> dict:
-    return {s.table: build_source(snap_dir, bronze_root, s, snapshot_date, manifest) for s in SOURCES}
+def _init_worker(level: int) -> None:
+    if not logging.getLogger().handlers:
+        logging.basicConfig(level=level, format=LOG_FORMAT, stream=sys.stderr)
+
+
+def _size(snap_dir: Path, source: Source) -> int:
+    return sum(p.stat().st_size for p in find_files(snap_dir, source.pattern))
+
+
+def build_bronze(snap_dir: Path, bronze_root: Path, snapshot_date: date, manifest: dict | None = None,
+                 workers: int | None = None) -> dict:
+    """Build every source's bronze partition, several sources at once.
+
+    ``workers`` defaults to the CPU count (at most one per present source);
+    1 runs them one after another in this process.
+    """
+    sources = sorted((s for s in SOURCES if find_files(snap_dir, s.pattern)),
+                     key=lambda s: -_size(snap_dir, s))  # largest first, so it isn't left till last
+    results = {s.table: {"present": False} for s in SOURCES}
+    workers = min(workers or os.cpu_count() or 1, len(sources)) or 1
+    if workers == 1:
+        for s in sources:
+            results[s.table] = build_source(snap_dir, bronze_root, s, snapshot_date, manifest)
+        return results
+    # spawn, not fork: DuckDB and Arrow run threads, and forking a threaded process can deadlock.
+    with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=_init_worker,
+                             initargs=(logging.getLogger("ndcx").getEffectiveLevel(),)) as ex:
+        futures = {s.table: ex.submit(build_source, snap_dir, bronze_root, s, snapshot_date, manifest)
+                   for s in sources}
+        for table, f in futures.items():
+            results[table] = f.result()
+    return results
 
 
 def read_text_table(text: str, source: Source):  # used by tests
     stats = {"rows": 0, "short_rows": 0, "long_rows": 0, "latin1_lines": 0, "preamble_lines": 0,
              "header_not_found": [], "headers": {}}
-    schema = bronze_schema(source)
-    cols = {n: [] for n in schema.names}
-    parse_member(io.BytesIO(text.encode()), "test", source, None, date(2026, 1, 1), cols, lambda: None, stats)
-    return pa.table(cols, schema=schema), stats
+    writer = _Writer(None, bronze_schema(source))
+    parse_member(io.BytesIO(text.encode()), "test", source, None, date(2026, 1, 1), writer, stats)
+    writer.close()
+    return writer.table(), stats

@@ -47,6 +47,13 @@ uv run ndcx rebuild                # every snapshot in raw/, oldest first
 uv run ndcx sample                 # writes two made-up snapshots to try the pipeline
 ```
 
+`build` logs each step to stderr as it goes (`-q` silences it) and prints a short
+summary: rows per source, missing and unexpected columns, rejects by reason and
+rows per table. The full report is always written to `reports/<date>.json`
+(`--full-report` prints it). Bronze parses several sources at once, one per CPU;
+`--workers 1` runs them one at a time if memory is tight.
+
+
 Check `reports/<date>.json` after the first real build. The column lists in `src/ndcx/sources.py` come from each source's published field definitions and have not been checked against real files: any `unexpected_columns` or `missing_columns` it reports means a list needs updating.
 
 ## Licensed codes

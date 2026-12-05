@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import sys
 from datetime import date
 from pathlib import Path
 
 from . import acquire, bigquery, pipeline, sample
+from .bronze import LOG_FORMAT
 
 HERE = Path(__file__).resolve().parents[2]  # experiments/002-ndc-drug-crosswalk
 DEFAULT_DATA = HERE / "data"
@@ -16,6 +19,7 @@ DEFAULT_DATA = HERE / "data"
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="ndcx", description=__doc__)
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data root (default: %(default)s)")
+    ap.add_argument("-q", "--quiet", action="store_true", help="no progress lines on stderr")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("acquire", help="download the FDA NDC zips, RxNorm prescribable release and (with --medicaid) CMS files into raw/<date>/")
@@ -32,6 +36,9 @@ def main(argv=None) -> None:
 
     b = sub.add_parser("build", help="build bronze, silver and gold for one snapshot")
     b.add_argument("snapshot_date", type=date.fromisoformat)
+    b.add_argument("--workers", type=int, help="sources parsed at once in bronze (default: CPU count; 1 = one at a time)")
+    b.add_argument("--full-report", action="store_true",
+                   help="print the whole JSON report (it is always written to reports/<date>.json)")
     sub.add_parser("rebuild", help="rebuild every layer from all raw snapshots, oldest first")
     sub.add_parser("sample", help="write the made-up sample snapshots into raw/")
 
@@ -60,6 +67,8 @@ def main(argv=None) -> None:
     pa_.add_argument("--execute", action="store_true")
 
     args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
+                        stream=sys.stderr)
     if args.cmd == "acquire":
         targets = acquire.acquire_targets()
         if args.medicaid:
@@ -74,7 +83,8 @@ def main(argv=None) -> None:
         m = acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date)
         print(json.dumps(m, indent=2))
     elif args.cmd == "build":
-        print(json.dumps(pipeline.build_snapshot(args.data, args.snapshot_date), indent=2, default=str))
+        report = pipeline.build_snapshot(args.data, args.snapshot_date, workers=args.workers)
+        print(json.dumps(report if args.full_report else pipeline.summary(report), indent=2, default=str))
     elif args.cmd == "rebuild":
         print(json.dumps(pipeline.rebuild(args.data), indent=2, default=str))
     elif args.cmd == "sample":
