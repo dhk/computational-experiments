@@ -112,11 +112,51 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
 .btn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp4); min-height: 36px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
-.list { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--sp2); }
+.list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--sp2); }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; line-height: 1.6; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp2); }
-.pair label { font-size: 13px; color: var(--text-muted); }
 .actions { display: flex; gap: var(--sp2); flex-wrap: wrap; margin-top: var(--sp4); }
+/* The aside scrolls as a whole; without this its flex children shrink and the lists collapse. */
+aside > * { flex-shrink: 0; }
+.fhead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp2); margin: var(--sp4) 0 0; }
+.fhead h2 { margin: 0; }
+.fhead .sel { font: 400 11px var(--font-mono); color: var(--text-dim); margin-left: auto; }
+.linkbtn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); background: none; border: 0; padding: var(--sp1) 0; cursor: pointer; }
+.linkbtn:hover { color: var(--accent-hover); text-decoration: underline; }
+.linkbtn[hidden] { display: none; }
+.grp-head { display: flex; align-items: center; gap: var(--sp1); }
+.grp-head label.row { flex: 1; }
+.disc, .disc-spacer { width: 24px; flex: none; }
+.disc { height: 32px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-dim); display: grid; place-items: center; border-radius: var(--radius); }
+.disc::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+.disc[aria-expanded="true"]::before { transform: rotate(45deg); }
+.disc:hover { color: var(--accent); }
+.disc:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sub { padding-left: 28px; }
+.sub[hidden] { display: none; }
+label.row small { font: 400 11px var(--font-mono); color: var(--text-dim); margin-left: var(--sp1); }
+.range2 { position: relative; height: 28px; }
+.range2 .track { position: absolute; left: 9px; right: 9px; top: 12px; height: 4px; background: var(--bg3); border-radius: 999px; }
+.range2 .fill { position: absolute; top: 12px; height: 4px; background: var(--accent); border-radius: 999px; }
+.range2 input[type=range] { position: absolute; inset: 0; width: 100%; height: 28px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.range2 input[type=range]::-webkit-slider-runnable-track { height: 28px; background: none; }
+.range2 input[type=range]::-moz-range-track { background: none; }
+.range2 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; box-sizing: border-box; width: 18px; height: 18px; margin-top: 5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); cursor: grab; }
+.range2 input[type=range]::-moz-range-thumb { pointer-events: auto; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); cursor: grab; }
+.range2 input[type=range]:focus-visible { outline: none; }
+.range2 input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.range2 input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rangeval { font-size: 14px; color: var(--text-muted); margin: 0; font-variant-numeric: tabular-nums; }
+.addrrow { display: flex; align-items: center; gap: var(--sp2); font-size: 14px; color: var(--text-muted); }
+.addrrow .btn { margin-left: auto; }
+input[type=number] { width: 72px; font: 400 15px var(--font-sans); color: var(--text); background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp1) var(--sp2); font-variant-numeric: tabular-nums; }
+input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.results { display: flex; flex-direction: column; }
+.results button { text-align: left; font: 400 13px/1.5 var(--font-sans); color: var(--accent); background: none; border: 0; padding: var(--sp1) 0; cursor: pointer; }
+.results button:hover { text-decoration: underline; }
+.attrib { font-size: 12px; color: var(--text-dim); margin: 0; }
+.attrib a { color: var(--text-dim); }
+#map.lasso { cursor: crosshair; touch-action: none; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
 .notes { padding: var(--sp6) var(--sp5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp5); }
 .notes h2 { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: 0 0 var(--sp2); }
@@ -139,6 +179,7 @@ input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
   .nav { display: none; }
   .footer-inner { flex-direction: column; align-items: flex-start; }
   label.row { min-height: 44px; }
+  .disc { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -162,7 +203,7 @@ input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
 <section class="post-header container">
   <div class="breadcrumb"><a href="https://www.dhk.io/work">Lab</a> <span>/ Experiment 001</span></div>
   <h1>Registered antenna structures</h1>
-  <p class="excerpt">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with the licensed transmitters on each drawn as nominal beams.</p>
+  <p class="excerpt">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, near an address or inside an area you draw, with the licensed transmitters on each drawn as nominal beams.</p>
   <p class="syn" id="syn"><b>Synthetic sample</b>These points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
 </section>
 <main class="tool" id="main" tabindex="-1">
@@ -176,21 +217,33 @@ input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
     <h2>Showing</h2>
     <div class="count" id="count">–</div>
     <p class="finding" id="finding"></p>
+    <div class="fhead"><h2><label for="addr">Near an address</label></h2><button type="button" class="linkbtn" id="addrClear" hidden>Clear</button></div>
+    <form id="addrForm" role="search" aria-label="Find structures near an address">
+      <input type="search" id="addr" placeholder="94121, or 18th Avenue, San Francisco" autocomplete="off">
+    </form>
+    <div class="addrrow"><label for="radius">Within</label><input type="number" id="radius" min="0.1" max="500" step="0.1" value="2" inputmode="decimal" form="addrForm"><span>miles</span><button type="submit" class="btn" form="addrForm">Search</button></div>
+    <p class="hint" id="addrHint" aria-live="polite"></p>
+    <div class="results" id="addrResults"></div>
+    <p class="attrib">Address search by <a href="https://nominatim.org/">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+    <div class="fhead"><h2>Area</h2><button type="button" class="linkbtn" id="areaClear" hidden>Clear</button></div>
+    <div><button type="button" class="btn" id="lassoBtn" aria-pressed="false">Draw an area</button></div>
+    <p class="hint" id="areaHint">Draw a loop on the map to keep only the structures inside it.</p>
     <h2><label for="owner">Owner</label></h2>
     <input type="search" id="owner" list="owners" placeholder="Search owner names" autocomplete="off">
     <datalist id="owners"></datalist>
     <p class="hint" id="ownerHint"></p>
     <h2>Status</h2><div id="f-status"></div>
     <h2>Structure type</h2><div id="f-type"></div>
-    <h2>Height above ground, metres</h2>
-    <div class="pair">
-      <div><label for="hmin">At least <b id="hminv">0</b></label><input type="range" id="hmin" min="0" max="700" step="5" value="0"></div>
-      <div><label for="hmax">At most <b id="hmaxv">700</b></label><input type="range" id="hmax" min="0" max="700" step="5" value="700"></div>
+    <h2 id="hlabel">Height above ground</h2>
+    <div class="range2" role="group" aria-labelledby="hlabel">
+      <div class="track"></div><div class="fill" id="hfill"></div>
+      <input type="range" id="hmin" min="0" max="700" step="5" value="0" aria-label="Lowest height, metres">
+      <input type="range" id="hmax" min="0" max="700" step="5" value="700" aria-label="Highest height, metres">
     </div>
-    <h2><label for="stateq">State</label></h2>
-    <input type="search" id="stateq" placeholder="Filter the list, for example TX">
+    <p class="rangeval" id="hval">Any height</p>
+    <div class="fhead"><h2><label for="stateq">State</label></h2><span class="sel" id="stateSel"></span><button type="button" class="linkbtn" id="stateClear" hidden>Clear</button></div>
+    <input type="search" id="stateq" placeholder="Type a state, for example Texas or TX" autocomplete="off">
     <div class="list" id="f-state"></div>
-    <div><button type="button" class="btn" id="stateClear">Clear states</button></div>
     <h2>Transmitters</h2>
     <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
     <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
@@ -204,7 +257,7 @@ input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
   </aside>
 </main>
 <section class="notes container" aria-label="About the data">
-  <div><h2>Source</h2><p id="credit">FCC Antenna Structure Registration and Universal Licensing System.</p></div>
+  <div><h2>Source</h2><p id="credit">FCC Antenna Structure Registration and Universal Licensing System.</p><p>Address search by Nominatim, © OpenStreetMap contributors, ODbL.</p></div>
   <div><h2>Not coverage</h2><p id="nominal">Wedges are nominal, not coverage.</p></div>
   <div><h2>Method and code</h2><p>Built by <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>, an open pipeline from the FCC's weekly files to a public BigQuery star schema. Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, code MIT.</p></div>
 </section>
@@ -233,6 +286,20 @@ const C = {accent: [43,80,232], text: [13,15,26], dim: [90,93,120], border: [200
            bg: [245,246,250], purple: [139,42,220]};
 const PAL = [[43,80,232],[232,160,48],[217,64,64],[14,165,138],[155,66,216],[196,120,48]];  // --viz-us, se, gb, fr, jp, in
 const GREY = C.dim;
+// Geocoder for the address search. Nominatim's policy allows searches a person triggers, at most
+// one a second, with attribution, and asks that the service can be switched: change it here.
+// https://operations.osmfoundation.org/policies/nominatim/
+const GEOCODER = 'https://nominatim.openstreetmap.org/search';
+const STATE_NAMES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',
+  DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',
+  IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',
+  MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',
+  NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',
+  OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',
+  UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',
+  AS:'American Samoa',GU:'Guam',MP:'Northern Mariana Islands',PR:'Puerto Rico',VI:'US Virgin Islands',
+  FM:'Micronesia',MH:'Marshall Islands',PW:'Palau','??':'No state given'};
+const MILE = 1609.344, R_EARTH = 6371008.8;
 const mix = (a, b, x) => a.map((v, k) => Math.round(v + (b[k] - v) * x));
 const fmt = n => n.toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -253,8 +320,11 @@ async function getJSON(url, label) {
 }
 
 let T, B, N, deckgl, states;
-const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false};
-let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null;
+const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false,
+           near: null, area: null};  // near and area are per-structure masks, built once per search or loop
+let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null, hTopAll = 700;
+let groups = [], typeGroup = [], groupMembers = [];
+let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
 
 function setupFacet(key, boxId, dict, defaults) {
   const box = $(boxId);
@@ -266,6 +336,218 @@ function setupFacet(key, boxId, dict, defaults) {
     e.target.checked ? F[key].add(v) : F[key].delete(v);
     update();
   });
+}
+
+// Structure types nest under groups (towers, tower arrays, ...). A data file without groups
+// gets one group per type, which draws as the old flat list.
+function setupTypes() {
+  const types = T.dict.type;
+  groups = T.dict.group || types;
+  typeGroup = T.dict.type_group || types.map((_, i) => i);
+  groupMembers = groups.map(() => []);
+  types.forEach((_, i) => groupMembers[typeGroup[i]].push(i));
+  const box = $('f-type');
+  box.innerHTML = groups.map((g, gi) => {
+    const mem = groupMembers[gi];
+    if (!mem.length) return '';
+    const single = mem.length === 1;
+    const head = `<div class="grp-head">${single ? '<span class="disc-spacer"></span>'
+      : `<button type="button" class="disc" aria-expanded="false" aria-controls="tg-${gi}" aria-label="Show the kinds of ${esc(g)}"></button>`}<label class="row"><input type="checkbox" data-g="${gi}"><span title="${esc(single ? types[mem[0]] : g)}">${esc(g)}</span><em id="c-group-${gi}"></em></label></div>`;
+    const sub = single ? '' : `<div class="sub" id="tg-${gi}" hidden>${mem.map(i =>
+      `<label class="row"><input type="checkbox" data-k="type" value="${i}"><span title="${esc(types[i])}">${esc(types[i])}</span><em id="c-type-${i}"></em></label>`).join('')}</div>`;
+    return `<div class="grp">${head}${sub}</div>`;
+  }).join('');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.disc'); if (!b) return;
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', open);
+    b.setAttribute('aria-label', b.getAttribute('aria-label').replace(open ? 'Show' : 'Hide', open ? 'Hide' : 'Show'));
+    $(b.getAttribute('aria-controls')).hidden = !open;
+  });
+  box.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.g !== undefined) {
+      const gi = +t.dataset.g;
+      for (const i of groupMembers[gi]) t.checked ? F.type.add(i) : F.type.delete(i);
+      box.querySelectorAll(`#tg-${gi} input`).forEach(c => { c.checked = t.checked; });
+      t.indeterminate = false;
+    } else {
+      const i = +t.value;
+      t.checked ? F.type.add(i) : F.type.delete(i);
+      syncGroup(typeGroup[i]);
+    }
+    update();
+  });
+}
+function syncGroup(gi) {
+  const cb = $('f-type').querySelector(`input[data-g="${gi}"]`); if (!cb) return;
+  const n = groupMembers[gi].filter(i => F.type.has(i)).length;
+  cb.checked = n === groupMembers[gi].length; cb.indeterminate = n > 0 && !cb.checked;
+}
+
+// States by name, A to Z, searchable by name or postal code.
+function setupStates() {
+  const d = T.dict.state, name = c => STATE_NAMES[c] || c;
+  const order = d.map((_, i) => i).sort((a, b) => name(d[a]).localeCompare(name(d[b])));
+  $('f-state').innerHTML = order.map(i =>
+    `<label class="row" data-q="${esc((name(d[i]) + ' ' + d[i]).toLowerCase())}"><input type="checkbox" data-k="state" value="${i}"><span>${esc(name(d[i]))}${STATE_NAMES[d[i]] && d[i] !== '??' ? ` <small>${esc(d[i])}</small>` : ''}</span><em id="c-state-${i}"></em></label>`).join('');
+  $('f-state').addEventListener('change', e => {
+    const v = +e.target.value;
+    e.target.checked ? F.state.add(v) : F.state.delete(v);
+    stateSummary(); update();
+  });
+}
+function stateSummary() {
+  const n = F.state.size;
+  $('stateSel').textContent = n ? `${n} selected` : '';
+  $('stateClear').hidden = !n;
+}
+
+function setHeight(lo, hi) {
+  const max = +$('hmax').max;
+  F.hmin = lo; F.hmax = hi; $('hmin').value = lo; $('hmax').value = hi;
+  $('hmin').setAttribute('aria-valuetext', lo + ' metres'); $('hmax').setAttribute('aria-valuetext', hi + ' metres');
+  $('hfill').style.left = `calc(9px + (100% - 18px) * ${lo / max})`;
+  $('hfill').style.right = `calc(9px + (100% - 18px) * ${1 - hi / max})`;
+  $('hval').textContent = lo === 0 && hi === max ? `Any height, up to ${max} m` : `${lo} to ${hi} m`;
+}
+
+// --- Near an address ---
+const geoCache = new Map(); let geoLast = 0;
+async function geocode(q) {
+  const key = q.toLowerCase();
+  if (geoCache.has(key)) return geoCache.get(key);
+  const wait = 1100 - (Date.now() - geoLast);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  geoLast = Date.now();
+  const r = await fetch(GEOCODER + '?' + new URLSearchParams({q, format: 'jsonv2', limit: '5',
+    countrycodes: 'us,pr,gu,vi,as,mp'}), {headers: {'Accept-Language': 'en'}});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const res = (await r.json()).map(x => ({name: x.display_name, lat: +x.lat, lon: +x.lon}))
+    .filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+  geoCache.set(key, res);
+  return res;
+}
+function radiusMask(lat, lon, m) {
+  const mask = new Uint8Array(N), dLat = m / R_EARTH * 180 / Math.PI;
+  const dLon = dLat / Math.max(0.01, Math.cos(lat * Math.PI / 180));
+  const la1 = lat * Math.PI / 180;
+  for (let i = 0; i < N; i++) {
+    if (Math.abs(T.lat[i] - lat) > dLat || Math.abs(T.lon[i] - lon) > dLon) continue;
+    const la2 = T.lat[i] * Math.PI / 180, dl = (T.lon[i] - lon) * Math.PI / 180;
+    const a = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dl / 2) ** 2;
+    if (2 * R_EARTH * Math.asin(Math.sqrt(a)) <= m) mask[i] = 1;
+  }
+  return mask;
+}
+function circlePoly(lat, lon, m) {
+  const d = m / R_EARTH, la = lat * Math.PI / 180, lo = lon * Math.PI / 180, pts = [];
+  for (let s = 0; s <= 64; s++) {
+    const b = 2 * Math.PI * s / 64;
+    const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+    const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+    pts.push([lo2 * 180 / Math.PI, la2 * 180 / Math.PI]);
+  }
+  return pts;
+}
+function radiusMetres() {
+  const mi = parseFloat($('radius').value);
+  return Number.isFinite(mi) && mi > 0 ? Math.min(mi, 500) * MILE : 2 * MILE;
+}
+function applyNear(place) {
+  const m = radiusMetres();
+  nearGeo = {...place, m, ring: circlePoly(place.lat, place.lon, m)};
+  F.near = radiusMask(place.lat, place.lon, m);
+  const mi = +(m / MILE).toFixed(2);
+  $('addrHint').textContent = `Within ${mi} ${mi === 1 ? 'mile' : 'miles'} of ${place.name}.`;
+  $('addrClear').hidden = false;
+  fitTo(nearGeo.ring);
+  update();
+}
+function clearNear() {
+  nearGeo = null; F.near = null; $('addr').value = ''; $('addrHint').textContent = '';
+  $('addrResults').innerHTML = ''; $('addrClear').hidden = true;
+}
+async function searchAddress(e) {
+  e.preventDefault();
+  const q = $('addr').value.trim();
+  if (!q) { clearNear(); update(); return; }
+  $('addrHint').textContent = 'Searching'; $('addrResults').innerHTML = '';
+  let res;
+  try { res = await geocode(q); }
+  catch (err) { $('addrHint').textContent = 'The address search did not answer (' + err.message + '). Try again in a moment.'; return; }
+  if (!res.length) { $('addrHint').textContent = `No US place matches “${q}”.`; return; }
+  applyNear(res[0]);
+  if (res.length > 1) $('addrResults').innerHTML = '<p class="hint">Not it? Pick another match:</p>' +
+    res.slice(1).map((r, k) => `<button type="button" data-k="${k + 1}">${esc(r.name)}</button>`).join('');
+  $('addrResults').onclick = ev => { const b = ev.target.closest('button'); if (b) applyNear(res[+b.dataset.k]); };
+}
+function fitTo(ring) {
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const el = $('map'), vp = new deck.WebMercatorViewport({width: el.clientWidth, height: el.clientHeight})
+    .fitBounds([[w, s], [e, n]], {padding: 48});
+  deckgl.setProps({initialViewState: {longitude: vp.longitude, latitude: vp.latitude, zoom: Math.min(vp.zoom, 14),
+    minZoom: 2, maxZoom: 14, transitionDuration: 600}});
+}
+
+// --- Drawn area (lasso) ---
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function polyMask(P) {
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const [x, y] of P) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const mask = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const x = T.lon[i], y = T.lat[i];
+    if (x >= w && x <= e && y >= s && y <= n && inPoly(x, y, P)) mask[i] = 1;
+  }
+  return mask;
+}
+function setLasso(on) {
+  lassoOn = on; lasso = null;
+  $('map').classList.toggle('lasso', on);
+  deckgl.setProps({controller: !on});
+  $('lassoBtn').setAttribute('aria-pressed', on);
+  $('lassoBtn').textContent = on ? 'Cancel drawing' : (areaPoly ? 'Draw a new area' : 'Draw an area');
+  $('areaHint').textContent = on ? 'Press and drag round the structures you want, then let go. Escape cancels.'
+    : areaPoly ? `${fmt(F.area.reduce((a, b) => a + b, 0))} structures inside the area, before other filters.`
+    : 'Draw a loop on the map to keep only the structures inside it.';
+  if (!on) deckgl.setProps({layers: layers()});
+}
+function clearArea() { areaPoly = null; F.area = null; $('areaClear').hidden = true; setLasso(false); }
+function setupLasso() {
+  const el = $('map');
+  const at = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  let raf = 0;
+  el.addEventListener('pointerdown', e => {
+    if (!lassoOn) return;
+    e.preventDefault(); e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    const p = at(e); lasso = {px: [p], ll: [deckgl.getViewports()[0].unproject(p)]};
+  }, true);
+  el.addEventListener('pointermove', e => {
+    if (!lassoOn || !lasso) return;
+    e.stopPropagation();
+    const p = at(e), q = lasso.px[lasso.px.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 3) return;
+    lasso.px.push(p); lasso.ll.push(deckgl.getViewports()[0].unproject(p));
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; deckgl.setProps({layers: layers()}); });
+  }, true);
+  el.addEventListener('pointerup', e => {
+    if (!lassoOn || !lasso) return;
+    e.stopPropagation();
+    const pts = lasso.ll; lassoEnded = Date.now();
+    if (pts.length >= 3) { areaPoly = pts; F.area = polyMask(pts); $('areaClear').hidden = false; }
+    setLasso(false); update();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lassoOn) setLasso(false); });
 }
 
 function ownerMatches(q) {
@@ -286,8 +568,9 @@ function filter() {
   for (let i = 0; i < N; i++) {
     const h = T.h[i];
     if (F.owner && !F.owner.has(T.o[i])) continue;
-    if (h >= 0 ? (h < F.hmin || h > F.hmax) : (F.hmin > 0 || F.hmax < 700)) continue;
+    if (h >= 0 ? (h < F.hmin || h > F.hmax) : (F.hmin > 0 || F.hmax < hTopAll)) continue;
     if (F.rad && !radiating[i]) continue;
+    if ((F.near && !F.near[i]) || (F.area && !F.area[i])) continue;
     const a = fs || F.status.has(T.st[i]), b = ft || F.type.has(T.t[i]), c = fst || F.state.has(T.s[i]);
     const fails = (!a) + (!b) + (!c);
     if (fails === 0) { ids[k++] = i; cnt.status[T.st[i]]++; cnt.type[T.t[i]]++; cnt.state[T.s[i]]++; }
@@ -296,20 +579,27 @@ function filter() {
   shown = ids; nShown = k;
   for (const key of ['status', 'type', 'state'])
     cnt[key].forEach((n, i) => { const el = $(`c-${key}-${i}`); if (el) el.textContent = fmt(n); });
+  groupMembers.forEach((mem, gi) => {
+    const el = $(`c-group-${gi}`); if (el) el.textContent = fmt(mem.reduce((a, i) => a + cnt.type[i], 0));
+  });
 }
 
 function colourOf(i, mode) {
   if (mode === 'rad') return radiating[i] ? C.accent : C.dim;
-  if (mode === 'type') return T.t[i] < PAL.length ? PAL[T.t[i]] : GREY;
+  if (mode === 'type') return groupColour(typeGroup[T.t[i]]);
   const h = T.h[i]; if (h < 0) return GREY;
   return h < 150 ? mix(C.border, C.accent, h / 150) : mix(C.accent, C.text, Math.min(1, (h - 150) / 150));
 }
 
+function groupColour(gi) { return groups[gi] === 'Unknown' || gi >= PAL.length ? GREY : PAL[gi]; }
+
 function legend(mode) {
   let rows;
   if (mode === 'rad') rows = [[C.accent, 'Has licensed transmitters'], [C.dim, 'No transmitter on record']];
-  else if (mode === 'type') rows = T.dict.type.slice(0, PAL.length).map((t, i) => [PAL[i], t])
-    .concat(T.dict.type.length > PAL.length ? [[GREY, 'Other types']] : []);
+  else if (mode === 'type') {
+    rows = groups.map((g, gi) => [groupColour(gi), g]).filter((_, gi) => groupMembers[gi].length);
+    if (groups.length > PAL.length) rows = rows.slice(0, PAL.length).concat([[GREY, 'Other types']]);
+  }
   else rows = [[C.border, 'Low'], [C.accent, '150 m'], [C.text, '300 m and taller'], [GREY, 'Height not given']];
   let html = rows.map(([c, t]) => `<div><i style="background:rgb(${c})"></i>${esc(t)}</div>`).join('');
   if ($('showWedges').checked && B.ant.az.length) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
@@ -342,6 +632,12 @@ function layers() {
     new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
       getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7}),
   ];
+  const ring = {stroked: true, filled: true, getFillColor: [...C.accent, 18], getLineColor: [...C.accent, 220],
+                lineWidthUnits: 'pixels', getLineWidth: 1.5, pickable: false};
+  if (nearGeo) out.push(new deck.PolygonLayer({id: 'near', data: [nearGeo.ring], getPolygon: d => d, ...ring}));
+  if (areaPoly) out.push(new deck.PolygonLayer({id: 'area', data: [areaPoly], getPolygon: d => d, ...ring}));
+  if (lasso && lasso.ll.length > 1) out.push(new deck.PathLayer({id: 'lasso', data: [lasso.ll], getPath: d => d,
+    getColor: [...C.accent, 255], widthUnits: 'pixels', getWidth: 2}));
   const A = B.ant; let drawn = 0, skipped = 0;
   if ($('showWedges').checked && A.az.length) {
     const km = +$('wlen').value, polys = [];
@@ -365,7 +661,7 @@ function layers() {
       getPosition: {value: pos, size: 2}, getFillColor: {value: col, size: 4}}},
     radiusUnits: 'meters', getRadius: 450, radiusMinPixels: 1.4, radiusMaxPixels: 7,
     pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
-    onClick: info => info.index >= 0 && showCard(shown[info.index])}));
+    onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.index >= 0 && showCard(shown[info.index])}));
   $('beamHint').textContent = A.az.length
     ? `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.')
     : 'No licence data is loaded yet, so there are no beams to draw.';
@@ -404,17 +700,19 @@ function countRad() { let n = 0; for (let j = 0; j < nShown; j++) n += radiating
 function resetFilters() {
   $('owner').value = ''; F.owner = null; $('ownerHint').textContent = '';
   for (const key of ['status', 'type', 'state']) F[key].clear();
+  document.querySelectorAll('#f-type input[data-g]').forEach(cb => { cb.checked = false; cb.indeterminate = false; });
+  clearNear(); clearArea();
   document.querySelectorAll('aside input[type=checkbox][data-k]').forEach(cb => {
     cb.checked = cb.dataset.k === 'status' && ['Constructed', 'Granted'].includes(T.dict.status[+cb.value]);
     if (cb.checked) F.status.add(+cb.value);
   });
-  $('hmin').value = 0; $('hmax').value = 700; F.hmin = 0; F.hmax = 700; $('hminv').textContent = 0; $('hmaxv').textContent = 700;
-  $('radOnly').checked = false; F.rad = false; $('stateq').value = ''; filterStateList();
+  setHeight(0, hTopAll);
+  $('radOnly').checked = false; F.rad = false; $('stateq').value = ''; filterStateList(); stateSummary();
   update();
 }
 function filterStateList() {
   const q = $('stateq').value.trim().toLowerCase();
-  for (const row of $('f-state').children) row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  for (const row of $('f-state').children) row.style.display = row.dataset.q.includes(q) ? '' : 'none';
 }
 
 async function main() {
@@ -437,13 +735,13 @@ async function main() {
   $('year').textContent = new Date().getFullYear();
   $('owners').innerHTML = T.dict.owner.slice(0, 300).map(o => `<option value="${esc(o)}">`).join('');
   setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
-  setupFacet('type', 'f-type', T.dict.type, () => false);
-  setupFacet('state', 'f-state', T.dict.state, () => false);
+  setupTypes();
+  setupStates();
   if (!B.ant.az.length) { $('radOnly').disabled = true; $('colour').value = 'type'; }
   let hTop = 100; for (const h of T.h) if (h > hTop) hTop = h;
-  const maxH = Math.ceil(hTop / 50) * 50;
-  for (const id of ['hmin', 'hmax']) $(id).max = maxH;
-  $('hmax').value = maxH; F.hmax = maxH; $('hmaxv').textContent = maxH;
+  hTopAll = Math.ceil(hTop / 50) * 50;
+  for (const id of ['hmin', 'hmax']) $(id).max = hTopAll;
+  setHeight(0, hTopAll);
 
   deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
     initialViewState: {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
@@ -460,10 +758,18 @@ async function main() {
     update(); }, 200); });
   for (const id of ['hmin', 'hmax']) $(id).addEventListener('input', () => {
     let lo = +$('hmin').value, hi = +$('hmax').value;
-    if (lo > hi) { if (id === 'hmin') hi = lo; else lo = hi; $('hmin').value = lo; $('hmax').value = hi; }
-    F.hmin = lo; F.hmax = hi; $('hminv').textContent = lo; $('hmaxv').textContent = hi; update(); });
+    if (lo > hi) { if (id === 'hmin') hi = lo; else lo = hi; }
+    // the handle moved last sits on top, so two handles at the same spot can still be pulled apart
+    $('hmin').style.zIndex = id === 'hmin' ? 2 : 1; $('hmax').style.zIndex = id === 'hmax' ? 2 : 1;
+    setHeight(lo, hi); update(); });
   $('stateq').addEventListener('input', filterStateList);
-  $('stateClear').addEventListener('click', () => { F.state.clear(); $('f-state').querySelectorAll('input').forEach(c => c.checked = false); update(); });
+  $('stateClear').addEventListener('click', () => { F.state.clear(); $('f-state').querySelectorAll('input').forEach(c => c.checked = false); stateSummary(); update(); });
+  $('addrForm').addEventListener('submit', searchAddress);
+  $('radius').addEventListener('change', () => { if (nearGeo) applyNear(nearGeo); });
+  $('addrClear').addEventListener('click', () => { clearNear(); update(); });
+  $('lassoBtn').addEventListener('click', () => setLasso(!lassoOn));
+  $('areaClear').addEventListener('click', () => { clearArea(); update(); });
+  setupLasso();
   $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
   for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => deckgl.setProps({layers: layers()}));
   $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });

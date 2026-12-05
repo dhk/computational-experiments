@@ -16,7 +16,7 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
-from ..schema import structure_type_label
+from ..schema import STRUCTURE_GROUPS, structure_group, structure_type_label
 
 CREDIT = ("Source: FCC Antenna Structure Registration, via Experiment 001 "
           "(github.com/dhk/computational-experiments). Data licensed CC BY 4.0.")
@@ -114,7 +114,9 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
         "meta": {"snapshot_date": snap, "source": source, "synthetic": synthetic, "count": len(rows),
                  "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  "credit": CREDIT, "nominal_note": NOMINAL_NOTE},
-        "dict": {"owner": owners, "state": states, "type": types, "status": statuses},
+        "dict": {"owner": owners, "state": states, "type": types, "status": statuses,
+                 # type_group[i] indexes ``group`` for type i, so the viewer can nest types
+                 "group": STRUCTURE_GROUPS, "type_group": [STRUCTURE_GROUPS.index(structure_group(t)) for t in types]},
         "reg": [r["registration_number"] for r in rows],
         "lat": [round(float(r["latitude"]), 5) for r in rows],
         "lon": [round(float(r["longitude"]), 5) for r in rows],
