@@ -179,22 +179,24 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         order by 1""")
 
     # One row per package per snapshot, with the as-of keys and the NADAC price in effect.
+    # The open-ended valid_to is coalesced, not tested with OR: an OR in the join condition
+    # stops DuckDB using a hash join and it falls back to a nested loop (minutes on real data).
     materialise("fact_package_snapshot", """
         with s as (select * from s_package_status),
         pkg as (
             select s.snapshot_date, s.ndc11, s.ndc_product11, s.directory_status, d.package_sk
             from s left join dim_package d on d.ndc11 = s.ndc11 and d.valid_from <= s.snapshot_date
-                 and (d.valid_to is null or s.snapshot_date < d.valid_to)
+                 and s.snapshot_date < coalesce(d.valid_to, date '9999-12-31')
         ),
         prod as (
             select pkg.*, p.product_sk, p.labeler_code
             from pkg left join dim_product p on p.ndc_product11 = pkg.ndc_product11
-                 and p.valid_from <= pkg.snapshot_date and (p.valid_to is null or pkg.snapshot_date < p.valid_to)
+                 and p.valid_from <= pkg.snapshot_date and pkg.snapshot_date < coalesce(p.valid_to, date '9999-12-31')
         ),
         lab as (
             select prod.*, l.labeler_sk
             from prod left join dim_labeler l on l.labeler_code = prod.labeler_code
-                 and l.valid_from <= prod.snapshot_date and (l.valid_to is null or prod.snapshot_date < l.valid_to)
+                 and l.valid_from <= prod.snapshot_date and prod.snapshot_date < coalesce(l.valid_to, date '9999-12-31')
         )
         select lab.snapshot_date, lab.ndc11, lab.package_sk, lab.product_sk, lab.labeler_sk, lab.directory_status,
                n.nadac_per_unit, n.pricing_unit as nadac_pricing_unit, n.effective_date as nadac_effective_date
