@@ -37,6 +37,19 @@ uv run fccasr render --source demo --serve      # synthetic national-scale data,
 uv run fccasr views                             # print the Data Studio view DDL; --execute runs it
 ```
 
+### Publishing
+
+The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fccasr.dhk.io](https://fccasr.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
+
+```
+uv run fccasr publish             # render with real data, build data/pages/, check GitHub's size limits, print the push
+uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single commit, replacing the last publish
+```
+
+`publish` refuses synthetic data and any file over GitHub's 100 MB limit. Each publish replaces `gh-pages` with one fresh commit, so map data never accumulates in history.
+
+One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
+
 `render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
 
 Beam data comes from the FCC's ULS licence files (next section). Without them a real-data render shows structures only; the demo shows synthetic beams.

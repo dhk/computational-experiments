@@ -3,118 +3,237 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FCC tower map</title>
+<title>Registered antenna structures and their nominal beams · DHK</title>
+<meta name="description" content="Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with licensed transmitters drawn as nominal beams and microwave paths.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DHK Consulting">
+<meta property="og:title" content="Registered antenna structures and their nominal beams">
+<meta property="og:description" content="FCC antenna structures, filterable, with licensed transmitters drawn as nominal beams. Wedges are nominal, not coverage.">
+<!--canonical-->
+<link rel="icon" href="https://www.dhk.io/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400&display=swap">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Dataset","name":"Registered antenna structures and their nominal beams",
+ "description":"FCC Antenna Structure Registration structures with licensed transmitters from the FCC Universal Licensing System, drawn as nominal beams. Wedges are nominal, not coverage.",
+ "creator":{"@type":"Person","name":"Dave Holmes-Kinsella","url":"https://www.dhk.io"},
+ "isBasedOn":["https://www.fcc.gov/wireless/systems-utilities/antenna-structure-registration","https://www.fcc.gov/wireless/systems-utilities/universal-licensing-system"],
+ "license":"https://creativecommons.org/licenses/by/4.0/","isAccessibleForFree":true,
+ "codeRepository":"https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density"}
+</script>
 <style>
-/*
-VOICE: a working instrument for researchers; calm, exact, no decoration.
-IDEA: an aeronautical chart at night: structures as lit points, beams as faint sectors.
-PICTURE: the map itself, full bleed, states drawn as fine sky lines on deep sea.
-COLOUR and TYPE: Atlas plate. Deep sea ground, sky ink, white, signal pink for what radiates. Hanken Grotesk.
-LAYOUT: finding across the top, map and filter panel side by side, credit and caveat at the foot.
-*/
-:root{color-scheme:dark;--bg:#0a2540;--panel:#0e2d4d;--line:#1d4570;--ink:#f2f6fa;--mute:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a}
-:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
-header h1{font-weight:300;font-size:clamp(28px,4vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
-header p{margin:0;color:var(--mute);max-width:70ch}
-.syn{display:none;margin-top:12px;padding:8px 12px;border:1px solid var(--pink);border-radius:6px;color:var(--ink);max-width:70ch}
-.syn.on{display:block}
-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.mapwrap{position:relative;min-height:620px;height:calc(100vh - 210px)}
-#map{position:absolute;inset:0}
-#status{position:absolute;left:16px;top:14px;color:var(--mute);font-size:14px;pointer-events:none}
-#legend{position:absolute;left:12px;bottom:12px;background:rgba(10,37,64,.88);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;max-width:min(320px,calc(100% - 24px))}
-#legend div{display:flex;align-items:center;gap:8px;line-height:1.6}
-#legend i{width:10px;height:10px;border-radius:50%;flex:none}
-#card{position:absolute;right:12px;top:12px;width:min(320px,calc(100% - 24px));background:rgba(10,37,64,.95);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px;display:none}
-#card.on{display:block}
-#card h3{margin:0 0 6px;font-size:16px;font-weight:600}
-#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0}
-#card dt{color:var(--mute)}#card dd{margin:0;overflow-wrap:anywhere}
-#card button{float:right;margin:-4px -6px 0 0}
-aside{background:var(--panel);border-left:1px solid var(--line);padding:16px 18px;overflow-y:auto;max-height:calc(100vh - 210px);min-height:620px}
-aside h2{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px}
-aside h2:first-child{margin-top:0}
-.count{font-size:22px;font-weight:300}.count b{font-weight:600;color:var(--sky)}
-label.row{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer;font-size:14px}
-label.row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-label.row em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
-input[type=checkbox]{width:18px;height:18px;accent-color:var(--sky)}
-input[type=text],input[type=search],select{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:8px 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
-input[type=range]{width:100%;accent-color:var(--pink)}
-:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-button{font:14px "Hanken Grotesk",sans-serif;background:transparent;color:var(--sky);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:36px;cursor:pointer}
-button:hover{border-color:var(--sky)}
-.list{max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin-top:6px}
-.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pair label{font-size:13px;color:var(--mute)}
-footer{color:var(--mute);font-size:14px}
-footer p{margin:0 0 6px;max-width:90ch}
-footer a{color:var(--sky)}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapwrap{height:62vh;min-height:380px}aside{border-left:0;border-top:1px solid var(--line);max-height:none;min-height:0}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* DHK design system 2.0.1, Electric Cobalt (https://www.dhk.io/design-system.md).
+   This page cannot read global.css, so the tokens it uses are restated with their exact values. */
+:root {
+  --bg: #f5f6fa;
+  --bg2: #eceef5;
+  --bg3: #e0e3f0;
+  --border: #c8cde0;
+  --border-light: #d8dbeb;
+  --text: #0d0f1a;
+  --text-muted: #2a2d42;
+  --text-dim: #5a5d78;
+  --accent: #2b50e8;
+  --accent-hover: #1a3bd4;
+  --accent-purple: #8b2adc;
+  --accent-orange: #e05c2a;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px; --sp7: 48px;
+  --max-width: 1200px;
+  --header-height: 56px;
+  --radius: 4px;
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--bg); color: var(--text-muted); font: 400 16px/1.75 var(--font-sans); overflow-x: clip; display: flex; flex-direction: column; min-height: 100vh; }
+a { color: var(--accent); text-decoration: none; transition: color 0.15s; }
+a:hover { color: var(--accent-hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+.skip { position: absolute; left: var(--sp4); top: -100px; background: var(--accent); color: #fff; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; padding: var(--sp3) var(--sp5); border-radius: var(--radius); z-index: 10; }
+.skip:focus { top: var(--sp3); color: #fff; }
+.container { max-width: var(--max-width); margin: 0 auto; padding: 0 var(--sp5); width: 100%; }
+.mono, .label { font-family: var(--font-mono); }
+
+.site-header { position: sticky; top: 0; z-index: 5; height: var(--header-height); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--sp5); }
+.brand { display: flex; align-items: center; gap: var(--sp2); color: var(--text); font-weight: 600; letter-spacing: -0.01em; }
+.brand:hover { color: var(--text); }
+.brand-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.nav { display: flex; gap: var(--sp5); overflow-x: auto; }
+.nav-link { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); white-space: nowrap; padding: var(--sp3) 0; }
+.nav-link:hover { color: var(--text); }
+.nav-link.active { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 2px; }
+
+.post-header { padding: var(--sp7) var(--sp5) var(--sp6); display: flex; flex-direction: column; gap: var(--sp3); }
+.breadcrumb { font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--accent); }
+.breadcrumb span { color: var(--text-dim); }
+h1 { font-size: clamp(42px, 5vw, 64px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--text); margin: 0; text-wrap: balance; }
+.excerpt { font-size: 17px; color: var(--text-dim); max-width: 720px; margin: 0; }
+.syn { display: none; max-width: 720px; margin: 0; padding: var(--sp3) var(--sp4); background: var(--bg2); border-left: 2px solid var(--accent-orange); border-radius: var(--radius); font-size: 15px; color: var(--text-muted); }
+.syn b { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-orange); margin-right: var(--sp2); }
+.syn.on { display: block; }
+
+.tool { display: grid; grid-template-columns: minmax(0, 1fr) 340px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.mapwrap { position: relative; min-height: 620px; height: calc(100vh - var(--header-height) - 120px); background: var(--bg2); }
+#map { position: absolute; inset: 0; }
+#status { position: absolute; left: var(--sp4); top: var(--sp3); font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--text-dim); pointer-events: none; }
+#status.err { color: var(--accent-orange); }
+#legend { position: absolute; left: var(--sp3); bottom: var(--sp3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp3); font-size: 13px; color: var(--text-muted); max-width: min(320px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 2px; }
+#legend div { display: flex; align-items: center; gap: var(--sp2); line-height: 1.6; }
+#legend i { width: 20px; height: 3px; border-radius: 999px; flex: none; }
+#legend i.area { height: 8px; border-radius: 2px; }
+#card { position: absolute; right: var(--sp3); top: var(--sp3); width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp4); font-size: 14px; display: none; }
+#card.on { display: block; }
+#card h3 { margin: 0 0 var(--sp3); font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.3; }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: var(--sp1) var(--sp3); margin: 0; }
+#card dt { font: 400 11px/2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+#card dd { margin: 0; overflow-wrap: anywhere; color: var(--text-muted); }
+#card dd.ant { grid-column: 1 / -1; padding: var(--sp1) 0; border-top: 1px solid var(--border-light); font-size: 13px; }
+#card .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp2); }
+
+aside { background: var(--bg); border-left: 1px solid var(--border); padding: var(--sp5); overflow-y: auto; max-height: calc(100vh - var(--header-height) - 120px); min-height: 620px; display: flex; flex-direction: column; gap: var(--sp2); }
+aside h2, .fieldlabel { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: var(--sp4) 0 0; }
+aside h2:first-child { margin-top: 0; }
+.count { font-size: 15px; color: var(--text-muted); line-height: 1.5; }
+.count b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
+.finding { font-size: 14px; color: var(--text-muted); margin: 0; }
+label.row { display: flex; align-items: center; gap: var(--sp2); min-height: 32px; cursor: pointer; font-size: 14px; color: var(--text-muted); }
+label.row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+label.row em { font: 400 12px var(--font-mono); font-style: normal; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+input[type=search], select { width: 100%; font: 400 15px var(--font-sans); color: var(--text); background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp3); transition: border-color 0.15s; }
+input[type=search]:hover, select:hover { border-color: var(--text-dim); }
+input[type=search]:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+input::placeholder { color: var(--text-dim); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
+.btn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp4); min-height: 36px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.list { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--sp2); }
+.hint { font-size: 13px; color: var(--text-muted); margin: 0; line-height: 1.6; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp2); }
+.pair label { font-size: 13px; color: var(--text-muted); }
+.actions { display: flex; gap: var(--sp2); flex-wrap: wrap; margin-top: var(--sp4); }
+
+.notes { padding: var(--sp6) var(--sp5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp5); }
+.notes h2 { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: 0 0 var(--sp2); }
+.notes p { font-size: 14px; line-height: 1.6; margin: 0; }
+
+.site-footer { border-top: 1px solid var(--border); padding: var(--sp6) 0; margin-top: auto; }
+.footer-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp4); }
+.footer-copy { font: 400 11px var(--font-mono); color: var(--text-dim); letter-spacing: 0.06em; }
+.footer-nav { display: flex; gap: var(--sp5); flex-wrap: wrap; }
+.footer-link { font: 400 11px var(--font-mono); color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.footer-link:hover { color: var(--accent); }
+
+@media (max-width: 1024px) {
+  .tool { grid-template-columns: minmax(0, 1fr); }
+  .mapwrap { height: 62vh; min-height: 380px; }
+  aside { border-left: 0; border-top: 1px solid var(--border); max-height: none; min-height: 0; }
+}
+@media (max-width: 640px) {
+  .container, .post-header, .notes { padding-left: var(--sp4); padding-right: var(--sp4); }
+  .nav { display: none; }
+  .footer-inner { flex-direction: column; align-items: flex-start; }
+  label.row { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 </style>
 </head>
 <body>
-<header class="band">
-  <h1 id="title">Registered antenna structures</h1>
-  <p id="sub">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with the licensed transmitters on each drawn as nominal beams.</p>
-  <p class="syn" id="syn">Synthetic sample: these points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
+<a class="skip" href="#main">Skip to the map</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="https://www.dhk.io/"><span class="brand-dot" aria-hidden="true"></span>DHK</a>
+    <nav class="nav" aria-label="dhk.io">
+      <a class="nav-link" href="https://www.dhk.io/writing">Writing</a>
+      <a class="nav-link active" href="https://www.dhk.io/work" aria-current="page">Lab</a>
+      <a class="nav-link" href="https://www.dhk.io/listen">Listen</a>
+      <a class="nav-link" href="https://www.dhk.io/signal">Signal</a>
+      <a class="nav-link" href="https://www.dhk.io/about">About</a>
+    </nav>
+  </div>
 </header>
-<main>
+<section class="post-header container">
+  <div class="breadcrumb"><a href="https://www.dhk.io/work">Lab</a> <span>/ Experiment 001</span></div>
+  <h1>Registered antenna structures</h1>
+  <p class="excerpt">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with the licensed transmitters on each drawn as nominal beams.</p>
+  <p class="syn" id="syn"><b>Synthetic sample</b>These points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
+</section>
+<main class="tool" id="main" tabindex="-1">
   <section class="mapwrap" aria-label="Map">
     <div id="map"></div>
-    <div id="status">Loading…</div>
+    <div id="status">Loading</div>
     <div id="legend" aria-live="polite"></div>
     <div id="card" role="dialog" aria-label="Structure details"></div>
   </section>
   <aside aria-label="Filters">
     <h2>Showing</h2>
     <div class="count" id="count">–</div>
+    <p class="finding" id="finding"></p>
     <h2><label for="owner">Owner</label></h2>
     <input type="search" id="owner" list="owners" placeholder="Search owner names" autocomplete="off">
     <datalist id="owners"></datalist>
     <p class="hint" id="ownerHint"></p>
     <h2>Status</h2><div id="f-status"></div>
     <h2>Structure type</h2><div id="f-type"></div>
-    <h2>Height above ground (m)</h2>
+    <h2>Height above ground, metres</h2>
     <div class="pair">
       <div><label for="hmin">At least <b id="hminv">0</b></label><input type="range" id="hmin" min="0" max="700" step="5" value="0"></div>
       <div><label for="hmax">At most <b id="hmaxv">700</b></label><input type="range" id="hmax" min="0" max="700" step="5" value="700"></div>
     </div>
     <h2><label for="stateq">State</label></h2>
-    <input type="search" id="stateq" placeholder="Filter the list, e.g. TX">
+    <input type="search" id="stateq" placeholder="Filter the list, for example TX">
     <div class="list" id="f-state"></div>
-    <p class="hint"><button type="button" id="stateClear">Clear states</button></p>
+    <div><button type="button" class="btn" id="stateClear">Clear states</button></div>
     <h2>Transmitters</h2>
     <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
     <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
     <label class="row"><input type="checkbox" id="showPaths" checked><span>Microwave paths</span></label>
-    <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km (fixed, not range)</label>
+    <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km, fixed, not range</label>
     <input type="range" id="wlen" min="1" max="40" step="1" value="5">
     <p class="hint" id="beamHint"></p>
     <h2><label for="colour">Colour by</label></h2>
     <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
-    <p class="hint" style="margin-top:14px"><button type="button" id="reset">Reset filters</button></p>
+    <div class="actions"><button type="button" class="btn" id="reset">Reset filters</button></div>
   </aside>
 </main>
-<footer class="band">
-  <p id="credit">Source: FCC Antenna Structure Registration.</p>
-  <p id="nominal">Wedges are nominal, not coverage.</p>
-  <p id="snap"></p>
+<section class="notes container" aria-label="About the data">
+  <div><h2>Source</h2><p id="credit">FCC Antenna Structure Registration and Universal Licensing System.</p></div>
+  <div><h2>Not coverage</h2><p id="nominal">Wedges are nominal, not coverage.</p></div>
+  <div><h2>Method and code</h2><p>Built by <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>, an open pipeline from the FCC's weekly files to a public BigQuery star schema. Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, code MIT.</p></div>
+</section>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span class="footer-copy">© <span id="year">2026</span> DHK Consulting</span>
+    <nav class="footer-nav" aria-label="dhk.io">
+      <a href="https://www.dhk.io/writing" class="footer-link">Writing</a>
+      <a href="https://www.dhk.io/work" class="footer-link">Lab</a>
+      <a href="https://www.dhk.io/recipes" class="footer-link">Recipes</a>
+      <a href="https://www.dhk.io/listen" class="footer-link">Listen</a>
+      <a href="https://www.dhk.io/signal" class="footer-link">Signal</a>
+      <a href="https://www.dhk.io/about" class="footer-link">About</a>
+      <a href="https://www.dhk.io/" class="footer-link">dhk.io ↗</a>
+    </nav>
+  </div>
 </footer>
 <script src="https://unpkg.com/deck.gl@9.4.1/dist.min.js"></script>
 <script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const PAL = [[143,211,255],[255,92,138],[198,240,107],[255,200,87],[183,156,255],[79,224,192],[255,155,113],[242,246,250]];
-const GREY = [107,127,153];
+// Mirrors of the design system's tokens as RGB, because deck.gl cannot read CSS variables.
+// Categorical series use the six --viz-* tokens in order, then --text-dim for the rest.
+const C = {accent: [43,80,232], text: [13,15,26], dim: [90,93,120], border: [200,205,224],
+           bg: [245,246,250], purple: [139,42,220]};
+const PAL = [[43,80,232],[232,160,48],[217,64,64],[14,165,138],[155,66,216],[196,120,48]];  // --viz-us, se, gb, fr, jp, in
+const GREY = C.dim;
+const mix = (a, b, x) => a.map((v, k) => Math.round(v + (b[k] - v) * x));
 const fmt = n => n.toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -126,7 +245,7 @@ async function getJSON(url, label) {
     const {done, value} = await reader.read();
     if (done) break;
     parts.push(value); got += value.length;
-    $('status').textContent = 'Loading ' + label + '… ' + (got / 1048576).toFixed(1) + ' MB';
+    $('status').textContent = 'Loading ' + label + ', ' + (got / 1048576).toFixed(1) + ' MB';
   }
   const all = new Uint8Array(got); let o = 0;
   for (const p of parts) { all.set(p, o); o += p.length; }
@@ -180,21 +299,21 @@ function filter() {
 }
 
 function colourOf(i, mode) {
-  if (mode === 'rad') return radiating[i] ? [255,92,138] : [143,211,255];
-  if (mode === 'type') return T.t[i] < PAL.length - 1 ? PAL[T.t[i]] : GREY;
+  if (mode === 'rad') return radiating[i] ? C.accent : C.dim;
+  if (mode === 'type') return T.t[i] < PAL.length ? PAL[T.t[i]] : GREY;
   const h = T.h[i]; if (h < 0) return GREY;
-  const x = Math.min(1, h / 300);
-  return [Math.round(60 + 195 * x), Math.round(120 + 90 * (1 - x)), Math.round(200 - 60 * x)];
+  return h < 150 ? mix(C.border, C.accent, h / 150) : mix(C.accent, C.text, Math.min(1, (h - 150) / 150));
 }
 
 function legend(mode) {
   let rows;
-  if (mode === 'rad') rows = [[[255,92,138], 'Has licensed transmitters'], [[143,211,255], 'No transmitter on record']];
-  else if (mode === 'type') rows = T.dict.type.slice(0, PAL.length - 1).map((t, i) => [PAL[i], t]).concat([[GREY, 'Other types']]);
-  else rows = [[[60,210,200], 'Low'], [[157,165,170], '150 m'], [[255,120,140], '300 m and taller']];
+  if (mode === 'rad') rows = [[C.accent, 'Has licensed transmitters'], [C.dim, 'No transmitter on record']];
+  else if (mode === 'type') rows = T.dict.type.slice(0, PAL.length).map((t, i) => [PAL[i], t])
+    .concat(T.dict.type.length > PAL.length ? [[GREY, 'Other types']] : []);
+  else rows = [[C.border, 'Low'], [C.accent, '150 m'], [C.text, '300 m and taller'], [GREY, 'Height not given']];
   let html = rows.map(([c, t]) => `<div><i style="background:rgb(${c})"></i>${esc(t)}</div>`).join('');
-  if ($('showWedges').checked && B.ant.az.length) html += `<div><i style="background:rgba(255,92,138,.45);border-radius:0"></i>Nominal beam, ${$('wlen').value} km</div>`;
-  if ($('showPaths').checked && B.path.lat0.length) html += `<div><i style="background:rgb(255,200,87);height:2px;border-radius:0"></i>Microwave path</div>`;
+  if ($('showWedges').checked && B.ant.az.length) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
+  if ($('showPaths').checked && B.path.lat0.length) html += `<div><i style="background:rgb(${C.purple})"></i>Microwave path</div>`;
   $('legend').innerHTML = html;
 }
 
@@ -217,11 +336,11 @@ function layers() {
   for (let j = 0; j < nShown; j++) {
     const i = shown[j]; on[i] = 1;
     pos[2 * j] = T.lon[i]; pos[2 * j + 1] = T.lat[i];
-    const c = colourOf(i, mode); col.set([c[0], c[1], c[2], 215], 4 * j);
+    const c = colourOf(i, mode); col.set([c[0], c[1], c[2], 200], 4 * j);
   }
   const out = [
     new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
-      getFillColor: [14, 45, 77, 255], getLineColor: [143, 211, 255, 90], lineWidthMinPixels: 0.7}),
+      getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7}),
   ];
   const A = B.ant; let drawn = 0, skipped = 0;
   if ($('showWedges').checked && A.az.length) {
@@ -234,18 +353,18 @@ function layers() {
       polys.push({a, polygon: wedgePoly(A.lat[a], A.lon[a], az, Math.max(bw, 1), km)}); drawn++;
     }
     out.push(new deck.SolidPolygonLayer({id: 'wedges', data: polys, getPolygon: d => d.polygon,
-      getFillColor: [255, 92, 138, 70], pickable: false}));
+      getFillColor: [...C.accent, 40], pickable: false}));
   }
   if ($('showPaths').checked && B.path.lat0.length) {
     const P = B.path, segs = [];
     for (let p = 0; p < P.lat0.length; p++) if (!(P.tower && P.tower[p] >= 0 && !on[P.tower[p]])) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
     out.push(new deck.LineLayer({id: 'paths', data: segs, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
-      getColor: [255, 200, 87, 150], getWidth: 1.2, widthUnits: 'pixels'}));
+      getColor: [...C.purple, 170], getWidth: 1.2, widthUnits: 'pixels'}));
   }
   out.push(new deck.ScatterplotLayer({id: 'towers', data: {length: nShown, attributes: {
       getPosition: {value: pos, size: 2}, getFillColor: {value: col, size: 4}}},
     radiusUnits: 'meters', getRadius: 450, radiusMinPixels: 1.4, radiusMaxPixels: 7,
-    pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 255],
+    pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
     onClick: info => info.index >= 0 && showCard(shown[info.index])}));
   $('beamHint').textContent = A.az.length
     ? `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.')
@@ -258,9 +377,10 @@ function showCard(i) {
   const ants = antByTower ? (antByTower.get(i) || []) : [];
   const A = B.ant;
   const antHtml = ants.slice(0, 8).map(a =>
-    `<dd style="grid-column:1/-1">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
-  $('card').innerHTML = `<button type="button" id="cardClose" aria-label="Close">Close</button>
-    <h3>Registration ${esc(T.reg[i])}</h3><dl>
+    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
+  $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">ASR ${esc(T.reg[i])}</span>
+    <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
+    <h3>${esc(T.dict.owner[T.o[i]])}</h3><dl>
     <dt>Owner</dt><dd>${esc(T.dict.owner[T.o[i]])}</dd>
     <dt>Type</dt><dd>${esc(T.dict.type[T.t[i]])}</dd>
     <dt>Status</dt><dd>${esc(T.dict.status[T.st[i]])}</dd>
@@ -268,16 +388,15 @@ function showCard(i) {
     <dt>State</dt><dd>${esc(T.dict.state[T.s[i]])}</dd>
     <dt>Position</dt><dd>${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</dd>
     <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
-    ${ants.length > 8 ? `<dd style="grid-column:1/-1">and ${ants.length - 8} more</dd>` : ''}</dl>`;
+    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}</dl>`;
   $('card').classList.add('on');
   $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
 }
 
 function update() {
   filter();
-  $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)}`;
-  $('title').textContent = `${fmt(nShown)} registered structures` +
-    (B.ant.az.length ? `, ${fmt(countRad())} carrying licensed transmitters` : '');
+  $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures`;
+  $('finding').textContent = B.ant.az.length ? `${fmt(countRad())} of them carry licensed transmitters.` : '';
   deckgl.setProps({layers: layers()});
 }
 function countRad() { let n = 0; for (let j = 0; j < nShown; j++) n += radiating[shown[j]]; return n; }
@@ -311,9 +430,11 @@ async function main() {
   B.ant.tower.forEach((t, a) => { if (t >= 0) { radiating[t] = 1; (antByTower.get(t) || antByTower.set(t, []).get(t)).push(a); } });
   const m = T.meta;
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
-  $('credit').textContent = m.credit;
+  $('credit').textContent = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
+    : 'FCC Antenna Structure Registration' + (B.ant.az.length ? ' and Universal Licensing System' : '') +
+      (m.snapshot_date ? ', weekly files of ' + new Date(m.snapshot_date + 'T00:00:00Z').toLocaleDateString('en-US', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '') + '.';
   $('nominal').textContent = m.nominal_note;
-  $('snap').textContent = (m.snapshot_date ? 'Snapshot ' + m.snapshot_date + '. ' : '') + 'Built ' + m.generated_at + ' from ' + m.source + '.';
+  $('year').textContent = new Date().getFullYear();
   $('owners').innerHTML = T.dict.owner.slice(0, 300).map(o => `<option value="${esc(o)}">`).join('');
   setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
   setupFacet('type', 'f-type', T.dict.type, () => false);
@@ -329,7 +450,7 @@ async function main() {
     controller: true, layers: [],
     getTooltip: ({index, layer}) => layer && layer.id === 'towers' && index >= 0
       ? {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`,
-         style: {background: '#0a2540', color: '#f2f6fa', border: '1px solid #1d4570', fontSize: '13px'}} : null});
+         style: {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'}} : null});
   $('status').textContent = '';
 
   let ot;
@@ -350,7 +471,7 @@ async function main() {
   update();
 }
 
-main().catch(err => { $('status').textContent = 'Could not load the data: ' + err.message; });
+main().catch(err => { $('status').className = 'err'; $('status').textContent = 'Could not load the data: ' + err.message + '. Reload to try again.'; });
 }
 </script>
 </body>

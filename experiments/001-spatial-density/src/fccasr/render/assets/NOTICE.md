@@ -18,3 +18,6 @@ Copyright 2013-2019 Michael Bostock, ISC licence:
 
 The viewer loads [deck.gl](https://deck.gl) 9.4.1 (MIT) and
 [topojson-client](https://github.com/topojson/topojson-client) 3.1.0 (ISC) from unpkg.com at run time.
+
+The page is styled with the [DHK design system](https://www.dhk.io/design-system.md) 2.0.1 and loads
+[DM Mono](https://fonts.google.com/specimen/DM+Mono) (SIL Open Font License 1.1) from Google Fonts.

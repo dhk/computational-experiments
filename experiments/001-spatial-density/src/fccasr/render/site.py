@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import html
 import http.server
 import json
 import shutil
@@ -12,12 +13,21 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 STATIC = ("index.html", "us-states-10m.json", "NOTICE.md")
 
 
-def write_site(out_dir: Path, towers: dict, beams: dict) -> list[Path]:
+def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None) -> list[Path]:
+    """``canonical`` is the page's public address, for search engines; omit it for local use."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for name in STATIC:
-        shutil.copyfile(ASSETS / name, out_dir / name)
+        if name == "index.html":
+            page = (ASSETS / name).read_text(encoding="utf-8")
+            tag = ""
+            if canonical:
+                u = html.escape(canonical, quote=True)
+                tag = f'<link rel="canonical" href="{u}">\n<meta property="og:url" content="{u}">'
+            (out_dir / name).write_text(page.replace("<!--canonical-->", tag), encoding="utf-8")
+        else:
+            shutil.copyfile(ASSETS / name, out_dir / name)
         written.append(out_dir / name)
     for name, payload in (("towers.json", towers), ("beams.json", beams)):
         p = out_dir / name
