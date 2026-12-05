@@ -250,6 +250,8 @@ input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-off
     <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
     <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
     <label class="row"><input type="checkbox" id="showPaths" checked><span>Microwave paths</span></label>
+    <label class="row"><input type="checkbox" id="showSites"><span>Licence sites with no ASR structure</span></label>
+    <p class="hint" id="siteHint"></p>
     <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km, fixed, not range</label>
     <input type="range" id="wlen" min="1" max="40" step="1" value="5">
     <p class="hint" id="beamHint"></p>
@@ -293,7 +295,7 @@ const $ = id => document.getElementById(id);
 // Mirrors of the design system's tokens as RGB, because deck.gl cannot read CSS variables.
 // Categorical series use the six --viz-* tokens in order, then --text-dim for the rest.
 const C = {accent: [43,80,232], text: [13,15,26], dim: [90,93,120], border: [200,205,224],
-           bg: [245,246,250], purple: [139,42,220]};
+           bg: [245,246,250], purple: [139,42,220], site: [14,165,138]};
 const PAL = [[43,80,232],[232,160,48],[217,64,64],[14,165,138],[155,66,216],[196,120,48]];  // --viz-us, se, gb, fr, jp, in
 const GREY = C.dim;
 // Geocoder for the address search. Nominatim's policy allows searches a person triggers, at most
@@ -346,9 +348,13 @@ const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hm
 let shown = new Uint32Array(0), nShown = 0, radiating = null, hTopAll = 700;
 // Detail depends on zoom: below Z_DOTS structures are drawn as counts per cell; from Z_BEAMS
 // the beams and paths of the tiles in view are fetched and drawn. Tiles are TILE_DEG degrees
-// square, keyed by the position of the structure their antennas and paths belong to.
+// square, keyed by the position of the structure their antennas and paths belong to. Licence
+// sites (positions filed on a licence that cites no ASR structure) have tiles of their own, under
+// beams/s/, fetched only while the sites layer is on; zoomed out they are counted per tile.
 const Z_DOTS = 7, Z_BEAMS = 8, TILE_MAX = 64, TILE_CACHE = 256;
-let tiles = new Map(), tileSet = new Set(), tileLoading = new Map(), view = {zoom: 3.4, bounds: null}, tooWide = false;
+let tiles = new Map(), tileSet = new Set(), siteSet = new Set(), tileLoading = new Map(),
+    view = {zoom: 3.4, bounds: null}, tooWide = false;
+const sitesOn = () => $('showSites').checked && siteSet.size > 0;
 let groups = [], typeGroup = [], groupMembers = [];
 let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
 let G = null; const gridCache = new Map();  // grids.json from `fccasr density`, and each layer's cells once built
@@ -634,6 +640,9 @@ function legend(mode) {
   const beamsOn = view.zoom >= Z_BEAMS;
   if (beamsOn && $('showWedges').checked && B.meta.antennas) html += `<div><i class="area" style="background:rgba(${C.accent},.25)"></i>Nominal beam, ${$('wlen').value} km</div>`;
   if (beamsOn && $('showPaths').checked && B.meta.paths) html += `<div><i style="background:rgb(${C.purple})"></i>Microwave path</div>`;
+  if (sitesOn()) html += beamsOn
+    ? `<div><i style="background:rgb(${C.bg});box-shadow:inset 0 0 0 2px rgb(${C.site})"></i>Licence site, position as filed, no ASR structure</div>`
+    : `<div><i style="background:rgb(${C.site})"></i>Licence sites per area; zoom in for each one</div>`;
   const gm = gridMeta($('grid').value);
   if (gm) html += `<div><i class="area" style="background:linear-gradient(90deg, rgb(${C.border}), rgb(${C.accent}), rgb(${C.text}))"></i>${esc(gm.label)}, ${fmt(gm.min_shown)} to ${fmt(gm.max)} structures</div>` +
     `<div><i class="area" style="background:none;border:2px solid rgb(${C.text})"></i>Most distinct dense cells</div>`;
@@ -702,38 +711,49 @@ function tileKey(lat, lon) { const d = B.meta.tile_deg || 1; return Math.floor(l
 
 // Keys of the tiles that cover the view, with one tile of margin for wedges and paths that
 // reach in from outside; null when the view spans more than TILE_MAX of them.
-function tilesInView() {
+function tilesInView(have = tileSet) {
   if (!view.bounds) return [];
   const d = B.meta.tile_deg || 1, [w, s_, e, n] = view.bounds;
   const y0 = Math.floor(s_ / d) - 1, y1 = Math.floor(n / d) + 1, x0 = Math.floor(w / d) - 1, x1 = Math.floor(e / d) + 1;
   if ((y1 - y0 + 1) * (x1 - x0 + 1) > TILE_MAX * 4) return null;
   const keys = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y + '_' + x; if (tileSet.has(k)) keys.push(k); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y + '_' + x; if (have.has(k)) keys.push(k); }
   return keys.length > TILE_MAX ? null : keys;
 }
 
-function loadTile(key) {
-  if (tiles.has(key)) { const t = tiles.get(key); tiles.delete(key); tiles.set(key, t); return Promise.resolve(t); }
-  if (tileLoading.has(key)) return tileLoading.get(key);
-  const pr = fetch('beams/t/' + key + '.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+// kind 't' is a tile of structure beams, 's' a tile of licence sites; both share one cache.
+const cacheKey = (key, kind) => kind === 's' ? 's:' + key : key;
+function loadTile(key, kind = 't') {
+  const ck = cacheKey(key, kind);
+  if (tiles.has(ck)) { const t = tiles.get(ck); tiles.delete(ck); tiles.set(ck, t); return Promise.resolve(t); }
+  if (tileLoading.has(ck)) return tileLoading.get(ck);
+  const pr = fetch('beams/' + kind + '/' + key + '.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(t => {
-      t.byTower = new Map();
-      t.ant.tower.forEach((tw, a) => (t.byTower.get(tw) || t.byTower.set(tw, []).get(tw)).push(a));
-      tiles.set(key, t);
+      const by = new Map(), owner = kind === 's' ? t.ant.site : t.ant.tower;
+      owner.forEach((o, a) => (by.get(o) || by.set(o, []).get(o)).push(a));
+      if (kind === 's') { t.bySite = by; t.pathsBySite = new Map(); t.path.site.forEach(o => t.pathsBySite.set(o, (t.pathsBySite.get(o) || 0) + 1)); }
+      else t.byTower = by;
+      tiles.set(ck, t);
       while (tiles.size > TILE_CACHE) tiles.delete(tiles.keys().next().value);  // least recently used first
       return t;
-    }).finally(() => tileLoading.delete(key));
-  tileLoading.set(key, pr);
+    }).finally(() => tileLoading.delete(ck));
+  tileLoading.set(ck, pr);
   return pr;
 }
 
 function ensureTiles() {
   tooWide = false;
-  if (view.zoom < Z_BEAMS || !($('showWedges').checked || $('showPaths').checked) || !tileSet.size) return;
-  const keys = tilesInView();
-  if (keys === null) { tooWide = true; return; }
-  const missing = keys.filter(k => !tiles.has(k) && !tileLoading.has(k));
-  if (missing.length) Promise.allSettled(missing.map(loadTile)).then(redraw);
+  if (view.zoom < Z_BEAMS) return;
+  const want = [];
+  if (($('showWedges').checked || $('showPaths').checked) && tileSet.size) want.push(['t', tileSet]);
+  if (sitesOn()) want.push(['s', siteSet]);
+  const jobs = [];
+  for (const [kind, have] of want) {
+    const keys = tilesInView(have);
+    if (keys === null) { tooWide = true; continue; }
+    for (const k of keys) if (!tiles.has(cacheKey(k, kind)) && !tileLoading.has(cacheKey(k, kind))) jobs.push(loadTile(k, kind));
+  }
+  if (jobs.length) Promise.allSettled(jobs).then(redraw);
 }
 
 let redrawTimer = null;
@@ -757,13 +777,23 @@ function onView() {
 // shown structure lands in exactly one group, so the counts add up to the total shown.
 const RADIUS_PX = 40;
 function clusterShown() {
+  return cluster(nShown, j => T.lon[shown[j]], j => T.lat[shown[j]], () => 1, j => radiating[shown[j]]);
+}
+// Licence sites zoomed out: each site tile counts as one point at its sites' mean position,
+// weighted by its number of sites, grouped the same way as structures.
+function clusterSites() {
+  const S = Object.values(B.site_tiles || {});
+  return cluster(S.length, j => S[j][4], j => S[j][3], j => S[j][0], j => S[j][1]);
+}
+// n points, read through accessors: position, weight (how many it stands for) and a second count.
+function cluster(count, lonAt, latAt, wAt, radAt) {
   const z = Math.floor(view.zoom), degPerPx = 360 / (512 * Math.pow(2, z)), cell = 32 * degPerPx;
   const cells = new Map();
-  for (let j = 0; j < nShown; j++) {
-    const i = shown[j], y = Math.floor(T.lat[i] / cell), x = Math.floor(T.lon[i] / cell), k = y * 100000 + x;
+  for (let j = 0; j < count; j++) {
+    const lon = lonAt(j), lat = latAt(j), w = wAt(j), y = Math.floor(lat / cell), x = Math.floor(lon / cell), k = y * 100000 + x;
     let c = cells.get(k);
     if (!c) cells.set(k, c = {y, x, n: 0, sx: 0, sy: 0, rad: 0, taken: false});
-    c.n++; c.sx += T.lon[i]; c.sy += T.lat[i]; c.rad += radiating[i];
+    c.n += w; c.sx += lon * w; c.sy += lat * w; c.rad += radAt(j);
   }
   const order = [...cells.values()].sort((a, b) => b.n - a.n), reach = Math.ceil(RADIUS_PX / 32) + 1, out = [];
   for (const c of order) {
@@ -807,6 +837,9 @@ function layers() {
   const keys = beamsOn && !tooWide ? (tilesInView() || []) : [];
   const inView = keys.map(k => tiles.get(k)).filter(Boolean);
   loaded = inView.length;
+  const showSites = sitesOn();
+  const siteKeys = beamsOn && !tooWide && showSites ? (tilesInView(siteSet) || []) : [];
+  const sitesInView = siteKeys.map(k => [k, tiles.get(cacheKey(k, 's'))]).filter(([, t]) => t);
   if (beamsOn && $('showWedges').checked) {
     const km = +$('wlen').value, polys = [];
     for (const t of inView) {
@@ -820,6 +853,20 @@ function layers() {
     }
     out.push(new deck.SolidPolygonLayer({id: 'wedges', data: polys, getPolygon: d => d.polygon,
       getFillColor: [...C.accent, 40], pickable: false}));
+    if (showSites) {
+      const sp = [];
+      for (const [, t] of sitesInView) {
+        const A = t.ant;
+        for (let a = 0; a < A.az.length; a++) {
+          const az = A.az[a], bw = A.bw[a];
+          if (az == null || bw == null || bw <= 0 || bw >= 360) { skipped++; continue; }
+          const j = A.site[a];
+          sp.push({polygon: wedgePoly(t.sites.lat[j], t.sites.lon[j], az, Math.max(bw, 1), km)}); drawn++;
+        }
+      }
+      out.push(new deck.SolidPolygonLayer({id: 'site-wedges', data: sp, getPolygon: d => d.polygon,
+        getFillColor: [...C.site, 40], pickable: false}));
+    }
   }
   if (beamsOn && $('showPaths').checked) {
     const segs = [];
@@ -827,9 +874,14 @@ function layers() {
       const P = t.path;
       for (let p = 0; p < P.lat0.length; p++) if (on[P.tower[p]]) segs.push({s: [P.lon0[p], P.lat0[p]], t: [P.lon1[p], P.lat1[p]]});
     }
+    for (const [, t] of sitesInView) {
+      const P = t.path;
+      for (let p = 0; p < P.lat1.length; p++) { const j = P.site[p]; segs.push({s: [t.sites.lon[j], t.sites.lat[j]], t: [P.lon1[p], P.lat1[p]]}); }
+    }
     out.push(new deck.LineLayer({id: 'paths', data: segs, getSourcePosition: d => d.s, getTargetPosition: d => d.t,
       getColor: [...C.purple, 170], getWidth: 1.2, widthUnits: 'pixels'}));
   }
+  const under = out.length;  // licence-site layers go here, beneath the structures
   if (dots) {
     const pos = new Float32Array(nShown * 2), col = new Uint8Array(nShown * 4);
     for (let j = 0; j < nShown; j++) {
@@ -856,6 +908,32 @@ function layers() {
       getSize: 11, getColor: [...C.bg, 255], fontWeight: 600, getTextAnchor: 'middle', getAlignmentBaseline: 'center',
       characterSet: '0123456789.k', pickable: false}));
   }
+  const clusterClick = info => { if (lassoOn || !info.object) return;
+    deckgl.setProps({initialViewState: {longitude: info.object.p[0], latitude: info.object.p[1],
+      zoom: Math.min(14, Math.floor(view.zoom) + 2), minZoom: 2, maxZoom: 14, transitionDuration: 500}});
+    setTimeout(onView, 550); };
+  let nSites = 0;
+  const siteLayers = [];
+  if (showSites && beamsOn) {
+    const data = [];
+    for (const [key, t] of sitesInView) for (let j = 0; j < t.sites.lat.length; j++) data.push({p: [t.sites.lon[j], t.sites.lat[j]], key, j});
+    nSites = data.length;
+    siteLayers.push(new deck.ScatterplotLayer({id: 'sites', data, getPosition: d => d.p,
+      radiusUnits: 'meters', getRadius: 300, radiusMinPixels: 2.2, radiusMaxPixels: 6,
+      filled: true, getFillColor: [...C.bg, 220], stroked: true, getLineColor: [...C.site, 255], lineWidthMinPixels: 1.3,
+      pickable: true, autoHighlight: true, highlightColor: [...C.text, 255],
+      onClick: info => !lassoOn && Date.now() - lassoEnded > 400 && info.object && showSiteCard(info.object.key, info.object.j)}));
+  } else if (showSites) {
+    const data = clusterSites();
+    siteLayers.push(new deck.ScatterplotLayer({id: 'site-clusters', data, getPosition: d => d.p,
+      radiusUnits: 'pixels', getRadius: d => Math.min(26, 7 + 2.6 * Math.log2(d.n)),
+      getFillColor: [...C.site, 150], stroked: true, getLineColor: [...C.bg, 255], lineWidthMinPixels: 1,
+      pickable: true, autoHighlight: true, highlightColor: [...C.text, 120], onClick: clusterClick}));
+    siteLayers.push(new deck.TextLayer({id: 'site-cluster-counts', data, getPosition: d => d.p, getText: d => shortCount(d.n),
+      getSize: 11, getColor: [...C.bg, 255], fontWeight: 600, getTextAnchor: 'middle', getAlignmentBaseline: 'center',
+      characterSet: '0123456789.k', pickable: false}));
+  }
+  out.splice(under, 0, ...siteLayers);
   const hasBeams = B.meta.antennas || B.meta.paths;
   $('beamHint').textContent = !hasBeams
     ? (beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
@@ -863,7 +941,8 @@ function layers() {
     : !beamsOn ? 'Zoom in to see beams and microwave paths.'
     : tooWide ? 'Zoom in further to load beams for this area.'
     : loaded < keys.length ? `Loading beams, ${loaded} of ${keys.length} areas…`
-    : `${fmt(drawn)} beams drawn` + (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.');
+    : `${fmt(drawn)} beams drawn` + (nSites ? ` from structures and ${fmt(nSites)} licence sites` : '') +
+      (skipped ? `; ${fmt(skipped)} omnidirectional or without a bearing, not drawn.` : '.');
   legend(mode);
   return out;
 }
@@ -909,6 +988,25 @@ async function showCard(i) {
   $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
 }
 
+async function showSiteCard(key, j) {
+  let t;
+  try { t = await loadTile(key, 's'); } catch (e) { return; }
+  const ants = t.bySite.get(j) || [], nPaths = t.pathsBySite.get(j) || 0, A = t.ant;
+  const calls = [...new Set(ants.map(a => A.call[a]))];
+  const antHtml = ants.slice(0, 8).map(a =>
+    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
+  $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">Licence site</span>
+    <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
+    <h3>${calls.length ? esc(calls.slice(0, 3).join(', ')) + (calls.length > 3 ? ` and ${calls.length - 3} more` : '') : 'Licence site'}</h3><dl>
+    <dt>What this is</dt><dd>A position filed on a licence that cites no registered antenna structure, such as a rooftop or a short pole. Owner, type and height are not on record here, so the structure filters do not apply to it.</dd>
+    <dt>Position</dt><dd>${t.sites.lat[j].toFixed(5)}, ${t.sites.lon[j].toFixed(5)}, as filed</dd>
+    <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
+    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}
+    <dt>Microwave paths</dt><dd>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</dd></dl>`;
+  $('card').classList.add('on');
+  $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
+}
+
 function update() {
   filter();
   $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures`;
@@ -947,6 +1045,9 @@ async function main() {
   radiating = new Uint8Array(N);
   B.na.forEach((n, t) => { if (n > 0) radiating[t] = 1; });
   tileSet = new Set(B.tiles);
+  siteSet = new Set(Object.keys(B.site_tiles || {}));
+  if (siteSet.size) $('siteHint').textContent = `${fmt(B.meta.sites)} positions hold ${fmt(B.meta.site_antennas)} antennas and ${fmt(B.meta.site_paths)} microwave paths on licences that cite no ASR structure. Off by default; the structure filters do not apply to them.`;
+  else { $('showSites').disabled = true; $('siteHint').textContent = 'No licence sites without a structure in this data.'; }
   const m = T.meta;
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
   $('credit').textContent = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
@@ -970,6 +1071,10 @@ async function main() {
     controller: true, layers: [], onViewStateChange: onView, onLoad: onView,
     getTooltip: ({index, layer, object}) => {
       const style = {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'};
+      if (layer && layer.id === 'site-clusters' && object)
+        return {text: `${fmt(object.n)} licence sites with no ASR structure, ${fmt(object.rad)} antennas\nClick to zoom in`, style};
+      if (layer && layer.id === 'sites' && object)
+        return {text: 'Licence site, no ASR structure\nClick for its antennas', style};
       if (layer && layer.id === 'clusters' && object)
         return {text: `${fmt(object.n)} structures` + (B.meta.antennas ? `, ${fmt(object.rad)} with licensed transmitters` : '') + '\nClick to zoom in', style};
       if (layer && layer.id === 'towers' && index >= 0)
@@ -1000,7 +1105,7 @@ async function main() {
   $('areaClear').addEventListener('click', () => { clearArea(); update(); });
   setupLasso();
   $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
-  for (const id of ['showWedges', 'showPaths', 'colour']) $(id).addEventListener('change', () => { ensureTiles(); deckgl.setProps({layers: layers()}); });
+  for (const id of ['showWedges', 'showPaths', 'showSites', 'colour']) $(id).addEventListener('change', () => { ensureTiles(); deckgl.setProps({layers: layers()}); });
   $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });
   $('grid').addEventListener('change', () => { gridHint(); deckgl.setProps({layers: layers()}); });
   $('reset').addEventListener('click', resetFilters);

@@ -166,10 +166,13 @@ def test_renderer_packs_active_beams_linked_to_towers(root):
     beams = rdata.pack_beams(ants, paths, towers, "test")
     calls = set(beams["ant"]["call"])
     assert "KCCC003" not in calls  # cancelled licence
-    assert all(t >= 0 for t in beams["ant"]["tower"])  # only antennas on a structure are shipped
-    reg = {towers["reg"][t] for t in beams["ant"]["tower"]}
+    # every antenna belongs to exactly one structure or one licence site
+    assert all((t >= 0) != (s >= 0) for t, s in zip(beams["ant"]["tower"], beams["ant"]["site"]))
+    reg = {towers["reg"][t] for t in beams["ant"]["tower"] if t >= 0}
     assert reg == {"1000001", "1000002"}
-    assert beams["meta"]["antennas_not_on_a_structure"] >= 0
+    off = sum(t < 0 for t in beams["ant"]["tower"])
+    assert beams["meta"]["antennas_not_on_a_structure"] == off
+    assert beams["meta"]["sites"] == len(beams["sites"]["lat"]) == len({s for s in beams["ant"]["site"] if s >= 0})
     assert beams["path"]["tower"] == [towers["reg"].index("1000001"), towers["reg"].index("1000002")]
     assert beams["dict"]["svc"][beams["ant"]["svc"][0]] == "Microwave (MG)"
 
