@@ -338,7 +338,7 @@ async function getJSON(url, label) {
 let T, B, N, deckgl, states, beamErr = null;
 const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false,
            near: null, area: null};  // near and area are per-structure masks, built once per search or loop
-let shown = new Uint32Array(0), nShown = 0, antByTower = null, radiating = null, hTopAll = 700;
+let shown = new Uint32Array(0), nShown = 0, antByTower = null, pathsByTower = null, radiating = null, hTopAll = 700;
 let groups = [], typeGroup = [], groupMembers = [];
 let nearGeo = null, areaPoly = null, lasso = null, lassoOn = false, lassoEnded = 0;
 
@@ -707,6 +707,7 @@ function setBackground() {
 
 function showCard(i) {
   const ants = antByTower ? (antByTower.get(i) || []) : [];
+  const nPaths = pathsByTower ? (pathsByTower.get(i) || 0) : 0;
   const A = B.ant;
   const antHtml = ants.slice(0, 8).map(a =>
     `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${esc(A.call[a])} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
@@ -720,7 +721,8 @@ function showCard(i) {
     <dt>State</dt><dd>${esc(T.dict.state[T.s[i]])}</dd>
     <dt>Position</dt><dd>${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</dd>
     <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
-    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}</dl>`;
+    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}
+    <dt>Microwave paths</dt><dd>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</dd></dl>`;
   $('card').classList.add('on');
   $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
 }
@@ -762,6 +764,8 @@ async function main() {
   radiating = new Uint8Array(N);
   antByTower = new Map();
   B.ant.tower.forEach((t, a) => { if (t >= 0) { radiating[t] = 1; (antByTower.get(t) || antByTower.set(t, []).get(t)).push(a); } });
+  pathsByTower = new Map();
+  (B.path.tower || []).forEach(t => { if (t >= 0) pathsByTower.set(t, (pathsByTower.get(t) || 0) + 1); });
   const m = T.meta;
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
   $('credit').textContent = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
