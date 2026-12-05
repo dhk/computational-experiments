@@ -1,6 +1,6 @@
 # An integrated, public NDC drug dataset in BigQuery
 
-- **Experiment:** 002, NDC–CMS drug crosswalk. Research Ledger entry approved (decision 6).
+- **Experiment:** 002, NDC–CMS drug crosswalk. [Research Ledger #4](https://github.com/dhk/open-research-ledger/issues/4).
 - **Request UUID:** `6adc60b8-bf84-494b-96df-079f483c89ea`
 - **Response UUID:** `4a4c11a2-2ebf-410b-bb02-d5abdd811c2a`
 - **Date:** 2026-12-05
