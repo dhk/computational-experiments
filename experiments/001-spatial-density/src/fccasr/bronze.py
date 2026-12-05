@@ -12,7 +12,7 @@ environment this was written in:
   joined back with ``"\\n"``.
 * Fields beyond the published layout are kept, pipe-joined, in
   ``_extra_fields``; records with fewer fields are padded with nulls.
-  ``_field_count`` records what was actually on the line.
+  ``_source_field_count`` records what was actually on the line.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from .schema import FAMILIES, LAYOUTS, table_name
 
 BATCH_ROWS = 100_000
 LINEAGE = ("snapshot_date", "_source_family", "_source_member", "_source_sha256",
-           "_line_number", "_field_count", "_extra_fields")
+           "_line_number", "_source_field_count", "_extra_fields")
 SUPPRESSION_KEYS = ("unique_system_identifier", "registration_number", "faa_study_number")
 
 
@@ -42,7 +42,7 @@ def bronze_schema(record_type: str) -> pa.Schema:
         pa.field("_source_member", pa.string(), nullable=False),
         pa.field("_source_sha256", pa.string()),
         pa.field("_line_number", pa.int64(), nullable=False),
-        pa.field("_field_count", pa.int32(), nullable=False),
+        pa.field("_source_field_count", pa.int32(), nullable=False),
         pa.field("_extra_fields", pa.string()),
     ]
     return pa.schema(fields)
@@ -137,7 +137,7 @@ def write_member(member_lines, family: str, record_type: str, snapshot_date: dat
             cols["_source_member"].append(member_name)
             cols["_source_sha256"].append(source_sha256)
             cols["_line_number"].append(line_no)
-            cols["_field_count"].append(count)
+            cols["_source_field_count"].append(count)
             cols["_extra_fields"].append(extra)
             stats["rows"] += 1
             if len(cols["_line_number"]) >= BATCH_ROWS:
