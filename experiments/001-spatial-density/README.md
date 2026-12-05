@@ -71,6 +71,8 @@ One-time setup, in this order so the certificate can be issued: add a DNS record
 
 `render` writes `data/site/`: `index.html`, `towers.json`, `beams.json` and a US states outline. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
 
+An optional **Background map** (streets from OpenStreetMap, terrain from USGS The National Map's shaded relief) is off by default; with it off the page requests no tiles. Sources, licences and the reasons for these two are in [docs/basemaps.md](docs/basemaps.md); the sources are one constant, `BASEMAPS`, in `index.html`.
+
 The filters combine: owner, status, structure type (grouped into towers, tower arrays, poles and masts, on buildings, and other structures), height, state, a radius round an address, and an area drawn on the map. Address search sends the typed text, and nothing else, to OpenStreetMap's [Nominatim](https://nominatim.org/) geocoder, whose [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows searches a person triggers at up to one a second with attribution; the page waits a second between searches and caches answers. The geocoder is one constant, `GEOCODER`, in `index.html`, so it can be swapped.
 
 Beam data comes from the FCC's ULS licence files (next section). Without them a real-data render shows structures only; the demo shows synthetic beams.

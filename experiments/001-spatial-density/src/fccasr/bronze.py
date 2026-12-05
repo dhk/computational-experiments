@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -144,6 +145,91 @@ def write_member(member_lines, family: str, record_type: str, snapshot_date: dat
             if len(cols["_line_number"]) >= BATCH_ROWS:
                 flush()
         flush()
+    return stats
+
+
+def _sql_str(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+# Whitespace that str.strip() removes, so suppressions match exactly as in write_member.
+_WS = " || ".join(f"chr({c})" for c in (32, 9, 10, 11, 12, 13))
+
+
+def write_member_duckdb(member_lines, family: str, record_type: str, snapshot_date: date,
+                        source_sha256: str | None, out_path: Path, suppressions: Suppressions,
+                        layout=None, key_aliases: dict[str, str] | None = None,
+                        temp_dir: Path | None = None) -> dict:
+    """Same rows, columns and stats as :func:`write_member`, several times faster on large members.
+
+    Python still walks the lines, because decoding (UTF-8, else Latin-1, per
+    line), continuation lines and line numbers are decided line by line. That
+    loop only collects ``(line number, text)``; DuckDB then splits on ``|``,
+    pads or trims to the layout, applies suppressions and counts short and
+    long rows, which were the slow per-field Python work. ``key_aliases`` maps a
+    suppression key to the column that holds it when the names differ (ULS PA
+    spells ``call_sign`` as ``callsign``).
+    """
+    layout = layout or LAYOUTS[record_type]
+    names = [f.name for f in layout]
+    n = len(names)
+    stats = {"rows": 0, "suppressed": 0, "short_rows": 0, "long_rows": 0,
+             "continuation_lines": 0, "orphan_lines": 0, "latin1_lines": 0}
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    member_name = f"{record_type}.dat"
+    con = duckdb.connect()
+    try:
+        if temp_dir:
+            con.execute(f"set temp_directory = {_sql_str(str(temp_dir))}")
+        con.execute("create temp table raw (_line_number bigint, txt varchar)")
+        lines, texts = [], []
+
+        def stage():
+            if lines:
+                batch = pa.table({"_line_number": pa.array(lines, pa.int64()), "txt": pa.array(texts, pa.string())})
+                con.register("batch", batch)
+                con.execute("insert into raw select * from batch")
+                con.unregister("batch")
+                lines.clear()
+                texts.clear()
+
+        for line_no, text in iter_records(member_lines, record_type, stats):
+            lines.append(line_no)
+            texts.append(text)
+            if len(lines) >= BATCH_ROWS:
+                stage()
+        stage()
+
+        aliases = key_aliases or {}
+        hits = []
+        for key, vals in suppressions.values.items():
+            col = key if key in names else aliases.get(key)
+            if vals and col in names:
+                field = f"trim(coalesce(p[{names.index(col) + 1}], ''), {_WS})"
+                hits.append(f"{field} in ({', '.join(map(_sql_str, sorted(vals)))})")
+        hit = " or ".join(hits) or "false"
+        con.execute(f"create temp table parts as select _line_number, string_split(txt, '|') as p, ({hit}) as hit from raw")
+        con.execute("drop table raw")
+        rows, sup, short, long_ = con.execute(
+            f"select count(*) filter (where not hit), count(*) filter (where hit), "
+            f"count(*) filter (where not hit and len(p) < {n}), "
+            f"count(*) filter (where not hit and len(p) > {n}) from parts").fetchone()
+        stats.update(rows=int(rows), suppressed=int(sup), short_rows=int(short), long_rows=int(long_))
+        cols = ", ".join(f'p[{k + 1}] as "{name}"' for k, name in enumerate(names))
+        query = (f"select {cols}, date {_sql_str(snapshot_date.isoformat())} as snapshot_date, "
+                 f"{_sql_str(family)} as _source_family, {_sql_str(member_name)} as _source_member, "
+                 f"{_sql_str(source_sha256) if source_sha256 else 'null::varchar'} as _source_sha256, "
+                 f"_line_number, len(p)::integer as _source_field_count, "
+                 f"case when len(p) > {n} then array_to_string(p[{n + 1}:], '|') end as _extra_fields "
+                 f"from parts where not hit order by _line_number")
+        # DuckDB writes Parquet on all cores; pyarrow's single-threaded writer was
+        # half the run time. Column names, order and types match bronze_schema;
+        # DuckDB marks every column optional, which nothing downstream reads.
+        con.execute(f"copy ({query}) to {_sql_str(str(out_path))} "
+                    f"(format parquet, compression zstd, row_group_size {BATCH_ROWS})")
+    finally:
+        con.close()
     return stats
 
 

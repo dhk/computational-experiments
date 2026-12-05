@@ -1,0 +1,206 @@
+"""The source files the pipeline reads, and the columns each is expected to carry.
+
+Every source is a delimited text file, either placed directly in a snapshot
+directory or inside a zip there. Bronze maps each delivered header to the
+canonical column names below (lower case, non-alphanumerics as ``_``), so the
+bronze tables keep a stable schema; any delivered column that maps to none of
+them is kept, with its value, in ``_extra_fields``, and canonical columns the
+file lacks are reported as missing. Nothing is dropped.
+
+The column lists are transcribed from the agencies' documentation where it
+could be read, and otherwise from published examples; none could be checked
+against a downloaded file from the environment this was written in (its proxy
+refused fda.gov, accessdata.fda.gov, dailymed and download.nlm.nih.gov). The
+first real ``build`` report lists every unexpected and missing column, which
+is how they get corrected.
+
+* FDA NDC Directory: ``product.txt`` and ``package.txt`` in ``ndctext.zip``,
+  tab-delimited with a header row; excluded products and packages in
+  ``ndc_excluded.zip`` with the same columns
+  (https://www.fda.gov/drugs/drug-approvals-and-databases/national-drug-code-directory).
+* FDA NDC SPL Data Elements (NSDE), CSV with a header row
+  (https://www.fda.gov/industry/structured-product-labeling-resources/nsde).
+* RxNorm Current Prescribable Content: ``rrf/RXNCONSO.RRF``, ``RXNSAT.RRF`` and
+  ``RXNREL.RRF``, pipe-delimited with a trailing pipe and no header; layouts
+  from the RxNorm technical documentation, section 12
+  (https://www.nlm.nih.gov/research/umls/rxnorm/docs/techdoc.html).
+* CMS NADAC weekly file, CSV (data definitions:
+  https://www.medicaid.gov/sites/default/files/2021-01/nadacdatadefinitions.pdf).
+* CMS ASP payment limit file and NDC-HCPCS crosswalk, CSV, each with title
+  lines above the header (https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files).
+* CMS Medicaid Drug Rebate Program product file, CSV.
+* CMS Medicaid State Drug Utilization Data, CSV, one file per year (field
+  descriptions: https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf).
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import re
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def normalise(name: str) -> str:
+    """Canonical column name: lower case, runs of non-alphanumerics as one ``_``."""
+    n = re.sub(r"[^0-9a-z]+", "_", name.strip().lower().lstrip("﻿")).strip("_")
+    return n or "unnamed"
+
+
+@dataclass(frozen=True)
+class Source:
+    table: str                      # bronze table name
+    family: str                     # file group used in manifests and reports
+    pattern: str                    # glob (case-insensitive) in the snapshot directory
+    columns: tuple[str, ...]        # canonical columns, in published order
+    delimiter: str = ","
+    member: str | None = None       # regex for the member inside the zip ``pattern``
+    header: bool = True             # False: fixed positional ``columns`` (RRF)
+    trailing_delimiter: bool = False
+    anchors: tuple[str, ...] = ()   # canonical columns that identify the header row
+    aliases: dict[str, str] = field(default_factory=dict)       # normalised name -> canonical
+    alias_patterns: tuple[tuple[str, str], ...] = ()           # (regex, canonical)
+    multi: bool = False             # several matching files append to one partition
+    acquire_url: str | None = None  # stable download URL, if there is one
+
+    def canonical(self, delivered: str) -> str | None:
+        n = normalise(delivered)
+        if n in self.columns:
+            return n
+        if n in self.aliases:
+            return self.aliases[n]
+        for rx, target in self.alias_patterns:
+            if re.fullmatch(rx, n):
+                return target
+        return None
+
+    @property
+    def quoted(self) -> bool:
+        return self.delimiter == ","
+
+
+def _cols(spec: str) -> tuple[str, ...]:
+    return tuple(spec.split())
+
+
+FDA_PRODUCT = _cols("""
+productid productndc producttypename proprietaryname proprietarynamesuffix nonproprietaryname
+dosageformname routename startmarketingdate endmarketingdate marketingcategoryname
+applicationnumber labelername substancename active_numerator_strength active_ingred_unit
+pharm_classes deaschedule ndc_exclude_flag listing_record_certified_through
+""")
+FDA_PACKAGE = _cols("""
+productid productndc ndcpackagecode packagedescription startmarketingdate endmarketingdate
+ndc_exclude_flag sample_package
+""")
+RXNCONSO = _cols("rxcui lat ts lui stt sui ispref rxaui saui scui sdui sab tty code str srl suppress cvf")
+RXNSAT = _cols("rxcui lui sui rxaui stype code atui satui atn sab atv suppress cvf")
+RXNREL = _cols("rxcui1 rxaui1 stype1 rel rxcui2 rxaui2 stype2 rela rui srui sab sl rg dir suppress cvf")
+
+FDA_NDC_ZIP = "ndctext.zip"
+FDA_EXCLUDED_ZIP = "ndc_excluded.zip"
+RXNORM_ZIP = "RxNorm_full_prescribe_*.zip"
+
+SOURCES: tuple[Source, ...] = (
+    Source("fda_ndc_product", "fda_ndc", FDA_NDC_ZIP, FDA_PRODUCT, "\t", r"(?i)(.*/)?product\.txt",
+           anchors=("productndc",), acquire_url="https://www.accessdata.fda.gov/cder/ndctext.zip"),
+    Source("fda_ndc_package", "fda_ndc", FDA_NDC_ZIP, FDA_PACKAGE, "\t", r"(?i)(.*/)?package\.txt",
+           anchors=("ndcpackagecode",)),
+    Source("fda_ndc_excluded_product", "fda_ndc_excluded", FDA_EXCLUDED_ZIP, FDA_PRODUCT, "\t",
+           r"(?i)(.*/)?products?_excluded\.txt", anchors=("productndc",),
+           acquire_url="https://www.accessdata.fda.gov/cder/ndc_excluded.zip"),
+    Source("fda_ndc_excluded_package", "fda_ndc_excluded", FDA_EXCLUDED_ZIP, FDA_PACKAGE, "\t",
+           r"(?i)(.*/)?packages?_excluded\.txt", anchors=("ndcpackagecode",)),
+    Source("fda_nsde", "fda_nsde", "nsde*.csv", _cols("""
+        item_code ndc11 proprietary_name product_type marketing_category application_number_or_citation
+        dosage_form marketing_start_date marketing_end_date billing_unit inactivation_date reactivation_date
+        """), anchors=("ndc11",), aliases={"application_number": "application_number_or_citation"}),
+    Source("rxnorm_rxnconso", "rxnorm", RXNORM_ZIP, RXNCONSO, "|", r"(?i)(.*/)?rxnconso\.rrf",
+           header=False, trailing_delimiter=True,
+           acquire_url="https://download.nlm.nih.gov/rxnorm/RxNorm_full_prescribe_current.zip"),
+    Source("rxnorm_rxnsat", "rxnorm", RXNORM_ZIP, RXNSAT, "|", r"(?i)(.*/)?rxnsat\.rrf",
+           header=False, trailing_delimiter=True),
+    Source("rxnorm_rxnrel", "rxnorm", RXNORM_ZIP, RXNREL, "|", r"(?i)(.*/)?rxnrel\.rrf",
+           header=False, trailing_delimiter=True),
+    Source("cms_nadac", "cms_nadac", "nadac*.csv", _cols("""
+        ndc_description ndc nadac_per_unit effective_date pricing_unit pharmacy_type_indicator otc
+        explanation_code classification_for_rate_setting corresponding_generic_drug_nadac_per_unit
+        corresponding_generic_drug_effective_date as_of_date
+        """), anchors=("nadac_per_unit",), multi=True),
+    Source("cms_asp_payment_limit", "cms_asp", "asp_payment_limit*.csv", _cols("""
+        hcpcs_code short_description hcpcs_code_dosage payment_limit vaccine_awp_pct vaccine_limit
+        blood_awp_pct blood_limit clotting_factor notes
+        """), anchors=("payment_limit",),
+           aliases={"hcpcs": "hcpcs_code", "hcpcs_dosage": "hcpcs_code_dosage", "dosage": "hcpcs_code_dosage"}),
+    Source("cms_asp_ndc_hcpcs", "cms_asp", "asp_ndc_hcpcs*.csv", _cols("""
+        hcpcs_code short_description labeler_name drug_name ndc hcpcs_dosage pkg_size pkg_qty
+        billunits billunitspkg
+        """), anchors=("ndc",),
+           aliases={"ndc2": "ndc", "code": "hcpcs_code", "bill_units": "billunits",
+                    "bill_units_pkg": "billunitspkg", "billunits_pkg": "billunitspkg",
+                    "hcpcs_code_dosage": "hcpcs_dosage"},
+           alias_patterns=((r"\d{4}_code", "hcpcs_code"), (r"\d{4}_hcpcs_code", "hcpcs_code"))),
+    Source("cms_mdrp_product", "cms_mdrp", "mdrp_product*.csv", _cols("""
+        year quarter labeler_name ndc labeler_code product_code package_size_code drug_category
+        drug_type_indicator termination_date unit_type units_per_pkg_size fda_approval_date market_date
+        fda_therapeutic_equivalence_code fda_product_name clotting_factor_indicator pediatric_indicator
+        package_size_intro_date purchased_product_date cod_status fda_application_number
+        reactivation_date line_extension_drug_indicator
+        """), anchors=("cod_status", "labeler_code")),
+    Source("cms_sdud", "cms_sdud", "sdud*.csv", _cols("""
+        utilization_type state labeler_code product_code package_size year quarter suppression_used
+        product_name units_reimbursed number_of_prescriptions total_amount_reimbursed
+        medicaid_amount_reimbursed non_medicaid_amount_reimbursed ndc
+        """), anchors=("units_reimbursed",),
+           aliases={"labeller_code": "labeler_code", "package_size_code": "package_size"}, multi=True),
+)
+BY_TABLE = {s.table: s for s in SOURCES}
+
+
+def find_files(snap_dir: Path, pattern: str) -> list[Path]:
+    snap_dir = Path(snap_dir)
+    if not snap_dir.exists():
+        return []
+    return sorted(p for p in snap_dir.iterdir()
+                  if p.is_file() and fnmatch.fnmatch(p.name.lower(), pattern.lower()))
+
+
+def matched_patterns() -> set[str]:
+    return {s.pattern for s in SOURCES}
+
+
+class LicensedSourceError(ValueError):
+    """A file from RxNorm's full release or the UMLS, which need a UMLS licence."""
+
+
+_RXNORM_LIKE = re.compile(r"(?i)^(rxnorm|umls|mrconso|mrsat|mrrel)")
+_UMLS_MEMBER = re.compile(r"(?i)(^|/)mr[a-z]+\.rrf$")
+
+
+def check_licence_free(snap_dir: Path) -> None:
+    """Refuse any RxNorm or UMLS file other than the Current Prescribable Content.
+
+    The owner's rule (2026-12-05): use only the licence-free part of RxNorm.
+    NLM releases the prescribable subset without licence restrictions; the full
+    RxNorm release and the UMLS need a UMLS licence and carry proprietary
+    sources (Multum, Gold Standard, FDB, Micromedex) that must not be
+    republished. Only ``RXNORM_ZIP`` is ever read, so a full release placed by
+    mistake would be ignored anyway; this makes the mistake loud instead.
+    """
+    snap_dir = Path(snap_dir)
+    if not snap_dir.exists():
+        return
+    bad = []
+    for p in sorted(snap_dir.iterdir()):
+        if not p.is_file() or not _RXNORM_LIKE.match(p.name):
+            continue
+        if not fnmatch.fnmatch(p.name.lower(), RXNORM_ZIP.lower()):
+            bad.append(p.name)
+            continue
+        with zipfile.ZipFile(p) as z:
+            bad += [f"{p.name}:{m}" for m in z.namelist() if _UMLS_MEMBER.search(m)]
+    if bad:
+        raise LicensedSourceError(
+            "only RxNorm's Current Prescribable Content (RxNorm_full_prescribe_*.zip) may be used; "
+            f"remove these licensed files: {bad}")

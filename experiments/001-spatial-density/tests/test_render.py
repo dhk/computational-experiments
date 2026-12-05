@@ -162,3 +162,13 @@ def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
     tree = subprocess.run(["git", "--git-dir", str(remote), "ls-tree", "--name-only", "gh-pages"],
                           check=True, capture_output=True, text=True).stdout.split()
     assert "CNAME" in tree and "index.html" in tree
+
+
+def test_background_map_is_off_by_default(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    html = (tmp_path / "site" / "index.html").read_text()
+    # the first option is selected by default, and it must be None so the page loads no tiles until asked
+    assert '<select id="bg"><option value="">None</option>' in html
+    assert "tile.openstreetmap.org" in html and "USGSShadedReliefOnly" in html
+    assert '<div id="bgAttrib" hidden>' in html

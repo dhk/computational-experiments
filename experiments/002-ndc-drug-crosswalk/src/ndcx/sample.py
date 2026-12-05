@@ -1,0 +1,285 @@
+"""A small, made-up sample of every source, in two weekly snapshots.
+
+Every name, code and price here is invented. The layouts follow ``sources.py``
+and deliberately include the awkward cases the pipeline must handle: all three
+10-digit NDC layouts, an ambiguous unhyphenated NDC, an NDC that lost its
+leading zeros, title lines above a CMS header, a CPT-shaped code, an NSDE row
+whose NDC11 disagrees with its item code, suppressed Medicaid cells, an
+unexpected column, and CMS files present in one snapshot and absent the next.
+
+Between the snapshots: a labeler is renamed, a package leaves the Directory
+(NSDE still knows it), a package is added, an excluded product is relisted, a
+class is added, and RxNorm remaps one NDC.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import zipfile
+from datetime import date
+from pathlib import Path
+
+from .acquire import register_local
+from .sources import FDA_PACKAGE, FDA_PRODUCT
+
+SNAPSHOTS = (date(2026, 11, 22), date(2026, 11, 29))
+
+
+def _tsv(header, rows) -> str:
+    return "".join("\t".join(r) + "\r\n" for r in [header, *rows])
+
+
+def _csv(header, rows, preamble=()) -> str:
+    buf = io.StringIO()
+    for line in preamble:
+        buf.write(line + "\r\n")
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(header)
+    w.writerows(rows)
+    return buf.getvalue()
+
+
+def _product(productndc, typ, name, nonprop, form, route, start, cat, appno, labeler, subs, strengths, units,
+             classes, dea="", flag="N", end=""):
+    pid = productndc + "_00000000-0000-4000-8000-" + productndc.replace("-", "").zfill(12)
+    return [pid, productndc, typ, name, "", nonprop, form, route, start, end, cat, appno, labeler, subs,
+            strengths, units, classes, dea, flag, "20271231"]
+
+
+def products(snap: date) -> tuple[list[list[str]], list[list[str]]]:
+    second = snap == SNAPSHOTS[1]
+    listed = [
+        _product("0999-0101", "HUMAN PRESCRIPTION DRUG", "Examplol", "EXAMPLOL HYDROCHLORIDE", "TABLET", "ORAL",
+                 "20200115", "ANDA", "ANDA299001",
+                 "SYNTHETIC PHARMA HOLDINGS INC" if second else "SYNTHETIC PHARMA INC",
+                 "EXAMPLOL HYDROCHLORIDE", "10", "mg/1",
+                 "Example Blocker [EPC], Example Receptor Antagonists [MoA]"),
+        _product("12345-678", "HUMAN PRESCRIPTION DRUG", "Madeupadol", "ALPHAMADE AND BETAMADE", "TABLET", "ORAL",
+                 "20190301", "NDA", "NDA299002", "MADEUP LABS LLC", "ALPHAMADE; BETAMADE", "325; 5",
+                 "mg/1; mg/1", "Madeup Analgesic [EPC]", dea="CII"),
+        _product("54321-0012", "HUMAN PRESCRIPTION DRUG", "Fictimab", "FICTIMAB", "INJECTION, SOLUTION",
+                 "INTRAVENOUS; SUBCUTANEOUS", "20230601", "BLA", "BLA299003", "FICTION BIO INC", "FICTIMAB",
+                 "100", "mg/mL",
+                 "Fiction Inhibitor [EPC], Fiction Modulators [MoA]" if second else "Fiction Inhibitor [EPC]"),
+        # A product row whose marketing start date does not parse: kept, date rejected.
+        _product("54321-0013", "HUMAN OTC DRUG", "Testcream", "TESTOLINE", "CREAM", "TOPICAL", "2026-99-99",
+                 "OTC MONOGRAPH DRUG", "M999", "FICTION BIO INC", "TESTOLINE", "1", "g/100g", ""),
+    ]
+    relisted = _product("54321-0099", "HUMAN PRESCRIPTION DRUG", "Laterol", "LATEROL", "CAPSULE", "ORAL",
+                        "20240101", "NDA", "NDA299004", "FICTION BIO INC", "LATEROL", "50", "mg/1",
+                        "Example Blocker [EPC]")
+    excluded = []
+    if second:
+        listed.append(relisted)
+    else:
+        relisted[18] = "E"
+        excluded.append(relisted)
+    return listed, excluded
+
+
+def packages(snap: date) -> tuple[list[list[str]], list[list[str]]]:
+    second = snap == SNAPSHOTS[1]
+
+    def pkg(productndc, code, desc, start, flag="N", sample="N", end=""):
+        pid = productndc + "_00000000-0000-4000-8000-" + productndc.replace("-", "").zfill(12)
+        return [pid, productndc, code, desc, start, end, flag, sample]
+
+    listed = [
+        pkg("0999-0101", "0999-0101-30", "30 TABLET in 1 BOTTLE (0999-0101-30)", "20200115"),
+        pkg("12345-678", "12345-678-01", "100 TABLET in 1 BOTTLE (12345-678-01)", "20190301"),
+        pkg("54321-0012", "54321-0012-1", "1 VIAL in 1 CARTON (54321-0012-1) > 1 mL in 1 VIAL", "20230601"),
+        pkg("54321-0013", "54321-0013-10", "1 TUBE in 1 CARTON (54321-0013-10)", "20250101", sample="Y"),
+        # Unhyphenated 10 digits: ambiguous, rejected.
+        pkg("12345-678", "1234567802", "BAD CODE", "20190301"),
+    ]
+    if not second:
+        listed.append(pkg("0999-0101", "0999-0101-90", "90 TABLET in 1 BOTTLE (0999-0101-90)", "20200115"))
+    else:
+        listed.append(pkg("12345-678", "12345-678-05", "500 TABLET in 1 BOTTLE (12345-678-05)", "20261120"))
+    relisted = pkg("54321-0099", "54321-0099-01", "30 CAPSULE in 1 BOTTLE (54321-0099-01)", "20240101")
+    excluded = []
+    if second:
+        listed.append(relisted)
+    else:
+        relisted[6] = "E"
+        excluded.append(relisted)
+    return listed, excluded
+
+
+def ndc_zip(snap: date) -> dict[str, str]:
+    listed, _ = products(snap)
+    pk, _ = packages(snap)
+    header = [c.upper() for c in FDA_PACKAGE]
+    if snap == SNAPSHOTS[0]:  # an unexpected column, kept in _extra_fields
+        header = header + ["FUTURE_FIELD"]
+        pk = [r + (["future value"] if i == 0 else [""]) for i, r in enumerate(pk)]
+    return {"product.txt": _tsv([c.upper() for c in FDA_PRODUCT], listed), "package.txt": _tsv(header, pk)}
+
+
+def excluded_zip(snap: date) -> dict[str, str]:
+    _, ex = products(snap)
+    _, exp = packages(snap)
+    return {"Products_excluded.txt": _tsv([c.upper() for c in FDA_PRODUCT], ex),
+            "Packages_excluded.txt": _tsv([c.upper() for c in FDA_PACKAGE], exp)}
+
+
+def nsde() -> str:
+    header = ["Item Code", "NDC11", "Proprietary Name", "Product Type", "Marketing Category",
+              "Application Number or Citation", "Dosage Form", "Marketing Start Date", "Marketing End Date",
+              "Billing Unit", "Inactivation Date", "Reactivation Date"]
+    rows = [
+        ["0999-0101-30", "00999010130", "Examplol", "HUMAN PRESCRIPTION DRUG", "ANDA", "ANDA299001", "TABLET",
+         "20200115", "", "EA", "", ""],
+        ["0999-0101-90", "00999010190", "Examplol", "HUMAN PRESCRIPTION DRUG", "ANDA", "ANDA299001", "TABLET",
+         "20200115", "20261125", "EA", "", ""],
+        ["12345-678-01", "12345067801", "Madeupadol", "HUMAN PRESCRIPTION DRUG", "NDA", "NDA299002", "TABLET",
+         "20190301", "", "EA", "", ""],
+        ["54321-0012-1", "54321001201", "Fictimab", "HUMAN PRESCRIPTION DRUG", "BLA", "BLA299003",
+         "INJECTION, SOLUTION", "20230601", "", "ML", "", ""],
+        # Known only to NSDE: inactivated, absent from the Directory.
+        ["0999-0200-10", "00999020010", "Oldexamplol", "HUMAN PRESCRIPTION DRUG", "ANDA", "ANDA299005",
+         "TABLET", "20100101", "20250630", "EA", "20250630", ""],
+        # NDC11 disagrees with the item code: rejected.
+        ["12345-678-09", "12345067808", "Madeupadol", "HUMAN PRESCRIPTION DRUG", "NDA", "NDA299002", "TABLET",
+         "20190301", "", "EA", "", ""],
+    ]
+    return _csv(header, rows)
+
+
+def rxnorm(snap: date) -> dict[str, str]:
+    second = snap == SNAPSHOTS[1]
+
+    def conso(rxcui, rxaui, tty, s, sab="RXNORM"):
+        return [rxcui, "ENG", "", "", "", "", "", rxaui, "", "", "", sab, tty, rxcui, s, "", "N", "4096"]
+
+    def sat(rxcui, atv, atn="NDC", sab="RXNORM"):
+        return [rxcui, "", "", "", "CUI", "", "", "", atn, sab, atv, "N", "4096"]
+
+    def rel(c1, rela, c2):
+        return [c1, "", "CUI", "RO", c2, "", "CUI", rela, "", "", "RXNORM", "", "", "", "N", "4096"]
+
+    concepts = [conso("900001", "8000001", "SY", "examplol 10mg tab"),
+                conso("900001", "8000002", "SCD", "Examplol Hydrochloride 10 MG Oral Tablet"),
+                conso("900002", "8000003", "SCD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet"),
+                conso("900003", "8000004", "SBD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet [Madeupadol]"
+                      + (" Extended" if second else "")),  # RxNorm renames a concept
+                conso("900010", "8000005", "IN", "Examplol"),
+                # A source-asserted name and NDC (FDA SPL): only RxNorm's own rows are used.
+                conso("900001", "8000006", "DP", "SPL-ONLY NAME", sab="MTHSPL")]
+    ndcs = [sat("900001", "00999010130"), sat("900001", "00999010190"),
+            sat("900003" if second else "900002", "12345067801"),
+            sat("900002", "1234"),  # not 11 digits: rejected
+            sat("900001", "88888888888", sab="MTHSPL")]  # source-asserted NDC: not used
+    if second:
+        ndcs.append(sat("900002", "12345067805"))
+    rels = [rel("900010", "ingredient_of", "900001"), rel("900001", "has_ingredient", "900010"),
+            rel("900002", "tradename_of", "900003")]
+    rrf = lambda rows: "".join("|".join(r) + "|\n" for r in rows)  # noqa: E731
+    return {"rrf/RXNCONSO.RRF": rrf(concepts), "rrf/RXNSAT.RRF": rrf(ndcs), "rrf/RXNREL.RRF": rrf(rels)}
+
+
+def nadac(snap: date) -> str:
+    header = ["NDC Description", "NDC", "NADAC_Per_Unit", "Effective_Date", "Pricing_Unit",
+              "Pharmacy_Type_Indicator", "OTC", "Explanation_Code", "Classification_for_Rate_Setting",
+              "Corresponding_Generic_Drug_NADAC_Per_Unit", "Corresponding_Generic_Drug_Effective_Date",
+              "As of Date"]
+    as_of = "11/19/2026" if snap == SNAPSHOTS[0] else "11/26/2026"
+    rows = [
+        ["EXAMPLOL HCL 10 MG TABLET", "00999010130", "0.12345", "11/19/2026", "EA", "C/I", "N", "1", "G", "", "", as_of],
+        ["MADEUPADOL 325-5 MG TABLET", "12345067801", "0.50000", "10/01/2026", "EA", "C/I", "N", "4", "B",
+         "0.20000", "10/01/2026", as_of],
+        # Lost its leading zeros in a spreadsheet: restored by padding.
+        ["EXAMPLOL HCL 10 MG TABLET", "999010190", "0.10000", "11/19/2026", "EA", "C/I", "N", "1", "G", "", "", as_of],
+        ["NOT AN NDC", "ABC", "1.00000", "11/19/2026", "EA", "C/I", "N", "", "G", "", "", as_of],
+    ]
+    if snap == SNAPSHOTS[1]:
+        rows.append(["EXAMPLOL HCL 10 MG TABLET", "00999010130", "0.11000", "11/26/2026", "EA", "C/I", "N", "1",
+                     "G", "", "", as_of])
+    return _csv(header, rows)
+
+
+def asp_payment_limit() -> str:
+    preamble = ["October 2026 ASP Pricing File (made-up sample)", "Payment allowance limits for Medicare Part B drugs", ""]
+    header = ["HCPCS Code", "Short Description", "HCPCS Code Dosage", "Payment Limit", "Vaccine AWP%",
+              "Vaccine Limit", "Blood AWP%", "Blood Limit", "Clotting Factor", "Notes"]
+    rows = [["J9990", "Fictimab injection", "10 MG", "12.345", "", "", "", "", "", ""],
+            ["Q9990", "Examplol oral", "1 MG", "0.250", "", "", "", "", "", ""],
+            ["90999", "A CPT-coded line", "1 ML", "99.000", "", "", "", "", "", ""]]  # withheld
+    return _csv(header, rows, preamble)
+
+
+def asp_ndc_hcpcs() -> str:
+    preamble = ["October 2026 ASP NDC-HCPCS Crosswalk (made-up sample)"]
+    header = ["2026 CODE", "Short Description", "LABELER NAME", "Drug Name", "NDC2", "HCPCS dosage",
+              "PKG SIZE", "PKG QTY", "BILLUNITS", "BILLUNITSPKG"]
+    rows = [["J9990", "Fictimab injection", "FICTION BIO INC", "FICTIMAB", "54321-0012-01", "10 MG", "1", "1",
+             "10", "10"],
+            ["90999", "A CPT-coded line", "FICTION BIO INC", "FICTIMAB", "54321-0012-01", "1 ML", "1", "1",
+             "1", "1"]]
+    return _csv(header, rows, preamble)
+
+
+def mdrp_product() -> str:
+    header = ["Year", "Quarter", "Labeler Name", "NDC", "Labeler Code", "Product Code", "Package Size Code",
+              "Drug Category", "Drug Type Indicator", "Termination Date", "Unit Type", "Units Per Pkg Size",
+              "FDA Approval Date", "Market Date", "FDA Therapeutic Equivalence Code", "FDA Product Name",
+              "Clotting Factor Indicator", "Pediatric Indicator", "Package Size Intro Date",
+              "Purchased Product Date", "COD Status", "FDA Application Number", "Reactivation Date",
+              "Line Extension Drug Indicator"]
+    rows = [["2026", "3", "SYNTHETIC PHARMA INC", "00999010130", "00999", "0101", "30", "N", "1", "", "TAB",
+             "30", "01/15/2020", "01/15/2020", "AB", "EXAMPLOL HCL", "N", "N", "01/15/2020", "", "03",
+             "ANDA299001", "", "N"],
+            ["2026", "2", "SYNTHETIC PHARMA INC", "00999010130", "00999", "0101", "30", "N", "1", "", "TAB",
+             "30", "01/15/2020", "01/15/2020", "AB", "EXAMPLOL HCL", "N", "N", "01/15/2020", "", "02",
+             "ANDA299001", "", "N"],  # older quarter: superseded
+            ["2026", "3", "FICTION BIO INC", "54321001201", "54321", "0012", "01", "S", "2", "", "ML", "1",
+             "06/01/2023", "06/01/2023", "", "FICTIMAB", "N", "N", "06/01/2023", "", "07", "BLA299003",
+             "03/04/2015 12:00:00 AM", "N"]]  # CMS writes some dates with a time
+    return _csv(header, rows)
+
+
+def sdud() -> str:
+    header = ["Utilization Type", "State", "Labeler Code", "Product Code", "Package Size", "Year", "Quarter",
+              "Suppression Used", "Product Name", "Units Reimbursed", "Number of Prescriptions",
+              "Total Amount Reimbursed", "Medicaid Amount Reimbursed", "Non Medicaid Amount Reimbursed", "NDC",
+              "Latitude", "Longitude"]
+    rows = [
+        # Labeler code lost its leading zeros; the NDC column is blank, so segments are used.
+        ["FFSU", "CA", "999", "101", "30", "2025", "4", "false", "EXAMPLOL H", "1200.5", "40", "350.75",
+         "300.00", "50.75", "", "36.1", "-119.7"],
+        ["FFSU", "TX", "999", "101", "30", "2025", "4", "true", "EXAMPLOL H", "", "", "", "", "",
+         "00999010130", "", ""],
+        ["MCOU", "XX", "999", "101", "30", "2025", "4", "false", "EXAMPLOL H", "5000", "180", "1500.00",
+         "1400.00", "100.00", "00999010130", "", ""],
+        ["FFSU", "CA", "999", "101", "30", "2025", "4", "false", "EXAMPLOL H", "1200.5", "40", "350.75",
+         "300.00", "50.75", "00999010130", "", ""],  # duplicate key: rejected
+    ]
+    return _csv(header, rows)
+
+
+def _zip(path: Path, members: dict[str, str]) -> None:
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, text in members.items():
+            zf.writestr(name, text.encode("utf-8"))
+
+
+def write_sample(raw_root: Path) -> list[Path]:
+    """Write both sample snapshots under ``raw_root`` with manifests."""
+    dirs = []
+    for snap in SNAPSHOTS:
+        d = Path(raw_root) / snap.isoformat()
+        d.mkdir(parents=True, exist_ok=True)
+        _zip(d / "ndctext.zip", ndc_zip(snap))
+        _zip(d / "ndc_excluded.zip", excluded_zip(snap))
+        _zip(d / f"RxNorm_full_prescribe_{snap:%m%d%Y}.zip", rxnorm(snap))
+        (d / f"nadac_{snap.year}.csv").write_text(nadac(snap), newline="")
+        if snap == SNAPSHOTS[0]:
+            (d / "nsde.csv").write_text(nsde(), newline="")
+            (d / "asp_payment_limit_2026q4.csv").write_text(asp_payment_limit(), newline="")
+            (d / "asp_ndc_hcpcs_2026q4.csv").write_text(asp_ndc_hcpcs(), newline="")
+            (d / "mdrp_product.csv").write_text(mdrp_product(), newline="")
+            (d / "sdud_2025.csv").write_text(sdud(), newline="")
+        register_local(d, snap)
+        dirs.append(d)
+    return dirs
