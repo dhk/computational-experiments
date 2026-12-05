@@ -1,0 +1,140 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence."
+  },
+  {
+    "name": "entity_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."
+  },
+  {
+    "name": "licensee_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS licensee identifier"
+  },
+  {
+    "name": "entity_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name of the entity. In silver and gold, null when the licensee is an individual (applicant type I)."
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "City of the entity's address."
+  },
+  {
+    "name": "state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "State of the entity's address."
+  },
+  {
+    "name": "sgin",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SGIN code"
+  },
+  {
+    "name": "frn",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "FCC Registration Number of the entity."
+  },
+  {
+    "name": "applicant_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Applicant type, as filed. I is an individual; silver nulls the entity name of individuals."
+  },
+  {
+    "name": "applicant_type_other",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Applicant type described in words when the code is other."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "lic_category_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Licence category code"
+  },
+  {
+    "name": "linked_license_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS system identifier of a linked licence"
+  },
+  {
+    "name": "linked_callsign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of a linked licence"
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

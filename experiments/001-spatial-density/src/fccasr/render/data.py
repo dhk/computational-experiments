@@ -16,7 +16,7 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
-from ..schema import structure_type_label
+from ..schema import STRUCTURE_GROUPS, structure_group, structure_type_label
 
 CREDIT = ("Source: FCC Antenna Structure Registration, via Experiment 001 "
           "(github.com/dhk/computational-experiments). Data licensed CC BY 4.0.")
@@ -114,7 +114,9 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
         "meta": {"snapshot_date": snap, "source": source, "synthetic": synthetic, "count": len(rows),
                  "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  "credit": CREDIT, "nominal_note": NOMINAL_NOTE},
-        "dict": {"owner": owners, "state": states, "type": types, "status": statuses},
+        "dict": {"owner": owners, "state": states, "type": types, "status": statuses,
+                 # type_group[i] indexes ``group`` for type i, so the viewer can nest types
+                 "group": STRUCTURE_GROUPS, "type_group": [STRUCTURE_GROUPS.index(structure_group(t)) for t in types]},
         "reg": [r["registration_number"] for r in rows],
         "lat": [round(float(r["latitude"]), 5) for r in rows],
         "lon": [round(float(r["longitude"]), 5) for r in rows],
@@ -124,7 +126,7 @@ def pack_towers(tbl: pa.Table, snapshot_date: date | None, source: str, syntheti
 
 
 def empty_beams() -> dict:
-    """Beam data comes from the ULS licence tables (issue #7); until then, none."""
+    """No beam data: the ULS licence tables have not been built for this data root."""
     return {"meta": {"source": "none", "synthetic": False, "note": NOMINAL_NOTE},
             "dict": {"svc": []},
             "ant": {"tower": [], "lat": [], "lon": [], "az": [], "bw": [], "gain": [], "erp": [],
@@ -147,3 +149,83 @@ def wedge(lat: float, lon: float, azimuth: float, beamwidth: float, length_km: f
         pts.append((math.degrees(lon2), math.degrees(lat2)))
     pts.append((lon, lat))
     return pts
+
+
+# Licensed antennas and microwave paths from the ULS gold facts, for one ULS
+# snapshot. Active licences only (licence status A). The same SQL runs on DuckDB
+# over <data>/uls/gold and on BigQuery over the gold dataset.
+ANTENNA_SQL = """
+select case when a.structure_sk is not null then a.asr_registration_number end as registration_number,
+       a.latitude, a.longitude,
+       cast(a.azimuth as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
+       cast(a.max_erp_w as float64) as erp, cast(a.frequency_min_mhz as float64) as f,
+       a.service_group, a.radio_service_code, a.call_sign
+from {ant} a
+where a.snapshot_date = {snapshot} and a.license_status = 'A'
+  and a.latitude is not null and a.longitude is not null
+order by a.unique_system_identifier, a.location_number, a.antenna_number
+"""
+PATH_SQL = """
+select p.transmit_registration_number as registration_number,
+       p.transmit_latitude as lat0, p.transmit_longitude as lon0,
+       p.receiver_latitude as lat1, p.receiver_longitude as lon1,
+       cast(p.frequency_min_mhz as float64) as f, p.service_group, p.radio_service_code, p.call_sign
+from {path} p
+where p.snapshot_date = {snapshot} and p.license_status = 'A'
+  and p.transmit_latitude is not null and p.receiver_latitude is not null
+order by p.unique_system_identifier, p.path_number
+"""
+
+
+def _beam_sql(template: str, table: str, fact_for_snapshot: str, snapshot_date: date | None) -> str:
+    snap = (f"date '{snapshot_date.isoformat()}'" if snapshot_date
+            else f"(select max(snapshot_date) from {fact_for_snapshot})")
+    return template.format(ant=table, path=table, snapshot=snap)
+
+
+def beams_from_parquet(uls_gold_root: Path, snapshot_date: date | None = None) -> tuple[pa.Table, pa.Table]:
+    g = Path(uls_gold_root)
+    ant, path = f"read_parquet('{g / 'uls_fact_antenna_snapshot.parquet'}')", \
+        f"read_parquet('{g / 'uls_fact_microwave_path.parquet'}')"
+    con = duckdb.connect()
+    return (con.sql(_beam_sql(ANTENNA_SQL, ant, ant, snapshot_date).replace("float64", "double")).to_arrow_table(),
+            con.sql(_beam_sql(PATH_SQL, path, ant, snapshot_date).replace("float64", "double")).to_arrow_table())
+
+
+def beams_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None,
+                        bq: str = "bq") -> tuple[pa.Table, pa.Table]:
+    ant, path = f"`{project}.{dataset}.uls_fact_antenna_snapshot`", f"`{project}.{dataset}.uls_fact_microwave_path`"
+    out = []
+    for sql in (_beam_sql(ANTENNA_SQL, ant, ant, snapshot_date), _beam_sql(PATH_SQL, path, ant, snapshot_date)):
+        res = subprocess.run([bq, f"--project_id={project}", "query", "--use_legacy_sql=false", "--format=json",
+                              "--max_rows=10000000", sql], check=True, capture_output=True, text=True)
+        out.append(pa.Table.from_pylist(json.loads(res.stdout or "[]")))
+    return out[0], out[1]
+
+
+def _num(v, nd=1):
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), nd)
+
+
+def pack_beams(antennas: pa.Table, paths: pa.Table, tower_pack: dict, source: str) -> dict:
+    """Columnar JSON in the shape the viewer reads; ``tower`` indexes the tower pack (-1: not linked)."""
+    tower_ix = {r: i for i, r in enumerate(tower_pack["reg"])}
+    a_rows, p_rows = antennas.to_pylist(), paths.to_pylist()
+    label = lambda r: f"{r.get('service_group') or 'Unknown service'} ({r.get('radio_service_code') or '??'})"
+    svc, _ = _dict_encode([label(r) for r in a_rows + p_rows])
+    svc_ix = {v: i for i, v in enumerate(svc)}
+    ant = {"tower": [tower_ix.get(r["registration_number"], -1) for r in a_rows],
+           "lat": [round(float(r["latitude"]), 5) for r in a_rows],
+           "lon": [round(float(r["longitude"]), 5) for r in a_rows],
+           "az": [_num(r["az"]) for r in a_rows], "bw": [_num(r["bw"]) for r in a_rows],
+           "gain": [_num(r["gain"]) for r in a_rows], "erp": [_num(r["erp"]) for r in a_rows],
+           "f": [_num(r["f"], 3) for r in a_rows], "svc": [svc_ix[label(r)] for r in a_rows],
+           "call": [r["call_sign"] for r in a_rows]}
+    path = {"tower": [tower_ix.get(r["registration_number"], -1) for r in p_rows],
+            "lat0": [round(float(r["lat0"]), 5) for r in p_rows], "lon0": [round(float(r["lon0"]), 5) for r in p_rows],
+            "lat1": [round(float(r["lat1"]), 5) for r in p_rows], "lon1": [round(float(r["lon1"]), 5) for r in p_rows],
+            "f": [_num(r["f"], 3) for r in p_rows], "svc": [svc_ix[label(r)] for r in p_rows],
+            "call": [r["call_sign"] for r in p_rows]}
+    return {"meta": {"source": source, "synthetic": False, "note": NOMINAL_NOTE,
+                     "linked_antennas": sum(t >= 0 for t in ant["tower"]), "antennas": len(a_rows)},
+            "dict": {"svc": svc}, "ant": ant, "path": path}

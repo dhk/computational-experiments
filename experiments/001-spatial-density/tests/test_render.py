@@ -42,6 +42,8 @@ def test_pack_is_columnar_and_consistent(gold):
         assert max(packed[col]) < len(packed["dict"][key])
     assert packed["meta"]["snapshot_date"] == "2026-11-29"
     assert "CC BY 4.0" in packed["meta"]["credit"]
+    d = packed["dict"]
+    assert len(d["type_group"]) == len(d["type"]) and max(d["type_group"]) < len(d["group"])
 
 
 def test_dictionary_most_frequent_first():
@@ -60,6 +62,17 @@ def test_structure_type_labels():
     assert structure_type_label("3TANK") == "Multiple structures"
     assert structure_type_label("2TOWER") == "Multiple structures"
     assert structure_type_label(None) == "Unknown"
+
+
+def test_structure_groups_cover_every_label():
+    from fccasr.schema import STRUCTURE_GROUPS, STRUCTURE_TYPES, structure_group
+    assert structure_group("Monopole") == "Towers"
+    assert structure_group("Lattice tower array") == "Tower arrays"
+    assert structure_group("Building with antenna on top") == "On buildings"
+    assert structure_group("Utility pole or tower") == "Poles and masts"
+    assert structure_group("Other (XYZ)") == "Other structures"
+    assert structure_group("Unknown") == "Unknown"
+    assert all(structure_group(v) in STRUCTURE_GROUPS for v in STRUCTURE_TYPES.values())
 
 
 def test_wedge_geometry():

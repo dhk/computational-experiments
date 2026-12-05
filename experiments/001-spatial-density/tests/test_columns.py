@@ -83,7 +83,8 @@ def test_checked_in_schema_files_and_dictionary_match(tmp_path):
         assert p.read_text() == (EXP / "bigquery" / "schema" / rel).read_text(), rel
         fields = json.loads(p.read_text())
         assert all(f["description"] and f["mode"] == "NULLABLE" for f in fields)
-    assert len([w for w in written if w.suffix == ".json"]) == len(list((EXP / "bigquery" / "schema").rglob("*.json")))
+    asr_files = [p for p in (EXP / "bigquery" / "schema").rglob("*.json") if not p.name.startswith("uls_")]
+    assert len([w for w in written if w.suffix == ".json"]) == len(asr_files)  # ULS files: tests/test_uls.py
 
 
 def test_describe_commands_update_every_table_once():

@@ -34,7 +34,7 @@ class Field:
         m = re.fullmatch(r"numeric\((\d+),(\d+)\)", t)
         if m:
             return "int" if m.group(2) == "0" else "decimal"
-        if t == "char(10)" and "date" in self.name:
+        if t in ("char(10)", "varchar(10)") and "date" in self.name:
             return "date"
         return "string"
 
@@ -316,6 +316,25 @@ STRUCTURE_TYPES = {
 }
 _ARRAY_TYPES = {"GTA": "Guyed tower array", "LTA": "Lattice tower array",
                 "MTA": "Monopole array", "TA": "Antenna tower array"}
+
+
+# Groups for the viewer's type filter, in display order. A label not listed here
+# (an "Other (CODE)" fallback) falls into "Other structures".
+STRUCTURE_GROUPS = ["Towers", "Tower arrays", "Poles and masts", "On buildings", "Other structures", "Unknown"]
+_GROUP_OF = {
+    **dict.fromkeys(["Free-standing or guyed tower", "Guyed structure used for communication", "Lattice tower",
+                     "Monopole", "Unguyed free-standing tower"], "Towers"),
+    **dict.fromkeys([*_ARRAY_TYPES.values(), "Multiple structures"], "Tower arrays"),
+    **dict.fromkeys(["Pole", "Mast", "Pipe", "Utility pole or tower"], "Poles and masts"),
+    **dict.fromkeys(["Building", "Building with antenna on top", "Building with mast", "Building with pipe",
+                     "Building with pole", "Building with tower"], "On buildings"),
+    "Unknown": "Unknown",
+}
+
+
+def structure_group(label: str) -> str:
+    """The viewer's group for a label from ``structure_type_label``."""
+    return _GROUP_OF.get(label, "Other structures")
 
 
 def structure_type_label(code: str | None) -> str:

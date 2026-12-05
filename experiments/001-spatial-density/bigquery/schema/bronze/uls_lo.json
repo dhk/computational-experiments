@@ -1,0 +1,350 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Electronic batch filing number, as filed."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Call sign of the licence."
+  },
+  {
+    "name": "location_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Action code of the filing that last touched this location."
+  },
+  {
+    "name": "location_type_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Location type code"
+  },
+  {
+    "name": "location_class_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Location class code"
+  },
+  {
+    "name": "location_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the location within the licence. Antennas and frequencies refer to their location by this number."
+  },
+  {
+    "name": "site_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Site status code"
+  },
+  {
+    "name": "corresponding_fixed_location",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of the fixed location this location corresponds to"
+  },
+  {
+    "name": "location_address",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Street address of the site"
+  },
+  {
+    "name": "location_city",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. City of the site."
+  },
+  {
+    "name": "location_county",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. County of the site."
+  },
+  {
+    "name": "location_state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. State of the site."
+  },
+  {
+    "name": "radius_of_operation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Radius of operation for an area location"
+  },
+  {
+    "name": "area_of_operation_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Area of operation code"
+  },
+  {
+    "name": "clearance_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Clearance indicator"
+  },
+  {
+    "name": "ground_elevation",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Ground elevation at the site"
+  },
+  {
+    "name": "lat_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude degrees of the site."
+  },
+  {
+    "name": "lat_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude minutes of the site."
+  },
+  {
+    "name": "lat_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude seconds of the site"
+  },
+  {
+    "name": "lat_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. N or S."
+  },
+  {
+    "name": "long_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude degrees of the site."
+  },
+  {
+    "name": "long_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude minutes of the site."
+  },
+  {
+    "name": "long_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude seconds of the site"
+  },
+  {
+    "name": "long_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. E or W."
+  },
+  {
+    "name": "max_lat_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude degrees of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude minutes of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Latitude seconds of the far corner of an area location."
+  },
+  {
+    "name": "max_lat_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. N or S"
+  },
+  {
+    "name": "max_long_degrees",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude degrees of the far corner of an area location."
+  },
+  {
+    "name": "max_long_minutes",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude minutes of the far corner of an area location."
+  },
+  {
+    "name": "max_long_seconds",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Longitude seconds of the far corner of an area location."
+  },
+  {
+    "name": "max_long_direction",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. E or W"
+  },
+  {
+    "name": "nepa",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Environmental (NEPA) indicator"
+  },
+  {
+    "name": "quiet_zone_notification_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text, a date as mm/dd/yyyy. Date a radio quiet zone was notified"
+  },
+  {
+    "name": "tower_registration_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. ASR registration number of the structure the site is on"
+  },
+  {
+    "name": "height_of_support_structure",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Height of the supporting structure"
+  },
+  {
+    "name": "overall_height_of_structure",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Overall height of the structure including appurtenances"
+  },
+  {
+    "name": "structure_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."
+  },
+  {
+    "name": "airport_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Nearby airport identifier"
+  },
+  {
+    "name": "location_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Name given to the location in the filing."
+  },
+  {
+    "name": "units_hand_held",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of hand-held units at the location."
+  },
+  {
+    "name": "units_mobile",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of mobile units at the location."
+  },
+  {
+    "name": "units_temp_fixed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of temporary fixed units at the location."
+  },
+  {
+    "name": "units_aircraft",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of aircraft units at the location."
+  },
+  {
+    "name": "units_itinerant",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Number of itinerant units at the location."
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Date and time of the record's status, as filed."
+  },
+  {
+    "name": "earth_agree",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "As delivered, text. Earth station agreement indicator"
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip)."
+  },
+  {
+    "name": "_source_member",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "File inside the zip the row came from, such as RA.dat."
+  },
+  {
+    "name": "_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "SHA-256 of the source zip, to tie the row to the exact file downloaded."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_source_field_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of pipe-separated fields actually found on the record. More than the published layout means a stray separator, so later values may be shifted."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

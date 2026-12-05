@@ -1,0 +1,170 @@
+[
+  {
+    "name": "record_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Two-letter FCC ULS record type of the row, such as HD, LO or AN."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier."
+  },
+  {
+    "name": "uls_file_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ULS file number of the application the record came from, as filed."
+  },
+  {
+    "name": "ebf_number",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Electronic batch filing number, as filed."
+  },
+  {
+    "name": "callsign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence (the FCC spells this column callsign in the path record)."
+  },
+  {
+    "name": "path_action_performed",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Action code of the filing that last touched this path."
+  },
+  {
+    "name": "path_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of the microwave path within the licence."
+  },
+  {
+    "name": "transmit_location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Location number of the transmitting end"
+  },
+  {
+    "name": "transmit_antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Antenna number of the transmitting end."
+  },
+  {
+    "name": "receiver_location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Location number of the receiving end"
+  },
+  {
+    "name": "receiver_antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Antenna number of the receiving end."
+  },
+  {
+    "name": "mas_dems_subtype",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "MAS or DEMS subtype"
+  },
+  {
+    "name": "path_type_desc",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Path type"
+  },
+  {
+    "name": "passive_receiver_indicator",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the receiving end is a passive repeater"
+  },
+  {
+    "name": "country_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Country of the receiving end"
+  },
+  {
+    "name": "interference_to_gso",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Geostationary orbit interference indicator"
+  },
+  {
+    "name": "receiver_callsign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the receiving station."
+  },
+  {
+    "name": "angular_sep",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Angular separation from the geostationary arc"
+  },
+  {
+    "name": "cert_no_alternative",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Certification that no alternative path exists"
+  },
+  {
+    "name": "cert_no_interference",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Certification of no interference"
+  },
+  {
+    "name": "status_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Record status code as filed by ULS for this record."
+  },
+  {
+    "name": "status_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date and time of the record's status, as filed."
+  },
+  {
+    "name": "link_start_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date the link starts"
+  },
+  {
+    "name": "link_end_date",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Date the link ends"
+  },
+  {
+    "name": "source_family",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."
+  },
+  {
+    "name": "snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."
+  },
+  {
+    "name": "_line_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number."
+  },
+  {
+    "name": "_extra_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records."
+  }
+]

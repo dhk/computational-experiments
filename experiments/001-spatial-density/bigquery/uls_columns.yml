@@ -1,0 +1,276 @@
+# Column descriptions for the ULS licence tables (issue #7). Same rules as
+# columns.yml: `uv run fccasr uls-ddl` renders these into bigquery/ddl/uls_*.sql,
+# bigquery/schema/<layer>/uls_*.json and docs/uls-data-dictionary.md.
+#
+# Lookup, most specific first: tables.<table>.<column>, record_types.<RT>.<column>,
+# columns.<column>, then the shared lineage and SCD2 columns in columns.yml.
+# A source field with no entry here gets a stated placeholder that names the FCC
+# record type and field, so gaps are visible rather than invented. A test
+# requires a written description for every silver-derived and gold column.
+#
+# Sources:
+#   Field names, order and types: FCC public access SQL definitions, 2026-07-07,
+#     https://www.fcc.gov/sites/default/files/public_access_database_definitions_sql_20260707.txt
+#   Files and families: https://www.fcc.gov/wireless/data/public-access-files-database-downloads
+#   Structure codes and the seven-digit ASR number: FCC DA 99-1543,
+#     https://wireless.fcc.gov/uls/releases/da99-1543.doc
+
+columns:
+  record_type:
+    description: Two-letter FCC ULS record type of the row, such as HD, LO or AN.
+  unique_system_identifier:
+    description: ULS's own number for a licence, shared by every record of that licence. Not the same number space as the ASR unique system identifier.
+  uls_file_number:
+    description: ULS file number of the application the record came from, as filed.
+  ebf_number:
+    description: Electronic batch filing number, as filed.
+  call_sign:
+    description: Call sign of the licence.
+  callsign:
+    description: Call sign of the licence (the FCC spells this column callsign in the path record).
+  status_code:
+    description: Record status code as filed by ULS for this record.
+  status_date:
+    description: Date and time of the record's status, as filed.
+  location_number:
+    description: Number of the location within the licence. Antennas and frequencies refer to their location by this number.
+  location_name:
+    description: Name given to the location in the filing.
+  antenna_number:
+    description: Number of the antenna within its location.
+  path_number:
+    description: Number of the microwave path within the licence.
+  frequency_assigned:
+    description: Assigned frequency, in MHz.
+  source_family:
+    description: The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging).
+
+record_types:
+  HD:
+    license_status: {description: "Licence status code. A is active; other codes cover cancelled, expired and terminated licences."}
+    radio_service_code: {description: Two-letter FCC radio service code of the licence.}
+    grant_date: {description: Date the licence was granted.}
+    expired_date: {description: Date the licence expires or expired.}
+    cancellation_date: {description: Date the licence was cancelled, if it was.}
+    effective_date: {description: Effective date of the licence's latest action.}
+    last_action_date: {description: Date of the latest action on the licence.}
+    eligibility_rule_num: {description: Rule section under which the licensee is eligible, as filed.}
+    auction_id: {description: FCC auction number, for auctioned licences.}
+    certifier_first_name: {description: First name of the person who certified the application., private: true}
+    certifier_mi: {description: Middle initial of the certifier., private: true}
+    certifier_last_name: {description: Last name of the certifier., private: true}
+    certifier_suffix: {description: Name suffix of the certifier., private: true}
+    certifier_title: {description: Job title of the certifier., private: true}
+    sex: {description: Voluntary demographic answer on the application., private: true}
+    african_american: {description: Voluntary demographic answer on the application., private: true}
+    native_american: {description: Voluntary demographic answer on the application., private: true}
+    hawaiian: {description: Voluntary demographic answer on the application., private: true}
+    asian: {description: Voluntary demographic answer on the application., private: true}
+    white: {description: Voluntary demographic answer on the application., private: true}
+    ethnicity: {description: Voluntary demographic answer on the application., private: true}
+    alien: {description: Licensee qualification answer about foreign ownership., private: true}
+    alien_government: {description: Licensee qualification answer about foreign ownership., private: true}
+    alien_corporation: {description: Licensee qualification answer about foreign ownership., private: true}
+    alien_officer: {description: Licensee qualification answer about foreign ownership., private: true}
+    alien_control: {description: Licensee qualification answer about foreign ownership., private: true}
+    revoked: {description: Licensee qualification answer about past licence revocation., private: true}
+    convicted: {description: Licensee qualification answer about past convictions., private: true}
+    adjudged: {description: Licensee qualification answer about past adjudications., private: true}
+  EN:
+    entity_type: {description: "Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."}
+    licensee_id: {description: ULS licensee identifier, as filed.}
+    entity_name: {description: "Name of the entity. In silver and gold, null when the licensee is an individual (applicant type I)."}
+    first_name: {description: First name of an individual entity., private: true}
+    mi: {description: Middle initial of an individual entity., private: true}
+    last_name: {description: Last name of an individual entity., private: true}
+    suffix: {description: Name suffix of an individual entity., private: true}
+    phone: {description: Phone number of the entity., private: true}
+    fax: {description: Fax number of the entity., private: true}
+    email: {description: Email address of the entity., private: true}
+    street_address: {description: Street address of the entity., private: true}
+    zip_code: {description: ZIP code of the entity's address., private: true}
+    po_box: {description: PO box of the entity's address., private: true}
+    attention_line: {description: Attention line of the entity's address., private: true}
+    city: {description: City of the entity's address.}
+    state: {description: State of the entity's address.}
+    frn: {description: FCC Registration Number of the entity.}
+    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name of individuals."}
+    applicant_type_other: {description: Applicant type described in words when the code is other.}
+    sgin: {description: SGIN code, as filed.}
+    lic_category_code: {description: Licence category code, as filed.}
+    linked_license_id: {description: ULS system identifier of a linked licence, if any.}
+    linked_callsign: {description: Call sign of a linked licence, if any.}
+  LO:
+    location_action_performed: {description: Action code of the filing that last touched this location.}
+    location_type_code: {description: Location type code, as filed (for example fixed or mobile area).}
+    location_class_code: {description: Location class code, as filed.}
+    site_status: {description: Site status code, as filed.}
+    corresponding_fixed_location: {description: Number of the fixed location this location corresponds to, if any.}
+    location_address: {description: Street address of the site, as filed.}
+    location_city: {description: City of the site.}
+    location_county: {description: County of the site.}
+    location_state: {description: State of the site.}
+    radius_of_operation: {description: Radius of operation for an area location, as filed.}
+    area_of_operation_code: {description: Area of operation code, as filed.}
+    clearance_indicator: {description: Clearance indicator, as filed.}
+    ground_elevation: {description: Ground elevation at the site, in metres above mean sea level, as filed.}
+    lat_degrees: {description: Latitude degrees of the site.}
+    lat_minutes: {description: Latitude minutes of the site.}
+    lat_seconds: {description: Latitude seconds of the site, to a tenth.}
+    lat_direction: {description: N or S.}
+    long_degrees: {description: Longitude degrees of the site.}
+    long_minutes: {description: Longitude minutes of the site.}
+    long_seconds: {description: Longitude seconds of the site, to a tenth.}
+    long_direction: {description: E or W.}
+    max_lat_degrees: {description: Latitude degrees of the far corner of an area location.}
+    max_lat_minutes: {description: Latitude minutes of the far corner of an area location.}
+    max_lat_seconds: {description: Latitude seconds of the far corner of an area location.}
+    max_lat_direction: {description: N or S, for the far corner of an area location.}
+    max_long_degrees: {description: Longitude degrees of the far corner of an area location.}
+    max_long_minutes: {description: Longitude minutes of the far corner of an area location.}
+    max_long_seconds: {description: Longitude seconds of the far corner of an area location.}
+    max_long_direction: {description: E or W, for the far corner of an area location.}
+    nepa: {description: Environmental (NEPA) indicator, as filed.}
+    quiet_zone_notification_date: {description: Date a radio quiet zone was notified, if required.}
+    tower_registration_number: {description: ASR registration number of the structure the site is on, exactly as filed.}
+    height_of_support_structure: {description: Height of the supporting structure, in metres, as filed.}
+    overall_height_of_structure: {description: Overall height of the structure including appurtenances, in metres, as filed.}
+    structure_type: {description: "FCC structure type code, such as MTOWER or 3TA2 (second tower of a three-tower array)."}
+    airport_id: {description: Nearby airport identifier, as filed.}
+    units_hand_held: {description: Number of hand-held units at the location.}
+    units_mobile: {description: Number of mobile units at the location.}
+    units_temp_fixed: {description: Number of temporary fixed units at the location.}
+    units_aircraft: {description: Number of aircraft units at the location.}
+    units_itinerant: {description: Number of itinerant units at the location.}
+    earth_agree: {description: Earth station agreement indicator, as filed.}
+    latitude: {description: "Signed decimal latitude from the filed degrees, minutes and seconds (south negative)."}
+    longitude: {description: "Signed decimal longitude from the filed degrees, minutes and seconds (west negative)."}
+    asr_registration_number: {description: "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."}
+  AN:
+    antenna_action_performed: {description: Action code of the filing that last touched this antenna.}
+    receive_zone_code: {description: Receive zone code, as filed.}
+    antenna_type_code: {description: "Antenna type code, as filed (for example transmit or receive)."}
+    height_to_tip: {description: Height of the antenna's tip above ground, in metres, as filed.}
+    height_to_center_raat: {description: Height of the antenna's centre of radiation above ground, in metres, as filed.}
+    antenna_make: {description: Antenna manufacturer, as filed.}
+    antenna_model: {description: Antenna model, as filed.}
+    tilt: {description: Antenna tilt in degrees, as filed.}
+    polarization_code: {description: Polarisation code, as filed.}
+    beamwidth: {description: "Horizontal beamwidth of the main lobe, in degrees, as filed."}
+    gain: {description: Antenna gain, as filed (dBi for most services).}
+    azimuth: {description: "Direction the antenna points, in degrees clockwise from true north, as filed."}
+    height_above_avg_terrain: {description: Antenna height above average terrain, in metres, as filed.}
+    diversity_height: {description: Height of a diversity antenna, as filed.}
+    diversity_gain: {description: Gain of a diversity antenna, as filed.}
+    diversity_beam: {description: Beamwidth of a diversity antenna, as filed.}
+    reflector_height: {description: Height of a passive reflector, as filed.}
+    reflector_width: {description: Width of a passive reflector, as filed.}
+    reflector_separation: {description: Separation of a passive reflector, as filed.}
+    repeater_seq_num: {description: Sequence number of a passive repeater, as filed.}
+    back_to_back_tx_dish_gain: {description: Transmit dish gain of a back-to-back passive repeater, as filed.}
+    back_to_back_rx_dish_gain: {description: Receive dish gain of a back-to-back passive repeater, as filed.}
+    passive_repeater_id: {description: Identifier of a passive repeater, as filed.}
+    alternative_cgsa_method: {description: Alternative cellular service area method indicator, as filed.}
+    line_loss: {description: Transmission line loss, as filed.}
+    psd_nonpsd_methodology: {description: Power spectral density methodology, as filed.}
+    maximum_erp: {description: "Maximum effective radiated power for the antenna, as filed (watts)."}
+  FR:
+    frequency_action_performed: {description: Action code of the filing that last touched this frequency.}
+    class_station_code: {description: FCC class of station code, as filed.}
+    op_altitude_code: {description: Operating altitude code, as filed.}
+    frequency_upper_band: {description: Upper edge of an assigned band, in MHz, when a band rather than a single frequency is assigned.}
+    frequency_carrier: {description: Carrier frequency, in MHz, as filed.}
+    time_begin_operations: {description: Start of operating hours, as filed.}
+    time_end_operations: {description: End of operating hours, as filed.}
+    power_output: {description: Transmitter output power, as filed (watts).}
+    power_erp: {description: Effective radiated power, as filed (watts).}
+    tolerance: {description: Frequency tolerance, as filed.}
+    frequency_ind: {description: Frequency indicator, as filed.}
+    status: {description: Frequency status, as filed.}
+    eirp: {description: Effective isotropic radiated power, as filed (dBm for microwave).}
+    transmitter_make: {description: Transmitter manufacturer, as filed.}
+    transmitter_model: {description: Transmitter model, as filed.}
+    auto_transmitter_power_control: {description: Automatic transmitter power control indicator, as filed.}
+    cnt_mobile_units: {description: Number of mobile units on the frequency.}
+    cnt_mob_pagers: {description: Number of pagers on the frequency.}
+    freq_seq_id: {description: Sequence number of the frequency record, as filed.}
+    date_first_used: {description: Date the frequency was first used, as filed.}
+  PA:
+    path_action_performed: {description: Action code of the filing that last touched this path.}
+    transmit_location_number: {description: Location number of the transmitting end, within the same licence.}
+    transmit_antenna_number: {description: Antenna number of the transmitting end.}
+    receiver_location_number: {description: Location number of the receiving end, within the same licence.}
+    receiver_antenna_number: {description: Antenna number of the receiving end.}
+    mas_dems_subtype: {description: MAS or DEMS subtype, as filed.}
+    path_type_desc: {description: Path type, as filed.}
+    passive_receiver_indicator: {description: Whether the receiving end is a passive repeater, as filed.}
+    country_code: {description: Country of the receiving end, as filed.}
+    interference_to_gso: {description: Geostationary orbit interference indicator, as filed.}
+    receiver_callsign: {description: Call sign of the receiving station.}
+    angular_sep: {description: Angular separation from the geostationary arc, as filed.}
+    cert_no_alternative: {description: Certification that no alternative path exists, as filed.}
+    cert_no_interference: {description: Certification of no interference, as filed.}
+    link_start_date: {description: Date the link starts, as filed.}
+    link_end_date: {description: Date the link ends, as filed.}
+  EM:
+    emission_action_performed: {description: Action code of the filing that last touched this emission.}
+    emission_code: {description: ITU emission designator, such as 30M0D7W.}
+    digital_mod_rate: {description: Digital modulation rate, as filed.}
+    digital_mod_type: {description: Digital modulation type, as filed.}
+    frequency_number: {description: Number of the frequency within its antenna, as filed.}
+    emission_sequence_id: {description: Sequence number of the emission record, as filed.}
+
+tables:
+  uls_licence_history_scd2: &licence
+    uls_licence_sk: {description: Surrogate key of one version of a licence.}
+    licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
+    licensee_name: {description: "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."}
+    licensee_frn: {description: FCC Registration Number of the licensee.}
+    licensee_applicant_type_code: {description: "Licensee's applicant type, as filed; I is an individual."}
+    service_group: {description: "Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging."}
+  uls_dim_licence: *licence
+  uls_location_history_scd2:
+    uls_location_sk: {description: Surrogate key of one version of a location.}
+  uls_antenna_history_scd2:
+    uls_antenna_sk: {description: Surrogate key of one version of an antenna.}
+  uls_frequency_history_scd2:
+    uls_frequency_sk: {description: Surrogate key of one version of a frequency record.}
+  uls_path_history_scd2:
+    uls_path_sk: {description: Surrogate key of one version of a microwave path.}
+  uls_rejects:
+    source_family: {description: The FCC licence file the rejected record came from.}
+  uls_bridge_structure_location:
+    latitude: {description: Signed decimal latitude of the ULS location.}
+    longitude: {description: Signed decimal longitude of the ULS location.}
+    asr_latitude: {description: Latitude of the cited ASR structure, from the ASR snapshot nearest in time.}
+    asr_longitude: {description: Longitude of the cited ASR structure, from the ASR snapshot nearest in time.}
+    distance_m: {description: Great-circle distance between the ULS and ASR coordinates, in metres.}
+    match_quality: {description: "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates, no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."}
+  uls_fact_antenna_snapshot: &antenna_fact
+    antenna_sk: {description: Surrogate key of the antenna version in force at the snapshot.}
+    licence_sk: {description: Surrogate key of the licence version in force at the snapshot (uls_dim_licence).}
+    service_group: {description: "Service group from the FCC file the licence came from."}
+    latitude: {description: Signed decimal latitude of the antenna's location.}
+    longitude: {description: Signed decimal longitude of the antenna's location.}
+    match_quality: {description: Evidence for the structure link; see uls_bridge_structure_location.}
+    frequency_min_mhz: {description: Lowest assigned frequency on the antenna, in MHz.}
+    frequency_max_mhz: {description: Highest assigned frequency or band edge on the antenna, in MHz.}
+    frequency_count: {description: Number of frequency records on the antenna.}
+    max_erp_w: {description: "Highest effective radiated power filed for the antenna or its frequencies, in watts."}
+    max_eirp_dbm: {description: Highest EIRP filed for the antenna's frequencies, as filed.}
+  uls_fact_microwave_path:
+    <<: *antenna_fact
+    path_sk: {description: Surrogate key of the path version in force at the snapshot.}
+    call_sign: {description: Call sign of the licence.}
+    transmit_structure_sk: {description: ASR structure key of the transmitting end, if linked.}
+    transmit_registration_number: {description: ASR registration number of the transmitting end's structure, when the link resolved.}
+    receiver_registration_number: {description: ASR registration number of the receiving end's structure, when the link resolved.}
+    transmit_latitude: {description: Latitude of the transmitting end.}
+    transmit_longitude: {description: Longitude of the transmitting end.}
+    receiver_structure_sk: {description: ASR structure key of the receiving end, if linked.}
+    receiver_latitude: {description: Latitude of the receiving end.}
+    receiver_longitude: {description: Longitude of the receiving end.}
+    length_km: {description: Great-circle length of the path, in kilometres.}
+    bearing_deg: {description: Initial bearing from the transmitting end to the receiving end, in degrees from true north.}
+    frequency_min_mhz: {description: Lowest assigned frequency on the transmitting antenna, in MHz.}
+    frequency_max_mhz: {description: Highest assigned frequency or band edge on the transmitting antenna, in MHz.}
