@@ -26,6 +26,8 @@ uv run fccasr build <snapshot-date>
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
+On lobster, start each session with `source /home/dhk/src/ce-publish/scripts/lobster-sync.sh` ([`scripts/lobster-sync.sh`](../../scripts/lobster-sync.sh)). It needs `$D` set to the data folder, refuses to run over uncommitted changes, fetches and detaches at `origin/main` (main itself is checked out in another worktree), runs `uv sync --extra dev --extra density`, and leaves you in this folder with the commit it is on.
+
 ## Grid overlays and comparators
 
 The reference method and its comparators, as the specification defines them: overlapping square windows 100, 10 and 3 miles wide at half-width stride (twelve memberships per point), plain grids at the same widths, native H3 cells, H3 k=1 neighbourhoods, and K-means and MiniBatch K-means. All are built on the contiguous-US corpus; the squares run north–south and east–west and are exactly their width tall on the ground, and the common objective and K-means work in an equal-area plane (EPSG:5070, miles). Incremental counts are checked against a full recount under a simulated update stream, and every method is scored on a common fixed-area objective. Choices and definitions: [`docs/design/001-grid-overlays.md`](docs/design/001-grid-overlays.md).
