@@ -1,0 +1,1291 @@
+{
+  "bridge_ndc_hcpcs": {
+    "description": "Package to HCPCS code with billing units, SCD Type 2 validity.",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "hcpcs_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "HCPCS Level II code. CPT codes are withheld under the AMA licence and never appear."
+      },
+      {
+        "name": "effective_quarter",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Quarter the ASP file applies to, YYYYQn, from the file name or else the snapshot."
+      },
+      {
+        "name": "hcpcs_dosage",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Dosage that one billing unit of the HCPCS code represents."
+      },
+      {
+        "name": "pkg_size",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "Amount of drug in one package item, in the crosswalk's units."
+      },
+      {
+        "name": "pkg_qty",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "Number of items in the package."
+      },
+      {
+        "name": "bill_units",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "HCPCS billing units in one package item."
+      },
+      {
+        "name": "bill_units_per_pkg",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "HCPCS billing units in the whole package."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "bridge_ndc_rxcui": {
+    "description": "Package to RxNorm concept, SCD Type 2 validity.",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm concept unique identifier (RXCUI)."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "bridge_product_pharm_class": {
+    "description": "Product to FDA pharmacologic class, SCD Type 2 validity.",
+    "fields": [
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product NDC in 9-digit 5-4 form, no hyphens: the first nine digits of ndc11."
+      },
+      {
+        "name": "pharm_class_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the pharmacologic class: MD5 of name and type (dim_pharm_class)."
+      },
+      {
+        "name": "class_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FDA pharmacologic class name, without its type tag."
+      },
+      {
+        "name": "class_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Class type: EPC (established pharmacologic class), MoA, PE (physiologic effect) or CS (chemical structure)."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "bridge_product_substance": {
+    "description": "Product to substance, with strength, SCD Type 2 validity.",
+    "fields": [
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product NDC in 9-digit 5-4 form, no hyphens: the first nine digits of ndc11."
+      },
+      {
+        "name": "substance_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the substance: MD5 of its upper-case name (dim_substance)."
+      },
+      {
+        "name": "substance_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Active substance name, upper case."
+      },
+      {
+        "name": "ordinal",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Position of the substance in FDA's list for the product, from 1."
+      },
+      {
+        "name": "strength",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Strength of the substance as delivered, for example 10."
+      },
+      {
+        "name": "strength_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Unit of the strength, for example mg/1."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "dim_date": {
+    "description": "Calendar dimension.",
+    "fields": [
+      {
+        "name": "date_day",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Calendar date."
+      },
+      {
+        "name": "year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Calendar year."
+      },
+      {
+        "name": "quarter",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Calendar quarter, 1 to 4."
+      },
+      {
+        "name": "month",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Month, 1 to 12."
+      },
+      {
+        "name": "iso_day_of_week",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "ISO day of the week, 1 (Monday) to 7 (Sunday)."
+      },
+      {
+        "name": "year_quarter",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Year and quarter, for example 2026Q4."
+      }
+    ]
+  },
+  "dim_hcpcs": {
+    "description": "HCPCS Level II codes and descriptors from the ASP files, SCD Type 2.",
+    "fields": [
+      {
+        "name": "hcpcs_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the HCPCS code version (dim_hcpcs)."
+      },
+      {
+        "name": "hcpcs_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "HCPCS Level II code. CPT codes are withheld under the AMA licence and never appear."
+      },
+      {
+        "name": "short_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Short descriptor of the HCPCS code."
+      },
+      {
+        "name": "hcpcs_code_dosage",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Dosage that one billing unit of the HCPCS code represents."
+      },
+      {
+        "name": "effective_quarter",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Quarter the ASP file applies to, YYYYQn, from the file name or else the snapshot."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_labeler": {
+    "description": "Labeler dimension (SCD Type 2): renames and acquisitions appear as new versions.",
+    "fields": [
+      {
+        "name": "labeler_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the labeler version (dim_labeler)."
+      },
+      {
+        "name": "labeler_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler segment of the NDC, zero-padded to five digits."
+      },
+      {
+        "name": "labeler_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler name for this version; a rename opens a new version."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_medicaid_rebate": {
+    "description": "Medicaid Drug Rebate Program status per package NDC (COD status, termination), SCD Type 2.",
+    "fields": [
+      {
+        "name": "mdrp_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the Medicaid rebate status version (dim_medicaid_rebate)."
+      },
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "cod_status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Covered outpatient drug status code, the drug's legal basis for rebate coverage."
+      },
+      {
+        "name": "drug_category",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "S (single source), I (innovator multiple source) or N (non-innovator multiple source)."
+      },
+      {
+        "name": "drug_type_indicator",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "1 for prescription, 2 for over-the-counter."
+      },
+      {
+        "name": "termination_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the NDC's rebate agreement coverage ends."
+      },
+      {
+        "name": "reactivation_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the NDC was reactivated."
+      },
+      {
+        "name": "unit_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Unit the Medicaid rebate is calculated per, for example TAB, ML or EA."
+      },
+      {
+        "name": "units_per_pkg_size",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "Units of unit_type in one package."
+      },
+      {
+        "name": "year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Year of the rebate program quarter the version was read from."
+      },
+      {
+        "name": "quarter",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Rebate program quarter the version was read from, 1 to 4."
+      },
+      {
+        "name": "fda_product_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product name as reported to the Medicaid Drug Rebate Program."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_package": {
+    "description": "Package dimension (SCD Type 2), keyed on ndc11, with delivered NDC, layout and ndc12.",
+    "fields": [
+      {
+        "name": "package_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the package version (dim_package)."
+      },
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "ndc11_hyphenated",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ndc11 with hyphens, 5-4-2."
+      },
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product NDC in 9-digit 5-4 form, no hyphens: the first nine digits of ndc11."
+      },
+      {
+        "name": "package_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package description, for example 30 TABLET in 1 BOTTLE."
+      },
+      {
+        "name": "sample_package",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the package is a free sample."
+      },
+      {
+        "name": "marketing_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing started."
+      },
+      {
+        "name": "marketing_end_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing ended or will end; null while marketed."
+      },
+      {
+        "name": "directory_status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "listed if in the FDA NDC Directory, excluded_ plus FDA's exclusion flag if in its excluded files, absent if known only from NSDE."
+      },
+      {
+        "name": "nsde_inactivation_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date FDA inactivated the NDC, from NSDE."
+      },
+      {
+        "name": "nsde_reactivation_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the NDC was reactivated, from NSDE."
+      },
+      {
+        "name": "nsde_billing_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Billing unit for the package from NSDE: EA, ML or GM."
+      },
+      {
+        "name": "ndc_as_delivered",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NDC exactly as the source delivered it, hyphens included."
+      },
+      {
+        "name": "ndc_layout",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Segment layout of the delivered NDC: 4-4-2, 5-3-2, 5-4-1, 5-4-2 or 6-4-2."
+      },
+      {
+        "name": "ndc12",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "12-digit 6-4-2 form, which also fits six-digit labeler codes."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_pharm_class": {
+    "description": "FDA pharmacologic classes.",
+    "fields": [
+      {
+        "name": "pharm_class_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the pharmacologic class: MD5 of name and type (dim_pharm_class)."
+      },
+      {
+        "name": "class_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FDA pharmacologic class name, without its type tag."
+      },
+      {
+        "name": "class_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Class type: EPC (established pharmacologic class), MoA, PE (physiologic effect) or CS (chemical structure)."
+      }
+    ]
+  },
+  "dim_product": {
+    "description": "Product dimension (SCD Type 2), keyed on ndc_product11.",
+    "fields": [
+      {
+        "name": "product_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the product version (dim_product)."
+      },
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product NDC in 9-digit 5-4 form, no hyphens: the first nine digits of ndc11."
+      },
+      {
+        "name": "ndc_product11_hyphenated",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ndc_product11 with a hyphen, 5-4."
+      },
+      {
+        "name": "product_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product type, for example HUMAN PRESCRIPTION DRUG."
+      },
+      {
+        "name": "proprietary_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Proprietary (brand or trade) name."
+      },
+      {
+        "name": "proprietary_name_suffix",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Suffix to the proprietary name."
+      },
+      {
+        "name": "nonproprietary_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Nonproprietary (generic or established) name."
+      },
+      {
+        "name": "dosage_form",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Dosage form, for example TABLET."
+      },
+      {
+        "name": "route_names",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Routes of administration, separated by '; '."
+      },
+      {
+        "name": "marketing_category",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Marketing category, for example NDA, ANDA, BLA or OTC MONOGRAPH."
+      },
+      {
+        "name": "application_number",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FDA application number or monograph citation."
+      },
+      {
+        "name": "dea_schedule",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "DEA controlled-substance schedule, CI to CV; null when not scheduled."
+      },
+      {
+        "name": "labeler_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler segment of the NDC, zero-padded to five digits."
+      },
+      {
+        "name": "directory_status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "listed if in the FDA NDC Directory, excluded_ plus FDA's exclusion flag if in its excluded files, absent if known only from NSDE."
+      },
+      {
+        "name": "marketing_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing started."
+      },
+      {
+        "name": "marketing_end_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing ended or will end; null while marketed."
+      },
+      {
+        "name": "product_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FDA's internal product identifier (PRODUCTID)."
+      },
+      {
+        "name": "labeler_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler name as listed with the product."
+      },
+      {
+        "name": "listing_certified_through",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date through which the labeler certified the listing."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_rxnorm_concept": {
+    "description": "RxNorm concepts (prescribable subset, RxNorm's own names only), SCD Type 2.",
+    "fields": [
+      {
+        "name": "rxnorm_concept_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the RxNorm concept version (dim_rxnorm_concept)."
+      },
+      {
+        "name": "rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm concept unique identifier (RXCUI)."
+      },
+      {
+        "name": "tty",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm term type, for example SCD, SBD, IN or BN."
+      },
+      {
+        "name": "name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm's name for the concept."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_substance": {
+    "description": "Active substances by name.",
+    "fields": [
+      {
+        "name": "substance_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the substance: MD5 of its upper-case name (dim_substance)."
+      },
+      {
+        "name": "substance_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Active substance name, upper case."
+      }
+    ]
+  },
+  "fact_asp_payment_limit": {
+    "description": "ASP payment limit per HCPCS Level II code per quarter.",
+    "fields": [
+      {
+        "name": "hcpcs_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "HCPCS Level II code. CPT codes are withheld under the AMA licence and never appear."
+      },
+      {
+        "name": "effective_quarter",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Quarter the ASP file applies to, YYYYQn, from the file name or else the snapshot."
+      },
+      {
+        "name": "quarter_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First day of the quarter the payment limit applies to."
+      },
+      {
+        "name": "payment_limit",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "Medicare Part B payment limit per billing unit, in US dollars."
+      },
+      {
+        "name": "hcpcs_code_dosage",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Dosage that one billing unit of the HCPCS code represents."
+      }
+    ]
+  },
+  "fact_medicaid_utilisation": {
+    "description": "Medicaid units, prescriptions and spend per ndc11, state, quarter and utilisation type; suppressed cells null.",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "state",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Two-letter state code; XX is the national total."
+      },
+      {
+        "name": "is_national_total",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for CMS's national total rows (state XX); exclude them when summing states."
+      },
+      {
+        "name": "year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Year of the utilisation quarter."
+      },
+      {
+        "name": "quarter",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Utilisation quarter, 1 to 4."
+      },
+      {
+        "name": "quarter_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First day of the record's quarter."
+      },
+      {
+        "name": "utilization_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FFSU (fee for service) or MCOU (managed care)."
+      },
+      {
+        "name": "suppressed",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when CMS suppressed the counts because they are under 11; the counts are then null."
+      },
+      {
+        "name": "units_reimbursed",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "Units reimbursed in the quarter; null when suppressed."
+      },
+      {
+        "name": "number_of_prescriptions",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Prescriptions reimbursed in the quarter; null when suppressed."
+      },
+      {
+        "name": "total_amount_reimbursed",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "Total amount reimbursed, in US dollars; null when suppressed."
+      },
+      {
+        "name": "medicaid_amount_reimbursed",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "Amount Medicaid reimbursed, in US dollars; null when suppressed."
+      },
+      {
+        "name": "non_medicaid_amount_reimbursed",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "Amount reimbursed by other payers, in US dollars; null when suppressed."
+      },
+      {
+        "name": "product_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product name as the Medicaid utilisation file gives it."
+      },
+      {
+        "name": "source_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot the utilisation row was loaded from."
+      }
+    ]
+  },
+  "fact_nadac_price": {
+    "description": "NADAC per unit per ndc11 per effective date (latest as-of date wins).",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "effective_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the NADAC rate took effect."
+      },
+      {
+        "name": "nadac_per_unit",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "National average drug acquisition cost per pricing unit, in US dollars."
+      },
+      {
+        "name": "pricing_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Unit the NADAC is priced per: EA, ML or GM."
+      },
+      {
+        "name": "pharmacy_type_indicator",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "C/I for chain and independent pharmacies."
+      },
+      {
+        "name": "otc",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for over-the-counter drugs."
+      },
+      {
+        "name": "explanation_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "CMS codes explaining how the NADAC rate was set."
+      },
+      {
+        "name": "classification_for_rate_setting",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "G (generic), B (brand) or B-ANDA, as used to set the rate."
+      },
+      {
+        "name": "as_of_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the latest weekly NADAC file that carried this rate."
+      },
+      {
+        "name": "ndc_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Drug name, strength and dosage form as CMS describes the NDC."
+      }
+    ]
+  },
+  "fact_package_change": {
+    "description": "New, discontinued, excluded, reactivated and removed packages; labeler renames; class and RxCUI changes.",
+    "fields": [
+      {
+        "name": "change_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date the change was first observed."
+      },
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package affected, for package and RxCUI changes."
+      },
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product affected, for package and class changes."
+      },
+      {
+        "name": "labeler_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler affected, for renames."
+      },
+      {
+        "name": "change_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "new, discontinued, excluded, reactivated, status_changed, package_changed, removed, labeler_renamed, class_added, class_removed, rxcui_added or rxcui_removed."
+      },
+      {
+        "name": "from_value",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Value before the change, where there was one."
+      },
+      {
+        "name": "to_value",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Value after the change, where there is one."
+      }
+    ]
+  },
+  "fact_package_snapshot": {
+    "description": "One row per package per weekly snapshot, with as-of keys and the NADAC price in effect.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      },
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "package_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the package version (dim_package)."
+      },
+      {
+        "name": "product_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the product version (dim_product)."
+      },
+      {
+        "name": "labeler_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key of the labeler version (dim_labeler)."
+      },
+      {
+        "name": "directory_status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Directory status at the snapshot."
+      },
+      {
+        "name": "nadac_per_unit",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "NADAC in effect on the snapshot date, in US dollars per pricing unit."
+      },
+      {
+        "name": "nadac_pricing_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Unit the NADAC in effect is priced per."
+      },
+      {
+        "name": "nadac_effective_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Effective date of the NADAC in effect."
+      }
+    ]
+  },
+  "ndc_wide": {
+    "description": "One current row per package with product, labeler, substances, classes, RxCUIs, HCPCS and NADAC flattened.",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "ndc11_hyphenated",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ndc11 with hyphens, 5-4-2."
+      },
+      {
+        "name": "ndc_as_delivered",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NDC exactly as the source delivered it, hyphens included."
+      },
+      {
+        "name": "ndc_layout",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Segment layout of the delivered NDC: 4-4-2, 5-3-2, 5-4-1, 5-4-2 or 6-4-2."
+      },
+      {
+        "name": "ndc12",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "12-digit 6-4-2 form, which also fits six-digit labeler codes."
+      },
+      {
+        "name": "directory_status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "listed if in the FDA NDC Directory, excluded_ plus FDA's exclusion flag if in its excluded files, absent if known only from NSDE."
+      },
+      {
+        "name": "package_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package description, for example 30 TABLET in 1 BOTTLE."
+      },
+      {
+        "name": "marketing_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing started."
+      },
+      {
+        "name": "marketing_end_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date marketing ended or will end; null while marketed."
+      },
+      {
+        "name": "nsde_billing_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Billing unit for the package from NSDE: EA, ML or GM."
+      },
+      {
+        "name": "ndc_product11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Product NDC in 9-digit 5-4 form, no hyphens: the first nine digits of ndc11."
+      },
+      {
+        "name": "proprietary_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Proprietary (brand or trade) name."
+      },
+      {
+        "name": "nonproprietary_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Nonproprietary (generic or established) name."
+      },
+      {
+        "name": "dosage_form",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Dosage form, for example TABLET."
+      },
+      {
+        "name": "route_names",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Routes of administration, separated by '; '."
+      },
+      {
+        "name": "marketing_category",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Marketing category, for example NDA, ANDA, BLA or OTC MONOGRAPH."
+      },
+      {
+        "name": "application_number",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "FDA application number or monograph citation."
+      },
+      {
+        "name": "dea_schedule",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "DEA controlled-substance schedule, CI to CV; null when not scheduled."
+      },
+      {
+        "name": "labeler_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Labeler segment of the NDC, zero-padded to five digits."
+      },
+      {
+        "name": "labeler_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Current labeler name for the labeler code."
+      },
+      {
+        "name": "substances",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Current active substances with strength and unit, in FDA's order, separated by '; '."
+      },
+      {
+        "name": "pharm_classes_epc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Current FDA established pharmacologic classes (EPC), separated by '; '."
+      },
+      {
+        "name": "rxcuis",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Current RxNorm concepts mapped to the package, separated by '; '."
+      },
+      {
+        "name": "rxnorm_names",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm names of those concepts, in the same order, separated by '; '."
+      },
+      {
+        "name": "hcpcs_codes",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Current HCPCS Level II codes mapped to the package, separated by '; '."
+      },
+      {
+        "name": "nadac_per_unit",
+        "type": "NUMERIC",
+        "mode": "NULLABLE",
+        "description": "Latest NADAC for the package, in US dollars per pricing unit."
+      },
+      {
+        "name": "nadac_pricing_unit",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Unit the latest NADAC is priced per."
+      },
+      {
+        "name": "nadac_effective_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Effective date of the latest NADAC."
+      }
+    ]
+  }
+}

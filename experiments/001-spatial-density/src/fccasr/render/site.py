@@ -92,8 +92,13 @@ def split_beams(beams: dict, towers: dict) -> tuple[dict, dict[str, dict], dict[
     return index, tiles, site_tiles
 
 
-def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None) -> list[Path]:
-    """``canonical`` is the page's public address, for search engines; omit it for local use."""
+def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
+               grids: dict | None = None) -> list[Path]:
+    """``canonical`` is the page's public address, for search engines; omit it for local use.
+
+    ``grids`` is the density grid layer from ``fccasr density`` (``grids.json``); without it the
+    page offers no grid layer, and any grids.json left from an earlier render is removed.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -127,6 +132,11 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
         dump(bdir / "s" / f"{key}.json", tile)
         written.append(bdir / "s" / f"{key}.json")
     (out_dir / "beams.json").unlink(missing_ok=True)  # the old single file, from an earlier render
+    if grids is None:
+        (out_dir / "grids.json").unlink(missing_ok=True)  # left from an earlier render
+    else:
+        dump(out_dir / "grids.json", grids)
+        written.append(out_dir / "grids.json")
     return written
 
 

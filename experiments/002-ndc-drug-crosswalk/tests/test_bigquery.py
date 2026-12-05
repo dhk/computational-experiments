@@ -2,16 +2,88 @@ from datetime import date
 from pathlib import Path
 
 import pyarrow as pa
+import pytest
 
 from ndcx import bigquery
 
 DDL_DIR = Path(__file__).resolve().parents[1] / "bigquery" / "ddl"
+SCHEMA_DIR = Path(__file__).resolve().parents[1] / "bigquery" / "schemas"
 
 
-def test_checked_in_ddl_matches_pipeline_output():
-    rendered = bigquery.render_ddl("computational-experiments")
+@pytest.fixture(scope="module")
+def schemas():
+    return bigquery.sample_schemas()
+
+
+def test_checked_in_ddl_matches_pipeline_output(schemas):
+    rendered = bigquery.render_ddl("computational-experiments", schemas)
     for layer, sql in rendered.items():
         assert (DDL_DIR / f"{layer}.sql").read_text() == sql, f"run `uv run ndcx ddl` ({layer})"
+
+
+def test_checked_in_definitions_match_pipeline_output(schemas):
+    for layer, text in bigquery.render_definitions(schemas).items():
+        assert (SCHEMA_DIR / f"{layer}.json").read_text() == text, f"run `uv run ndcx ddl` ({layer})"
+
+
+def test_every_column_has_a_description(schemas):
+    missing = [f"{layer}.{t}.{f.name}" for layer, tables in schemas.items() for t, s in tables.items()
+               for f in s if not bigquery.describe(layer, t, f.name)]
+    assert not missing, missing
+    defs = bigquery.load_definitions(SCHEMA_DIR)
+    assert all(len(f["description"]) <= 1024 for d in defs.values() for t in d.values() for f in t["fields"])
+
+
+def _live(fields, description="old"):
+    return {"description": description, "schema": {"fields": fields}}
+
+
+WANT = {"description": "Packages.", "fields": [
+    {"name": "ndc11", "type": "STRING", "mode": "NULLABLE", "description": "Package NDC."},
+    {"name": "price", "type": "NUMERIC", "mode": "NULLABLE", "description": "Price."},
+]}
+
+
+def test_delta_is_empty_when_bigquery_matches_the_definition():
+    live = _live([dict(f) for f in WANT["fields"]], description="Packages.")
+    assert bigquery.table_delta(WANT, live) == {}
+
+
+def test_delta_adds_and_describes_but_never_drops_or_retypes():
+    live = _live([{"name": "ndc11", "type": "STRING", "mode": "NULLABLE"},
+                  {"name": "legacy", "type": "INTEGER", "mode": "NULLABLE", "description": "x"}])
+    delta = bigquery.table_delta(WANT, live)
+    assert delta == {"add": ["price"], "describe": ["ndc11"], "unexpected": ["legacy"], "table_description": True}
+    merged = bigquery.merged_schema(WANT, live)
+    assert [f["name"] for f in merged] == ["ndc11", "legacy", "price"]  # live order kept, nothing dropped
+    assert merged[0]["description"] == "Package NDC." and merged[1]["description"] == "x"
+    retyped = _live([{"name": "ndc11", "type": "INTEGER", "mode": "NULLABLE", "description": "Package NDC."},
+                     dict(WANT["fields"][1])], description="Packages.")
+    assert bigquery.table_delta(WANT, retyped) == {"retype": ["ndc11: INTEGER -> STRING"]}
+    assert bigquery.table_delta(WANT, None) == {"create": True}
+
+
+def test_sync_reads_bigquery_and_prints_only_the_differences(capsys):
+    defs = bigquery.load_definitions(SCHEMA_DIR)
+
+    def show(project, dataset, table):
+        layer = {v: k for k, v in bigquery.DATASETS.items()}[dataset]
+        want = defs[layer][table]
+        if table == "dim_date":
+            return None  # missing: created from the DDL
+        if table == "dim_labeler":  # loaded with --replace: descriptions gone
+            return _live([{k: v for k, v in f.items() if k != "description"} for f in want["fields"]],
+                         want["description"])
+        return _live([dict(f) for f in want["fields"]], want["description"])
+
+    report = bigquery.sync(SCHEMA_DIR, DDL_DIR, execute=False, show=show)
+    assert set(report) == {"ndc.dim_date", "ndc.dim_labeler"}
+    assert report["ndc.dim_date"] == {"create": True}
+    assert set(report["ndc.dim_labeler"]) == {"describe"}
+    out = capsys.readouterr().out
+    assert "update computational-experiments:ndc.dim_labeler" in out
+    assert "gold.sql" in out and "bronze.sql" not in out
+    assert " mk " not in out and "GRANT" not in out
 
 
 def test_type_mapping():

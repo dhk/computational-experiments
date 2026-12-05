@@ -30,3 +30,14 @@ def test_summary_lists_column_surprises(built):
     assert first["bronze"]["cms_sdud"]["rows"] == 4
     assert second["bronze"]["cms_sdud"] == "absent"
     assert second["gold_rows"]["ndc_wide"] > 0
+
+
+def test_cms_asp_layout_reads_cleanly(built, q):
+    s = _summary(built, sample.SNAPSHOTS[0])
+    for table in ("cms_asp_payment_limit", "cms_asp_ndc_hcpcs"):
+        assert "unexpected_columns" not in s["bronze"][table], s["bronze"][table]
+        assert "missing_columns" not in s["bronze"][table], s["bronze"][table]
+    assert s["bronze"]["cms_asp_payment_limit"]["rows"] == 3  # the row of bare commas is not a row
+    assert q("select hcpcs_code, co_insurance_percentage::varchar from "
+             "'$root/silver/asp_payment_limit/2026-11-22/data.parquet' order by 1") == [
+        ("J9990", "20.000"), ("Q9990", "20.000")]

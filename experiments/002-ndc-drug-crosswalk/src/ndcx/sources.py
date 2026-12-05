@@ -115,7 +115,9 @@ SOURCES: tuple[Source, ...] = (
     Source("fda_nsde", "fda_nsde", "nsde*.csv", _cols("""
         item_code ndc11 proprietary_name product_type marketing_category application_number_or_citation
         dosage_form marketing_start_date marketing_end_date billing_unit inactivation_date reactivation_date
-        """), anchors=("ndc11",), aliases={"application_number": "application_number_or_citation"}),
+        """), anchors=("ndc11",), aliases={"application_number": "application_number_or_citation",
+                                     # FDA's header since at least 2026: "Application Number or Monograph ID"
+                                     "application_number_or_monograph_id": "application_number_or_citation"}),
     Source("rxnorm_rxnconso", "rxnorm", RXNORM_ZIP, RXNCONSO, "|", r"(?i)(.*/)?rxnconso\.rrf",
            header=False, trailing_delimiter=True,
            acquire_url="https://download.nlm.nih.gov/rxnorm/RxNorm_full_prescribe_current.zip"),
@@ -129,10 +131,12 @@ SOURCES: tuple[Source, ...] = (
         corresponding_generic_drug_effective_date as_of_date
         """), anchors=("nadac_per_unit",), multi=True),
     Source("cms_asp_payment_limit", "cms_asp", "asp_payment_limit*.csv", _cols("""
-        hcpcs_code short_description hcpcs_code_dosage payment_limit vaccine_awp_pct vaccine_limit
-        blood_awp_pct blood_limit clotting_factor notes
+        hcpcs_code short_description hcpcs_code_dosage payment_limit co_insurance_percentage vaccine_awp_pct
+        vaccine_limit blood_awp_pct blood_limit clotting_factor notes
         """), anchors=("payment_limit",),
-           aliases={"hcpcs": "hcpcs_code", "hcpcs_dosage": "hcpcs_code_dosage", "dosage": "hcpcs_code_dosage"}),
+           aliases={"hcpcs": "hcpcs_code", "hcpcs_dosage": "hcpcs_code_dosage", "dosage": "hcpcs_code_dosage",
+                    "vaccine_awp": "vaccine_awp_pct", "blood_awp": "blood_awp_pct",
+                    "coinsurance_percentage": "co_insurance_percentage"}),
     Source("cms_asp_ndc_hcpcs", "cms_asp", "asp_ndc_hcpcs*.csv", _cols("""
         hcpcs_code short_description labeler_name drug_name ndc hcpcs_dosage pkg_size pkg_qty
         billunits billunitspkg
