@@ -55,6 +55,20 @@ GitHub governs implementation and review. Google Drive may hold working research
 
 Retain the repository-template conventions where applicable: a living `HANDOFF.md` for current execution context, dated immutable snapshots in `docs/snapshots/`, and design rationale in `docs/design/`. Follow existing repository guidance in `CLAUDE.md` or `AGENTS.md` where present.
 
+## Working on lobster with Claude Code
+
+Pipelines run on lobster, where the data, `uv` and the Google Cloud sign-in live. Run one Claude Code session per experiment, each in its own worktree; [`CLAUDE.md`](CLAUDE.md) holds the rules every session follows (folders, `--data` paths, one heavy job at a time, the steps that wait for the owner's yes), and each experiment folder adds its own.
+
+Start a session for one experiment by opening Claude Code in that experiment's folder, so both files load:
+
+```bash
+cd /home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk && claude
+```
+
+Swap in the worktree and folder from the table in `CLAUDE.md` for other experiments. Inside the session, `/remote-control` lets the session be reached and watched from the Claude apps.
+
+`scripts/ce-run` runs a command, waits for a shared lock if it is marked `--heavy`, and appends a line to a run log every worktree shares, so any session can tell what has already run for a snapshot.
+
 ## Current status
 
 Research charter initialized. No experiment implementation or benchmark results yet.
