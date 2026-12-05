@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_at` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_co` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_ec` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_en` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_hs` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_ra` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -214,7 +214,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_re` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_rs` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -257,7 +257,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.app_sc` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.det_de` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -317,7 +317,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.det_dp` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.det_dr` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -366,7 +366,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_co` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -404,7 +404,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_en` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -424,7 +424,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_hs` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -486,7 +486,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_ra` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -508,7 +508,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_re` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date
@@ -529,7 +529,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_asr_bronze.reg_sc` (
   `_source_member` STRING,
   `_source_sha256` STRING,
   `_line_number` INT64,
-  `_field_count` INT64,
+  `_source_field_count` INT64,
   `_extra_fields` STRING
 )
 PARTITION BY snapshot_date

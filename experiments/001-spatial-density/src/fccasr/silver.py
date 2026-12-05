@@ -108,7 +108,7 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         # A record with more fields than its layout has a stray separator, so its
         # values are shifted: in a record with contact details, a phone or email
         # could land in a published column. Such records are dropped from silver.
-        guard = (f"where _field_count <= {len(layout)}" if rt in BRONZE_ONLY else "")
+        guard = (f"where _source_field_count <= {len(layout)}" if rt in BRONZE_ONLY else "")
         con.sql(f"create or replace temp view raw_{tname} as "
                 f"select * from read_parquet('{src}') {guard}")
         select = ", ".join(f"{typed_expr(f)} as {f.name}" for f in silver_layout(rt))
@@ -129,10 +129,10 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
             rejects.append(f"""
                 select '{tname}' as source_table, snapshot_date, _line_number,
                        {usi} as unique_system_identifier, '*' as column_name,
-                       cast(_field_count as varchar) as raw_value,
+                       cast(_source_field_count as varchar) as raw_value,
                        'too many fields; record kept only in bronze' as reason
                 from read_parquet('{src}')
-                where _field_count > {len(layout)}
+                where _source_field_count > {len(layout)}
             """)
         for f in silver_layout(rt):
             if f.kind == "string":
