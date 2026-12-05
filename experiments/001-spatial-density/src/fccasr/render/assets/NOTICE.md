@@ -21,3 +21,8 @@ The viewer loads [deck.gl](https://deck.gl) 9.4.1 (MIT) and
 
 The page is styled with the [DHK design system](https://www.dhk.io/design-system.md) 2.0.1 and loads
 [DM Mono](https://fonts.google.com/specimen/DM+Mono) (SIL Open Font License 1.1) from Google Fonts.
+
+The optional background map, off by default, loads tiles at run time from
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors, ODbL) or
+[USGS The National Map](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)
+shaded relief (public domain). See `docs/basemaps.md`.
