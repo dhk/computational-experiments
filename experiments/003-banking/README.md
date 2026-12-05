@@ -8,7 +8,7 @@ Phase 1 pipeline built and tested on synthetic data only. No real NIC file has b
 
 - [x] Source, licence and schema proposal: [`docs/design/001-banking-public-dataset.md`](docs/design/001-banking-public-dataset.md)
 - [x] Phase 1 pipeline (register, bronze, silver, gold) on synthetic data, with tests
-- [ ] Owner's decisions on licence, scope, project and dataset names, and when silver and gold go public
+- [x] Owner's decisions on licence, scope, project and dataset names, and when silver and gold go public (2026-12-04)
 - [ ] First real load from hand-saved NIC files, and checks (including the top-holder comparison with FDIC)
 - [ ] Phase 1b: FDIC institutions and history
 - [ ] Dashboard demos
@@ -40,4 +40,4 @@ The same conventions as [Experiment 001](../001-spatial-density/): medallion lay
 
 ## Licence
 
-Code: [MIT](LICENSE). Data licence to be decided; see the design note.
+Code: [MIT](LICENSE). Data: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) on the derived tables, crediting the Federal Reserve/FFIEC and FDIC.

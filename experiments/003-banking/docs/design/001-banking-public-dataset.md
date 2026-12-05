@@ -3,7 +3,7 @@
 - **Experiment:** 003, public banking dataset. No Research Ledger entry yet (see *Decisions*).
 - **Request UUID:** `e4beb777-e698-4e3d-9741-4403647e72e4`
 - **Date:** 2026-12-05
-- **Status:** proposal for the owner's review, with a phase 1 pipeline that runs on synthetic data. No Google Cloud resource has been created, nothing has been loaded, and nothing is public.
+- **Status:** decisions taken (see the end of this note); phase 1 pipeline runs on synthetic data. No Google Cloud resource has been created, nothing has been loaded, and nothing is public.
 
 ## Question
 
@@ -137,14 +137,16 @@ NIC zips (saved by hand) ──register──▶ raw/<date>/ + manifest.json
 3. Mergers and failures per year from `fact_structure_event`, with failure waves (1980s–90s, 2008–12, 2023) visible if NIC's history goes back that far.
 4. A bank's ownership timeline: every top-tier holder it has had, with dates.
 
-## Decisions for the owner
+## Decisions
 
-1. **Licence.** Recommend CC BY 4.0 on derived tables, crediting the Federal Reserve/FFIEC and FDIC, as Experiment 001 decided.
-2. **Phase 1 scope.** Recommend NIC only (entities, ownership, top holder, events), with FDIC as phase 1b.
-3. **Project and dataset names.** Recommend project `computational-experiments`, datasets `banking_bronze`, `banking_silver`, `banking`.
-4. **When silver and gold go public.** Recommend the same rule as Experiment 001: after the first real load checks out (row counts against the andenick guide's figures, rejects reviewed, top holders spot-checked against FDIC's `RSSDHCR`).
-5. **Street addresses.** Recommend publishing street lines only for banks and branches, as built.
-6. **Research Ledger.** Experiment 002 left this open too. Recommend no ledger entry unless the owner wants a research question attached; this is a data build, not a hypothesis test.
+The owner accepted all six recommendations on 2026-12-04.
+
+1. **Licence.** CC BY 4.0 on derived tables, crediting the Federal Reserve/FFIEC and FDIC, as Experiment 001 decided.
+2. **Phase 1 scope.** NIC only (entities, ownership, top holder, events), with FDIC as phase 1b.
+3. **Project and dataset names.** Project `computational-experiments`, datasets `banking_bronze`, `banking_silver`, `banking`.
+4. **When silver and gold go public.** The same rule as Experiment 001: after the first real load checks out (row counts against the andenick guide's figures, rejects reviewed, top holders spot-checked against FDIC's `RSSDHCR`). Creating the datasets, loading them and granting public read each still wait for the owner's go-ahead at the time.
+5. **Street addresses.** Street lines published only for banks and branches, as built.
+6. **Research Ledger.** No ledger entry for now; this is a data build, not a hypothesis test.
 
 ## What this note did not verify
 
