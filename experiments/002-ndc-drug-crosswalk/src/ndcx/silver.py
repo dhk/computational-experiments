@@ -40,7 +40,7 @@ _MACROS = """
 create or replace macro pstr(s) as nullif(trim(s), '');
 create or replace macro pdate(s) as cast(try_strptime(nullif(trim(s), ''),
     ['%Y%m%d', '%Y-%m-%d', '%m/%d/%Y', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S',
-     '%Y-%m-%dT%H:%M:%S.%f']) as date);
+     '%Y-%m-%dT%H:%M:%S.%f', '%m/%d/%Y %I:%M:%S %p']) as date);
 create or replace macro pnum(s) as try_cast(replace(replace(nullif(trim(s), ''), ',', ''), '$', '') as double);
 create or replace macro pdec(s) as try_cast(replace(replace(nullif(trim(s), ''), ',', ''), '$', '') as decimal(18, 5));
 create or replace macro pbool(s) as case
