@@ -22,7 +22,7 @@ These must be merged into `main` first (state when this was written):
 |---|---|---|
 | #62 | decoded azimuth columns | PR 75, merged (14ca175) |
 | #63 | guard the BigQuery map views | PR 77, open (2b8d1e6) |
-| #65, #67 | Hugging Face stager and card on main | PR 76, draft |
+| #65, #67 | Hugging Face stager (`hf-stage`) and card on main | PR 76, open (5b5e8b3) |
 | #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, open (5fcd34c) |
 | #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, open (4d414ac) |
 | #66 | release manifest and parity gate | not yet open |
@@ -277,24 +277,38 @@ uv run fccasr --data "$D" publish --execute
 
 ## 9. Hugging Face: restage
 
-`stage_gold.py` (from PR 76) copies the ten gold files and writes the card. It
-refuses to stage if gold could expose a person. It uploads nothing.
+`fccasr hf-stage` (PR 76) replaces `stage_gold.py`. It copies the gold files into
+`data/asr/` and `data/uls/` and writes the card. It leaves out any table with no
+rows (#65): `fact_registration_change` is empty, and BigQuery keeps it with its
+schema. It refuses to stage if gold could expose a person. It uploads nothing.
+
+PR 76 also shares the card's text with the BigQuery descriptions. So `datasets`,
+`describe --layers gold` and `uls-describe --layers gold` must have run after the
+ULS rebuild and before staging. Steps 6 and 7 already did this, with no rerun
+needed:
+- `datasets` dry run (step 6), then `--execute` (step 7);
+- `describe --layers bronze,silver,gold` dry run, then `--execute`, which includes gold;
+- `uls-describe --layers bronze,silver,gold`, run inside `publish-uls.sh --include-public`
+  dry run, then `--execute`. That covers gold and PR 79's height descriptions in all
+  three layers.
+
+If PR 76 or PR 79 changed after step 7 ran, run those three again, dry run first,
+before staging.
 
 ```bash
 export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 export STAGE=/home/dhk/data/hf-stage/$(date -u +%Y%m%dT%H%MZ)
-uv run python huggingface/stage_gold.py --data "$D" --out "$STAGE" \
-  --repo davehk/fcc-wireless-towers-and-links
+uv run fccasr --data "$D" hf-stage --out "$STAGE" --repo davehk/fcc-wireless-towers-and-links
 uv run python checks/lockstep.py --parquet "$STAGE/data" --dataset fcc_wireless
 echo "staged in $STAGE"
 ```
 
-The lock-step line must say every staged table matches `fcc_wireless`.
+`hf-stage` prints each table's rows and size, and says which tables it left out and
+why. The lock-step line must say every staged table matches `fcc_wireless`.
 
-**PLACEHOLDER (#65):** if #65 drops the empty `fact_registration_change` from the
-Hugging Face release, it will not be staged. The `--delete "data/*"` in step 10 then
-removes the old copy from the repo.
+**PLACEHOLDER (#66):** `hf-stage --manifest <file>` ships the release manifest beside
+the card, once #66 writes one.
 
 ## 10. Hugging Face: upload, private
 
@@ -303,13 +317,13 @@ removes the old copy from the repo.
 ```bash
 export STAGE=/home/dhk/data/hf-stage/<the folder step 9 printed>
 uvx --from huggingface_hub hf upload davehk/fcc-wireless-towers-and-links "$STAGE" . \
-  --repo-type dataset --delete "data/*" \
+  --repo-type dataset --delete "data/**" \
   --commit-message "Gold, ASR and ULS snapshot 2026-11-29: launch rebuild"
 ```
 
-`--delete "data/*"` removes repo files under `data/` that are not in the staging
-folder, so a table dropped from the release does not linger. Files being uploaded
-are kept. The command prints the new commit.
+`--delete "data/**"` removes repo files under `data/` that are not in the staging
+folder, so the empty `fact_registration_change.parquet` from the first upload goes.
+Files being uploaded are kept. The command prints the new commit.
 
 ## 11. Hugging Face: move the snapshot tag
 
@@ -338,7 +352,7 @@ This downloads the tagged revision and compares its Parquet row counts with
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 export CHECK=/home/dhk/data/hf-check/$(date -u +%Y%m%dT%H%MZ)
 uvx --from huggingface_hub hf download davehk/fcc-wireless-towers-and-links \
-  --repo-type dataset --revision snapshot-2026-11-29 --include "data/*" --local-dir "$CHECK"
+  --repo-type dataset --revision snapshot-2026-11-29 --include "data/**" --local-dir "$CHECK"
 uv run python checks/lockstep.py --parquet "$CHECK/data" --dataset fcc_wireless
 uv run --with huggingface_hub python -c "from huggingface_hub import HfApi; \
 i = HfApi().dataset_info('davehk/fcc-wireless-towers-and-links', revision='snapshot-2026-11-29'); \
