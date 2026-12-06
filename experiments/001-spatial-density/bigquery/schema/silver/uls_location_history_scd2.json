@@ -27,13 +27,13 @@
     "name": "latitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal latitude from the filed degrees, minutes and seconds (south negative)."
+    "description": "Signed decimal latitude from the filed degrees, minutes and seconds (south negative). Kept as filed even outside -90 to 90; such rows are listed in uls_rejects and nulled in gold."
   },
   {
     "name": "longitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal longitude from the filed degrees, minutes and seconds (west negative)."
+    "description": "Signed decimal longitude from the filed degrees, minutes and seconds (west negative). Kept as filed even outside -180 to 180; such rows are listed in uls_rejects and nulled in gold."
   },
   {
     "name": "asr_registration_number",

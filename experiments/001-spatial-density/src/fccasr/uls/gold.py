@@ -15,6 +15,13 @@ the ASR gold tables (``<data>/gold``) when they exist:
 * ``uls_fact_microwave_path``: one row per path per snapshot with both
   endpoints, their structure keys, length and bearing.
 
+Filed values stay as filed, with two exceptions and some flags. A coordinate
+outside -90/90 or -180/180, or not finite, is nulled with everything computed from
+it, and ``coordinate_status`` says why (issue #61; silver keeps the filed value
+and ``uls_rejects`` logs it). Odd frequency ranges, heights and licence dates are
+kept and flagged: ``frequency_range_valid``, ``height_suspect`` and
+``licence_dates_inconsistent`` (issue #69).
+
 Nothing here models coverage. Azimuth and beamwidth say which way an antenna
 points and how wide its main lobe is, as filed; they do not say how far a
 signal reaches.
@@ -25,7 +32,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import duck
-from .silver import ANTENNA, LICENCE, LOCATION, PATH, history_path
+from .silver import ANTENNA, LICENCE, LOCATION, PATH, coordinate_status_sql, history_path
 
 GOLD_TABLES = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
                "uls_fact_microwave_path")
@@ -63,6 +70,40 @@ def azimuth_code_sql(az: str = "azimuth", bw: str = "beamwidth") -> str:
 def azimuth_deg_sql(az: str = "azimuth", bw: str = "beamwidth") -> str:
     return (f"case when {az} = 360 and {bw} > 0 and {bw} < 360 then cast(0 as {AZIMUTH_TYPE}) "
             f"when {az} >= 0 and {az} < 360 then {az} end")
+
+
+# Anomaly flags (issue #69). None of these patterns is a documented FCC code, so
+# the filed values stay as they are and a flag says "check this row".
+# Frequencies: a range is not usable when either end is zero or negative (most
+# likely "not entered", though no FCC source says so) or the minimum is above the
+# maximum. Heights: Form 601 asks for metres; a negative height or one above
+# HEIGHT_SUSPECT_MAX_M is suspect. The band is provisional. Licence dates: a grant
+# later than the snapshot that first showed it, or an expiry or cancellation before
+# the grant. Cancellation during processing can make the last two legitimate.
+HEIGHT_SUSPECT_MAX_M = 1000
+HEIGHT_COLUMNS = ("height_to_tip", "height_to_center_raat")
+
+
+def frequency_range_valid_sql(lo: str = "frequency_min_mhz", hi: str = "frequency_max_mhz") -> str:
+    """False when an end is zero, negative or missing, or min > max; null when no frequency was filed."""
+    return (f"case when {lo} is null and {hi} is null then null "
+            f"when coalesce({lo}, 0) <= 0 or coalesce({hi}, 0) <= 0 or {lo} > {hi} then false "
+            f"else true end")
+
+
+def height_suspect_sql(cols=HEIGHT_COLUMNS) -> str:
+    """True when any filed height is negative or above the band; null when none was filed."""
+    bad = " or ".join(f"{c} < 0 or {c} > {HEIGHT_SUSPECT_MAX_M}" for c in cols)
+    none = " and ".join(f"{c} is null" for c in cols)
+    return f"case when {none} then null when {bad} then true else false end"
+
+
+def licence_dates_inconsistent_sql(t: str = "") -> str:
+    """True for a grant after the snapshot that first showed it (``valid_from``), or an expiry or
+    cancellation before the grant. ``t`` is an optional table alias such as ``h.``."""
+    return (f"(coalesce({t}grant_date > {t}valid_from, false) "
+            f"or coalesce({t}expired_date < {t}grant_date, false) "
+            f"or coalesce({t}cancellation_date < {t}grant_date, false))")
 
 
 CONFIRMED_M = 150
@@ -129,6 +170,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                '{ULS_RECORD_URL}' || h.unique_system_identifier::varchar as uls_record_url,
                h.source_family, g.service_group, h.radio_service_code, h.license_status,
                h.grant_date, h.expired_date, h.cancellation_date, h.effective_date, h.last_action_date,
+               {licence_dates_inconsistent_sql('h.')} as licence_dates_inconsistent,
                h.licensee_name, h.licensee_frn, h.licensee_applicant_type_code,
                h.valid_from, h.valid_to, h.is_current
         from uls_licence_h h left join service_groups g using (source_family)
@@ -136,13 +178,21 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
     """)
     con.sql(f"""
         create temp table uls_bridge_structure_location as
-        with lo as (
+        with filed as (
             select snapshot_date, unique_system_identifier, location_number, call_sign, source_family,
-                   asr_registration_number, latitude, longitude
+                   asr_registration_number, latitude, longitude,
+                   {coordinate_status_sql()} as coordinate_status
             from uls_lo
             where unique_system_identifier is not null and location_number is not null
             qualify row_number() over (partition by snapshot_date, unique_system_identifier, location_number
                                        order by source_family, _line_number) = 1
+        ),
+        -- A coordinate that is not a location is nulled here, before the ASR match,
+        -- distance and every fact that reads it (issue #61). Silver keeps it as filed.
+        lo as (
+            select * replace (case when coordinate_status = 'valid' then latitude end as latitude,
+                              case when coordinate_status = 'valid' then longitude end as longitude)
+            from filed
         ),
         -- ASR position nearest in time: the latest ASR snapshot on or before the
         -- ULS snapshot, else the earliest after it.
@@ -158,7 +208,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
         select lo.snapshot_date, cast(strftime(lo.snapshot_date, '%Y%m%d') as integer) as snapshot_date_key,
                lo.unique_system_identifier, lo.location_number, lo.call_sign, lo.source_family,
                lo.asr_registration_number, d.structure_sk,
-               lo.latitude, lo.longitude, pos.asr_latitude, pos.asr_longitude,
+               lo.latitude, lo.longitude, lo.coordinate_status, pos.asr_latitude, pos.asr_longitude,
                round({_haversine('lo.latitude', 'lo.longitude', 'pos.asr_latitude', 'pos.asr_longitude')}, 1)
                    as distance_m,
                case when lo.asr_registration_number is null then 'no_asr_number'
@@ -205,7 +255,8 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                  'and a.location_number = s.location_number and a.antenna_number = s.antenna_number'))
     _then(con, "_an", "uls_bridge_structure_location b",
           "b.structure_sk as _structure_sk, b.asr_registration_number as _asr_registration_number, "
-          "b.match_quality as _match_quality, b.latitude as _latitude, b.longitude as _longitude",
+          "b.match_quality as _match_quality, b.latitude as _latitude, b.longitude as _longitude, "
+          "b.coordinate_status as _coordinate_status",
           "b.snapshot_date = s.snapshot_date and b.unique_system_identifier = s.unique_system_identifier "
           "and b.location_number = s.location_number")
     _then(con, "_an", "uls_dim_licence l",
@@ -221,10 +272,14 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                s._antenna_sk as antenna_sk, s._structure_sk as structure_sk,
                s._asr_registration_number as asr_registration_number, s._match_quality as match_quality,
                s._latitude as latitude, s._longitude as longitude,
+               coalesce(s._coordinate_status, 'missing') as coordinate_status,
                s.antenna_type_code, s.azimuth, {azimuth_code_sql('s.azimuth', 's.beamwidth')} as azimuth_code,
                {azimuth_deg_sql('s.azimuth', 's.beamwidth')} as azimuth_deg, s.beamwidth, s.tilt, s.gain, s.height_to_tip,
-               s.height_to_center_raat, s.polarization_code, s.path_number,
-               s.frequency_min_mhz, s.frequency_max_mhz, coalesce(s.frequency_count, 0) as frequency_count,
+               s.height_to_center_raat, {height_suspect_sql(tuple('s.' + c for c in HEIGHT_COLUMNS))} as height_suspect,
+               s.polarization_code, s.path_number,
+               s.frequency_min_mhz, s.frequency_max_mhz,
+               {frequency_range_valid_sql('s.frequency_min_mhz', 's.frequency_max_mhz')} as frequency_range_valid,
+               coalesce(s.frequency_count, 0) as frequency_count,
                greatest(s.maximum_erp, s.max_power_erp_w) as max_erp_w, s.max_eirp_dbm
         from _an s
         order by s.snapshot_date, s.unique_system_identifier, s.location_number, s.antenna_number
@@ -247,7 +302,8 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
     for end in ("transmit", "receiver"):
         _then(con, "_pa", "uls_bridge_structure_location b",
               f"b.structure_sk as _{end}_structure_sk, b.asr_registration_number as _{end}_asr, "
-              f"b.latitude as _{end}_latitude, b.longitude as _{end}_longitude",
+              f"b.latitude as _{end}_latitude, b.longitude as _{end}_longitude, "
+              f"b.coordinate_status as _{end}_coordinate_status",
               f"b.snapshot_date = s.snapshot_date and b.unique_system_identifier = s.unique_system_identifier "
               f"and b.location_number = s.{end}_location_number")
     _then(con, "_pa", "uls_fact_antenna_snapshot ant",
@@ -268,16 +324,19 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                    as transmit_registration_number,
                s._transmit_latitude as transmit_latitude,
                s._transmit_longitude as transmit_longitude,
+               coalesce(s._transmit_coordinate_status, 'missing') as transmit_coordinate_status,
                s._receiver_structure_sk as receiver_structure_sk,
                case when s._receiver_structure_sk is not null then s._receiver_asr end
                    as receiver_registration_number,
                s._receiver_latitude as receiver_latitude,
                s._receiver_longitude as receiver_longitude,
+               coalesce(s._receiver_coordinate_status, 'missing') as receiver_coordinate_status,
                round({_haversine('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')} / 1000, 3)
                    as length_km,
                {_bearing_deg('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')}
                    as bearing_deg,
-               s._frequency_min_mhz as frequency_min_mhz, s._frequency_max_mhz as frequency_max_mhz
+               s._frequency_min_mhz as frequency_min_mhz, s._frequency_max_mhz as frequency_max_mhz,
+               {frequency_range_valid_sql('s._frequency_min_mhz', 's._frequency_max_mhz')} as frequency_range_valid
         from _pa s
         order by s.snapshot_date, s.unique_system_identifier, s.path_number
     """)
