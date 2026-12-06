@@ -793,7 +793,7 @@ ULS values that failed to parse or a range check, per snapshot.
 
 ### uls_bridge_structure_location
 
-ULS locations per snapshot linked to the ASR structure they cite, with distance and match quality.
+Each ULS location in each snapshot, with the ASR structure it cites if that registration exists, the distance between the two sets of coordinates, and the match quality. Grain: one row per licence location per snapshot. Primary key: snapshot_date, unique_system_identifier, location_number. Join: structure_sk to dim_structure (left join; null where no ASR number is cited or it does not match). Join: (snapshot_date, unique_system_identifier, location_number) from the antenna fact.
 
 | Column | Type | Description |
 |---|---|---|
@@ -814,7 +814,7 @@ ULS locations per snapshot linked to the ASR structure they cite, with distance 
 
 ### uls_dim_licence
 
-ULS licence dimension (SCD Type 2); licensee names for organisations only.
+ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name for organisations only. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version).
 
 | Column | Type | Description |
 |---|---|---|
@@ -840,7 +840,7 @@ ULS licence dimension (SCD Type 2); licensee names for organisations only.
 
 ### uls_fact_antenna_snapshot
 
-One row per licensed antenna per snapshot: pointing, gain, height, frequency range and power. Nominal, not coverage.
+One row per licensed antenna per snapshot: pointing, gain, heights, frequency range and power, as filed. Nominal, not coverage. Grain: one row per licence location antenna per snapshot. Primary key: snapshot_date, unique_system_identifier, location_number, antenna_number. Join: licence_sk to uls_dim_licence; structure_sk to dim_structure (both left joins). Join: (snapshot_date, unique_system_identifier, location_number) to uls_bridge_structure_location (left join).
 
 | Column | Type | Description |
 |---|---|---|
@@ -879,7 +879,7 @@ One row per licensed antenna per snapshot: pointing, gain, height, frequency ran
 
 ### uls_fact_microwave_path
 
-One row per microwave path per snapshot with both ends, length and bearing.
+One row per microwave path per snapshot, with both ends, their structures, length and bearing. Grain: one row per licence path per snapshot. Primary key: snapshot_date, unique_system_identifier, path_number. Join: transmit_structure_sk and receiver_structure_sk to dim_structure (left joins). Join: licence_sk to uls_dim_licence.
 
 | Column | Type | Description |
 |---|---|---|

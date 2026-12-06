@@ -37,8 +37,14 @@ tower map at fccasr.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_` pr
 - `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
   (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
 - `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
-- Silver goes public only after DHK's row-count check. Hugging Face (gold first, repo
-  `dhk/fcc-asr-uls-gold`, CC BY 4.0) only after the rebuild checks pass and DHK says go.
+- Silver goes public only after DHK's row-count check. Hugging Face (gold only, repo
+  `davehk/fcc-wireless-towers-and-links`, CC BY 4.0): `uv run fccasr --data "$D" hf-stage
+  --out <empty folder> --repo davehk/fcc-wireless-towers-and-links` stages the files and card and
+  uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's.
+- Release prose lives in `bigquery/dataset.yml` and column text in `bigquery/columns.yml` and
+  `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
+  generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
+  `fccasr uls-ddl`.
 
 ## Rules for this data
 

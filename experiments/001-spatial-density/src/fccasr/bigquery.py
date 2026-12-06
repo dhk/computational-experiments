@@ -20,7 +20,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import columns
+from . import columns, release_text
 from .gold import GOLD_TABLES
 from .schema import all_tables
 
@@ -39,19 +39,12 @@ LEGACY_DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold
 PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private
 PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; queries bill the reader
 PUBLIC_ROLE = "roles/bigquery.dataViewer"
-LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
-CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal "
-          "Communications Commission Antenna Structure Registration and Universal Licensing System "
-          "public access files")
-_PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. The FCC source data is a "
-                "U.S. Government work in the public domain; the licence covers this derived dataset.")
 DATASET_DESCRIPTIONS = {
     "bronze": ("FCC ASR and ULS raw files, every record type and field as delivered (bronze). Private: "
                "includes owners' and licensees' contact details, which are not published."),
-    "silver": "FCC ASR and ULS typed tables (ULS tables prefixed uls_) and SCD Type 2 ownership and "
-              "status history (silver), without contact details." + _PUBLIC_NOTE,
-    "gold": "FCC towers and microwave links: ASR and ULS star schema (gold, ULS tables prefixed uls_), "
-            "without contact details." + _PUBLIC_NOTE,
+    # The public datasets carry the same text as the Hugging Face card (bigquery/dataset.yml).
+    "silver": release_text.dataset_description("silver"),
+    "gold": release_text.dataset_description("gold"),
 }
 SILVER_PER_SNAPSHOT = [t for t, _, _ in all_tables()] + ["registration", "rejects"]
 SILVER_CUMULATIVE = ["owner_history_scd2", "status_history_scd2"]
@@ -61,12 +54,6 @@ DESCRIPTIONS = {
     "rejects": "Values that failed to parse or failed a range check, per snapshot.",
     "owner_history_scd2": "Ownership history, SCD Type 2. valid_from/valid_to are observation dates; history_source marks backfilled rows.",
     "status_history_scd2": "Registration status history, SCD Type 2.",
-    "dim_date": "Calendar dimension.",
-    "dim_structure": "Current structure attributes (SCD Type 1).",
-    "dim_owner": "Ownership dimension (SCD Type 2), without contact details.",
-    "dim_status": "Status dimension (SCD Type 2) with code descriptions.",
-    "fact_registration_snapshot": "One row per registration per weekly snapshot: the point corpus as of each date.",
-    "fact_registration_change": "Inserts, deletes, relocations, status and owner changes between consecutive snapshots.",
 }
 
 
@@ -102,6 +89,8 @@ def _partition(layer: str, table: str, schema: pa.Schema) -> str:
 
 
 def table_description(layer: str, table: str) -> str:
+    if layer == "gold" and release_text.has_table(table):
+        return release_text.table_description(table)
     desc = DESCRIPTIONS.get(table)
     if desc is None:
         family, rt = table.split("_")
