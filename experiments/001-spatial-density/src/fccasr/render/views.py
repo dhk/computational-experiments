@@ -68,12 +68,12 @@ with a as (
   select * from `{project}.{dataset}.uls_fact_antenna_snapshot`
   where snapshot_date = (select max(snapshot_date) from `{project}.{dataset}.uls_fact_antenna_snapshot`)
     and license_status = 'A' and latitude is not null and longitude is not null
-    and azimuth is not null and beamwidth > 0 and beamwidth < 360
+    and azimuth_code = 'directional' and azimuth_deg is not null and beamwidth > 0 and beamwidth < 360
 ),
 pts as (
   select a.snapshot_date, a.unique_system_identifier, a.location_number, a.antenna_number, i,
          a.latitude * {rad} as lat1, a.longitude * {rad} as lon1, {km} / {r} as d,
-         (cast(a.azimuth as float64) - cast(a.beamwidth as float64) / 2
+         (cast(a.azimuth_deg as float64) - cast(a.beamwidth as float64) / 2
           + cast(a.beamwidth as float64) * i / {steps}) * {rad} as b
   from a, unnest(generate_array(0, {steps})) as i
 ),

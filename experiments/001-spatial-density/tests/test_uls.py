@@ -286,3 +286,50 @@ def test_history_written_with_an_older_key_is_refused(tmp_path):
     pq.write_table(pa.table({"unique_system_identifier": [1]}), old)
     with pytest.raises(ValueError, match="freq_seq_id"):
         scd2.merge_file(duckdb.connect(), silver.FREQUENCY, "s", old, LAST)
+
+
+@pytest.mark.parametrize("azimuth, beamwidth, code, deg", [
+    (0, 65, "directional", 0.0),
+    (359.9, 65, "directional", 359.9),
+    (360, 360, "omnidirectional", None),
+    (360, None, "omnidirectional", None),
+    (360, 65, "directional", 0.0),       # a real sector filed as 360 is due north
+    (360, 0, "omnidirectional", None),   # no usable sector, so the FCC code stands
+    (999, 30, "no_fixed_azimuth", None),
+    (999, 360, "no_fixed_azimuth", None),
+    (999.9, 30, "invalid", None),       # the field is decimal(4,1), so 999.9 is its ceiling
+    (400.5, 30, "invalid", None),
+    (-5, 30, "invalid", None),
+    (None, 30, "missing", None),
+])
+def test_azimuth_codes_follow_fcc_schedule_i(azimuth, beamwidth, code, deg):
+    """Issue #62: Form 601 Schedule I files 360 for omnidirectional and 999 for no fixed azimuth."""
+    from fccasr.uls.gold import AZIMUTH_CODES, azimuth_code_sql, azimuth_deg_sql
+    az = "null" if azimuth is None else f"cast({azimuth} as decimal(4,1))"
+    bw = "null" if beamwidth is None else f"cast({beamwidth} as decimal(4,1))"
+    got = duckdb.sql(f"select {azimuth_code_sql()}, {azimuth_deg_sql()} "
+                     f"from (select {az} as azimuth, {bw} as beamwidth)").fetchone()
+    assert got[0] == code and code in AZIMUTH_CODES
+    assert (None if got[1] is None else float(got[1])) == deg
+
+
+def test_gold_antennas_keep_the_filed_azimuth_beside_the_decoded_one(sql):
+    rows = sql(f"select azimuth, azimuth_code, azimuth_deg from '$gold/uls_fact_antenna_snapshot.parquet' "
+               f"where snapshot_date = '{LAST}'")
+    assert rows and {r[1] for r in rows} <= {"directional", "omnidirectional", "no_fixed_azimuth", "invalid", "missing"}
+    for az, code, deg in rows:
+        if code == "directional" and az != 360:
+            assert deg == az
+        else:
+            assert deg is None or (az == 360 and deg == 0)
+    cols = [c[0] for c in sql("describe select * from '$gold/uls_fact_antenna_snapshot.parquet'")]
+    assert cols[cols.index("azimuth"):cols.index("azimuth") + 3] == ["azimuth", "azimuth_code", "azimuth_deg"]
+
+
+def test_path_bearing_never_rounds_up_to_360():
+    from fccasr.uls.gold import _bearing, _bearing_deg
+    # Due north but a hair west: 359.97 degrees, which rounds to 360.0 without the modulo.
+    [(raw, b)] = duckdb.sql(f"select round({_bearing('0.0', '0.0', '10.0', '-0.005')}, 1), "
+                            f"{_bearing_deg('0.0', '0.0', '10.0', '-0.005')}").fetchall()
+    assert raw == 360.0
+    assert b == 0.0
