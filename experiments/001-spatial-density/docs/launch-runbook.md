@@ -184,7 +184,8 @@ DATA="$D" SNAPSHOT=2026-11-29 ./publish-uls.sh --include-public
   gold and cumulative silver whole. After each whole-table load it restores that
   table's descriptions.
 - `publish-uls.sh --include-public` does the ULS DDL, the bronze, silver and gold
-  loads, the descriptions, and then `views --beams`, which rebuilds `v_tower_map`,
+  loads, `uls-describe --layers bronze,silver,gold` (PR 79 changes the height
+  descriptions in all three layers), and then `views --beams`, which rebuilds `v_tower_map`,
   `v_beam_wedge` and `v_microwave_path` in `fcc_wireless`.
 
 Bronze goes to the private `fcc_wireless_bronze`. Only silver and gold are public.
