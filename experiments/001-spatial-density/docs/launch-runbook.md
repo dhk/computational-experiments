@@ -4,8 +4,9 @@ Draft, 2026-12-06. Run this once, on lobster, after every launch-blocker PR has
 merged. Each block is meant to be pasted whole into a terminal. Each block starts
 by setting `D` and changing to the experiment folder, so it works on its own too.
 
-**`STOP`** marks a step that needs DHK's yes before it runs: every `--execute`, the
-Hugging Face upload, the tag move and the legacy delete. Everything before a STOP only reads, builds
+**`STOP`** marks a step that needs DHK's yes before it runs: every `--execute` that changes
+something, the Hugging Face upload, the tag move and the legacy delete. `parity --execute`
+only reads, but a failed parity is a STOP too. Everything before a STOP only reads, builds
 locally or prints what it would do.
 
 **`PLACEHOLDER`** marks a step that a still-open PR adds. When that PR merges, its
@@ -24,10 +25,37 @@ These must be merged into `main` first (state when this was written):
 | #63 | guard the BigQuery map views | PR 77, open (2b8d1e6) |
 | #65, #67 | Hugging Face stager (`hf-stage`) and card on main | PR 76, open (5b5e8b3) |
 | #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, open (5fcd34c) |
-| #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, open (4d414ac) |
-| #66 | release manifest and parity gate | not yet open |
+| #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, open (ae8918a) |
+| #66 | release manifest and parity gate | PR 81, open (faa87a4) |
 | #64 | contact-shaped strings: blank confirmed fields, after the private review in step 4 | not yet open |
-| this runbook | `checks/sanity.py`, `checks/contact_scan.py`, `checks/lockstep.py` | this PR |
+| this runbook | `checks/sanity.py`, `checks/contact_scan.py` | this PR |
+
+### Merge order
+
+Merge in this order. It needs one rebase, of PR 81, for two small keep-both conflicts.
+
+1. **PR 77, PR 79, PR 76, PR 78**, in any order. None of the four conflicts with another
+   or with `main`.
+2. **PR 81, rebased on `main` after PR 76 and PR 78.** PR 81 resolves both conflicts:
+   - `src/fccasr/cli.py`, with PR 78. Keep both. In `bq-load`, PR 81's
+     `_release_gate(args, "asr", layers)` goes before the load and PR 78's
+     `_check_retention(args)` stays after it, and PR 78's `retention` and `legacy`
+     branches stay. In `uls-bq-load`, keep PR 81's gate and PR 78's comment that the
+     retention check runs at the end of `publish-uls.sh`. Keep all three helpers:
+     `_check_retention`, `_release_gate` and `_release`.
+   - `CLAUDE.md`, with PR 76. Keep PR 81's release-manifest bullet and PR 76's
+     `hf-stage` and prose bullets. Merge the two "Silver goes public" sentences into one
+     that names the `hf-stage` command, adds `--manifest`, and keeps "only after the
+     rebuild checks pass and DHK says go".
+   - While rebasing, PR 81's `release-stage` help text still says "the folder
+     stage_gold.py wrote". After PR 76 that folder comes from `hf-stage`.
+3. **This PR (80), last.** It touches only `docs/launch-runbook.md`, `checks/` and
+   `tests/test_checks.py`, and it describes commands from all five.
+
+Merging PR 81 earlier just moves the same two conflicts onto PR 78 and PR 76, which
+means two rebases instead of one. This order was checked with `git merge-tree` against
+each PR's head commit listed above: items 1 and 3 merge cleanly, and item 2 conflicts
+only in those two files.
 
 Check nothing heavy is running, then confirm the merges:
 
@@ -117,10 +145,31 @@ privately in DuckDB, not in a chat or an issue.
 **STOP** if `sanity.py` says STOP, or `contact_scan.py` finds a column that has to be
 blanked before launch. That is #64's blanking PR, then this runbook from step 1.
 
-**PLACEHOLDER (#66):** the release manifest is written here, from the rebuilt files,
-once #66 lands.
+## 5. Write the release manifest (PR 81, #66)
 
-## 5. BigQuery: clear expirations and check the legacy datasets are private (PR 78)
+One manifest per snapshot is the record both destinations are checked against. It
+holds the FCC archives, the commit that built the data, and for every public silver
+and gold table its file SHA-256, row count, schema and a row fingerprint. It is written
+from the rebuilt files, so it comes after step 4 and **before** any BigQuery load:
+`bq-load --execute` and `uls-bq-load --execute` refuse silver and gold files that don't
+match it. It writes one local file under `$D` and touches nothing else.
+
+```bash
+export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+cd /home/dhk/src/ce-publish/experiments/001-spatial-density
+uv run fccasr --data "$D" release 2026-11-29
+uv run fccasr --data "$D" parity 2026-11-29 --no-bigquery --no-hf
+```
+
+`release` writes `$D/release/2026-11-29/release-manifest.json`, prints its SHA-256
+and lists the gold tables left off Hugging Face because they have no rows
+(`fact_registration_change`, #65). The `parity` line checks only the local files
+against the manifest and should end `parity OK`.
+
+If anything is rebuilt after this, run `release 2026-11-29 --force`, then every step
+from here again. A manifest that no longer matches the files blocks the loads.
+
+## 6. BigQuery: clear expirations and check the legacy datasets are private (PR 78)
 
 This has to run **before** any BigQuery load. After PR 78, `bq-load --execute` and
 `publish-uls.sh --execute` end with `retention --check`. A load run first would
@@ -129,7 +178,7 @@ finish and then fail at that check.
 Dry run. It lists every table, partition and dataset-default expiration on the three
 `fcc_wireless*` datasets and prints the `ALTER`s that clear them. `legacy` (dry run
 only) reads the `fcc_asr*` access lists and exits 1 if any is still public. Its
-`--execute`, which only writes a "SUPERSEDED" description, is left out: step 13
+`--execute`, which only writes a "SUPERSEDED" description, is left out: step 15
 deletes those datasets.
 
 ```bash
@@ -162,9 +211,9 @@ for ds in fcc_wireless fcc_wireless_silver fcc_wireless_bronze; do
 done
 ```
 
-Each dataset should show a non-zero `tables_with_partition`. Run it again after step 7.
+Each dataset should show a non-zero `tables_with_partition`. Run it again after step 8.
 
-## 6. BigQuery: dry run
+## 7. BigQuery: dry run
 
 Every command prints the `bq` commands it would run, and runs nothing.
 
@@ -176,19 +225,26 @@ uv run fccasr --data "$D" ddl --apply
 uv run fccasr --data "$D" bq-load 2026-11-29 --layers bronze,silver,gold
 uv run fccasr --data "$D" describe --layers bronze,silver,gold
 DATA="$D" SNAPSHOT=2026-11-29 ./publish-uls.sh --include-public
+uv run fccasr --data "$D" release-mark 2026-11-29
 ```
 
 - `datasets` sets the dataset descriptions and licence line.
 - `ddl --apply` creates missing tables only (`CREATE TABLE IF NOT EXISTS`).
-- `bq-load` replaces the 2026-11-29 partition of each per-snapshot table, and replaces
-  gold and cumulative silver whole. After each whole-table load it restores that
-  table's descriptions.
+- `bq-load` first runs the release check (PR 81) and prints `release check: ...`. On
+  a dry run a mismatch prints "would refuse with --execute"; if you see that, go back
+  to step 5. It then replaces the 2026-11-29 partition of each per-snapshot table, and
+  replaces gold and cumulative silver whole. After each whole-table load it restores
+  that table's descriptions.
 - `publish-uls.sh --include-public` does the ULS DDL, the bronze, silver and gold
-  loads, `uls-describe --layers bronze,silver,gold` (PR 79 changes the height
-  descriptions in all three layers), and then `views --beams`, which rebuilds `v_tower_map`,
-  `v_beam_wedge` and `v_microwave_path` in `fcc_wireless`.
+  loads (with the same release check), `uls-describe --layers bronze,silver,gold`
+  (PR 79 changes the height descriptions in all three layers), and then
+  `views --beams`, which rebuilds `v_tower_map`, `v_beam_wedge` and `v_microwave_path`
+  in `fcc_wireless`.
+- `release-mark` prints the `bq update` that puts the manifest's SHA-256 in the gold
+  and silver dataset descriptions.
 
-Bronze goes to the private `fcc_wireless_bronze`. Only silver and gold are public.
+Bronze goes to the private `fcc_wireless_bronze`. Only silver and gold are public,
+and only they are in the release manifest.
 
 **GAP:** a gold or cumulative silver table takes its new schema from the Parquet
 file, so new columns arrive with the load. A *partitioned* per-snapshot table does
@@ -208,7 +264,7 @@ cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 uv run fccasr --data "$D" views --beams
 ```
 
-## 7. BigQuery: run it
+## 8. BigQuery: run it
 
 **STOP: needs DHK's yes.** This replaces public tables in `fcc_wireless` and
 `fcc_wireless_silver`.
@@ -238,20 +294,37 @@ cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 uv run fccasr --data "$D" views --beams --execute
 ```
 
-Then check BigQuery matches the local files. This only reads counts:
+**STOP: needs DHK's yes.** Mark the release. `datasets`, `describe`, `uls-describe` and
+`publish-uls.sh` rewrite the descriptions that hold the release hash, so this goes after
+all of them. If any of them is run again later, run this again after it. It changes
+two dataset descriptions and no rows.
 
 ```bash
 export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
-uv run python checks/lockstep.py --parquet "$D/gold" --parquet "$D/uls/gold" --dataset fcc_wireless
-uv run python checks/lockstep.py --parquet "$D/silver" --parquet "$D/uls/silver" --dataset fcc_wireless_silver
+uv run fccasr --data "$D" release-mark 2026-11-29 --execute
 ```
 
-`lockstep.py` compares whole tables only: gold and cumulative silver. It skips
-per-snapshot partition files, because BigQuery counts every snapshot's partition.
-It exits non-zero and says `NOT IN LOCK STEP` on any difference.
+Then check BigQuery against the manifest, before anything goes to Hugging Face. This
+only reads, but it scans every silver and gold column, so it is billed like a full
+read of both datasets:
 
-## 8. Publish the map
+```bash
+export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+cd /home/dhk/src/ce-publish/experiments/001-spatial-density
+uv run fccasr --data "$D" parity 2026-11-29 --expect-public --execute --no-hf
+```
+
+It compares every public table's columns, row count and row fingerprint with the
+manifest. It also checks for partition expirations, the release hash in the gold and
+silver descriptions, gold and silver readable by `allAuthenticatedUsers`, and bronze
+and the legacy `fcc_asr*` datasets not public. It ends `parity OK`, or with
+`parity failed: N problem(s)` and exits non-zero. **STOP** on anything but `parity OK`.
+
+This replaces the `checks/lockstep.py` stopgap, which this PR no longer ships. Parity checks
+by content, and lockstep checked row counts only.
+
+## 9. Publish the map
 
 `--data` goes **before** `publish`. After it, the command looks for gold inside the
 repo and fails.
@@ -275,47 +348,40 @@ cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 uv run fccasr --data "$D" publish --execute
 ```
 
-## 9. Hugging Face: restage
+## 10. Hugging Face: restage
 
 `fccasr hf-stage` (PR 76) replaces `stage_gold.py`. It copies the gold files into
-`data/asr/` and `data/uls/` and writes the card. It leaves out any table with no
+`data/asr/` and `data/uls/` and writes the card. With `--manifest` it ships the
+release manifest beside the card and links it there. It leaves out any table with no
 rows (#65): `fact_registration_change` is empty, and BigQuery keeps it with its
 schema. It refuses to stage if gold could expose a person. It uploads nothing.
 
-PR 76 also shares the card's text with the BigQuery descriptions. So `datasets`,
-`describe --layers gold` and `uls-describe --layers gold` must have run after the
-ULS rebuild and before staging. Steps 6 and 7 already did this, with no rerun
-needed:
-- `datasets` dry run (step 6), then `--execute` (step 7);
-- `describe --layers bronze,silver,gold` dry run, then `--execute`, which includes gold;
-- `uls-describe --layers bronze,silver,gold`, run inside `publish-uls.sh --include-public`
-  dry run, then `--execute`. That covers gold and PR 79's height descriptions in all
-  three layers.
-
-If PR 76 or PR 79 changed after step 7 ran, run those three again, dry run first,
-before staging.
+PR 76 also shares the card's text with the BigQuery descriptions, so `datasets`,
+`describe` and `uls-describe` have to run before staging. Step 8 already ran all
+three, gold included. If PR 76 or PR 79 changed after step 8, run them again (dry run
+first), then `release-mark 2026-11-29 --execute` and the step 8 parity check again.
 
 ```bash
 export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 export STAGE=/home/dhk/data/hf-stage/$(date -u +%Y%m%dT%H%MZ)
-uv run fccasr --data "$D" hf-stage --out "$STAGE" --repo davehk/fcc-wireless-towers-and-links
-uv run python checks/lockstep.py --parquet "$STAGE/data" --dataset fcc_wireless
+uv run fccasr --data "$D" hf-stage --out "$STAGE" --repo davehk/fcc-wireless-towers-and-links \
+  --manifest "$D/release/2026-11-29/release-manifest.json" \
+&& uv run fccasr --data "$D" release-stage 2026-11-29 "$STAGE"
 echo "staged in $STAGE"
 ```
 
 `hf-stage` prints each table's rows and size, and says which tables it left out and
-why. The lock-step line must say every staged table matches `fcc_wireless`.
+why. `release-stage` checks every staged Parquet file against the manifest by SHA-256,
+refuses on a missing, extra, duplicate or different file, and copies the manifest to
+the top of the folder. It should print `... matches release 2026-11-29`.
 
-**PLACEHOLDER (#66):** `hf-stage --manifest <file>` ships the release manifest beside
-the card, once #66 writes one.
-
-## 10. Hugging Face: upload, private
+## 11. Hugging Face: upload, private
 
 **STOP: needs DHK's yes.** This uploads to the private repo. It does not make it public.
 
 ```bash
-export STAGE=/home/dhk/data/hf-stage/<the folder step 9 printed>
+export STAGE=/home/dhk/data/hf-stage/<the folder step 10 printed>
 uvx --from huggingface_hub hf upload davehk/fcc-wireless-towers-and-links "$STAGE" . \
   --repo-type dataset --delete "data/**" \
   --commit-message "Gold, ASR and ULS snapshot 2026-11-29: launch rebuild"
@@ -323,14 +389,30 @@ uvx --from huggingface_hub hf upload davehk/fcc-wireless-towers-and-links "$STAG
 
 `--delete "data/**"` removes repo files under `data/` that are not in the staging
 folder, so the empty `fact_registration_change.parquet` from the first upload goes.
-Files being uploaded are kept. The command prints the new commit.
+Parity would otherwise fail on it. Files being uploaded are kept, and
+`release-manifest.json` goes to the top of the repo. The command prints the new commit.
 
-## 11. Hugging Face: move the snapshot tag
+## 12. Parity: BigQuery and Hugging Face against the manifest
 
-**STOP: needs DHK's yes.** `snapshot-2026-11-29` points at 522c359, the first upload.
-This moves it to the new commit. Moving it is fine while the repo is private and
-nobody has pinned it. After the repo goes public, add a new tag instead of moving
-this one.
+This only reads. It needs a Hugging Face token for the private repo, from `HF_TOKEN`
+or the token saved by `hf auth login`.
+
+```bash
+export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+cd /home/dhk/src/ce-publish/experiments/001-spatial-density
+uv run fccasr --data "$D" parity 2026-11-29 --expect-public --execute
+```
+
+It runs the step 8 BigQuery checks again, and checks the Hub's `main`: the manifest at
+the top with the same SHA-256, every gold table by the SHA-256 the Hub stores, omitted
+tables absent, and no other Parquet file. **STOP** on anything but `parity OK`.
+
+## 13. Hugging Face: move the snapshot tag
+
+**STOP: needs DHK's yes,** and only after step 12 says `parity OK`.
+`snapshot-2026-11-29` points at 522c359, the first upload. This moves it to the new
+commit. Moving it is fine while the repo is private and nobody has pinned it. After
+the repo goes public, add a new tag instead of moving this one.
 
 ```bash
 uvx --from huggingface_hub hf repos tag delete davehk/fcc-wireless-towers-and-links \
@@ -340,34 +422,31 @@ uvx --from huggingface_hub hf repos tag delete davehk/fcc-wireless-towers-and-li
   -m "FCC ASR and ULS snapshot 2026-11-29, launch rebuild"
 ```
 
-`--revision main` is right only if nothing else was pushed after step 10. Otherwise
-pass the commit that step 10 printed.
+`--revision main` is right only if nothing else was pushed after step 11. Otherwise
+pass the commit that step 11 printed.
 
-## 12. Final lock-step check: BigQuery against what Hugging Face serves
+## 14. Final parity: what the tag serves
 
-This downloads the tagged revision and compares its Parquet row counts with
-`fcc_wireless`, table by table. It also prints whether the repo is still private.
+The same check against the tag that people will pin. It also prints whether the repo
+is still private. This only reads.
 
 ```bash
+export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
-export CHECK=/home/dhk/data/hf-check/$(date -u +%Y%m%dT%H%MZ)
-uvx --from huggingface_hub hf download davehk/fcc-wireless-towers-and-links \
-  --repo-type dataset --revision snapshot-2026-11-29 --include "data/**" --local-dir "$CHECK"
-uv run python checks/lockstep.py --parquet "$CHECK/data" --dataset fcc_wireless
+uv run fccasr --data "$D" parity 2026-11-29 --expect-public --execute \
+  --hf-revision snapshot-2026-11-29
 uv run --with huggingface_hub python -c "from huggingface_hub import HfApi; \
 i = HfApi().dataset_info('davehk/fcc-wireless-towers-and-links', revision='snapshot-2026-11-29'); \
 print('private:', i.private, 'sha:', i.sha, 'files:', len(i.siblings))"
 ```
 
-Every table should say `ok`, and `private: True`.
+It should end `parity OK`, and print `private: True`.
 
-**PLACEHOLDER (#66):** once the parity gate lands, it replaces this step and step 7's
-check, and gates the publish and upload steps.
+## 15. Delete the legacy `fcc_asr*` datasets
 
-## 13. Delete the legacy `fcc_asr*` datasets
-
-DHK said yes to this on 2026-12-06 at 22:13Z. Run it only after step 12 says every
-table is `ok`.
+DHK said yes to this on 2026-12-06 at 22:13Z. Run it only after step 14 says
+`parity OK`. Parity's legacy check passes whether these datasets are private or gone,
+so it can be rerun after the delete.
 
 **Can it be undone?** Yes, for a limited time. Google says
 [you can restore a deleted dataset](https://docs.cloud.google.com/bigquery/docs/restore-deleted-datasets)
@@ -435,7 +514,7 @@ datasets go.
 
 ### Delete
 
-**STOP: needs DHK's yes,** and every row in the pre-check `ok`. This deletes the three
+**STOP: needs DHK's yes,** step 14 `parity OK`, and every row in the pre-check `ok`. This deletes the three
 old datasets and every table and view in them. It can be undone only as described
 above.
 
