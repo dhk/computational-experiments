@@ -5,7 +5,7 @@ import math
 import re
 import shutil
 import subprocess
-from datetime import date
+from datetime import UTC, date
 from pathlib import Path
 
 import pytest
@@ -112,7 +112,7 @@ def test_write_site(tmp_path, gold):
     paths = site.write_site(tmp_path / "site", towers, data.empty_beams())
     names = {str(p.relative_to(tmp_path / "site")) for p in paths}
     assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams/index.json",
-                     "overview.json", *site.VENDOR}
+                     "overview.json", "version.json", *site.VENDOR}
     html = (tmp_path / "site" / "index.html").read_text()
     assert "towers.json" in html and "overview.json" in html
     # everything the page needs on first load comes from the site itself
@@ -310,3 +310,95 @@ def test_overview_counts_default_statuses_and_lists_public_datasets():
     assert hf["status"] == "pending" and hf["url"] is None
     assert not any("bronze" in d["id"] or "bronze" in (d["url"] or "") for d in ov["meta"]["datasets"])
     assert "fcc_wireless.v_tower_map" in ov["meta"]["example_sql"]
+
+
+def _real_payloads():
+    towers = {"meta": {"snapshot_date": "2026-11-29", "source": "ASR gold Parquet", "synthetic": False, "count": 2},
+              "reg": [1, 2]}
+    beams = {"meta": {"source": "ULS gold Parquet", "synthetic": False},
+             "ant": {"tower": [0, 0, -1]}, "path": {"tower": [1]}, "sites": {"lat": [40.0], "lon": [-100.0]}}
+    return towers, beams
+
+
+def test_version_reads_download_times_and_flags_mixed_snapshots(tmp_path):
+    """#33: download time is the last retrieved_at in the raw manifest; a ULS week other than the
+    ASR week is flagged, and the counts come from the payloads."""
+    from datetime import datetime
+
+    from fccasr.render import version
+    snap = tmp_path / "raw" / "2026-11-29"
+    snap.mkdir(parents=True)
+    (snap / "manifest.json").write_text(json.dumps({"files": {
+        "reg": {"retrieved_at": "2026-11-30T03:00:00+00:00"}, "app": {"retrieved_at": "2026-11-30T03:05:00+00:00"},
+        "det": {"retrieved_at": None}}}))
+    towers, beams = _real_payloads()
+    v = version.build(towers, beams, grids={"meta": {"snapshot_date": "2026-11-29"}}, data_root=tmp_path,
+                      uls_snapshot=date(2026, 11, 22), code={"short": "a1b2c3d", "dirty": False},
+                      now=datetime(2026, 12, 6, tzinfo=UTC))
+    assert v["data"]["asr"] == {"snapshot_date": "2026-11-29", "source": "ASR gold Parquet",
+                                "downloaded_at": "2026-11-30T03:05:00+00:00"}
+    assert v["data"]["uls"]["snapshot_date"] == "2026-11-22" and v["data"]["uls"]["downloaded_at"] is None
+    assert v["data"]["same_snapshot"] is False and v["data"]["grid"] == {"snapshot_date": "2026-11-29"}
+    assert v["counts"] == {"structures": 2, "antennas": 2, "paths": 1, "sites": 1}
+    assert v["rendered_at"] == "2026-12-06T00:00:00+00:00" and v["stale_after_days"] == 14
+    assert version.tag(v) == "2026-11-29 · a1b2c3d"
+    text = "\n".join(version.lines(v))
+    assert "ASR snapshot 2026-11-29, downloaded 2026-11-30T03:05:00+00:00" in text
+    assert "warning: ASR and ULS snapshots differ" in text
+
+
+def test_version_code_info_from_git(tmp_path):
+    from fccasr.render import version
+    repo = tmp_path / "repo"
+    (repo / "exp").mkdir(parents=True)
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+    run("init", "-q", "-b", "main")
+    (repo / "exp" / "a.py").write_text("x = 1\n")
+    run("add", "-A")
+    run("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one")
+    c = version.code_info(repo, repo / "exp")
+    assert len(c["commit"]) == 40 and c["short"] == c["commit"][:7] and c["branch"] == "main"
+    assert c["dirty"] is False and c["url"].endswith(c["commit"]) and c["commit_date"]
+    (repo / "exp" / "a.py").write_text("x = 2\n")
+    assert version.code_info(repo, repo / "exp")["dirty"] is True
+    run("checkout", "-q", "--detach")
+    assert version.code_info(repo, repo / "exp")["branch"] is None
+    assert version.code_info(tmp_path / "not-a-repo") is None
+
+
+def test_write_site_writes_version_json(tmp_path):
+    """A demo render's version.json is marked synthetic and its counts match the beam index."""
+    from fccasr.render import data as rdata
+    from fccasr.render import demo, version
+    towers = rdata.pack_towers(demo.towers(), demo.DEMO_SNAPSHOT, "synthetic sample", synthetic=True)
+    beams = demo.beams(towers)
+    written = site.write_site(tmp_path, towers, beams)
+    assert tmp_path / "version.json" in written
+    v = json.loads((tmp_path / "version.json").read_text())
+    index = json.loads((tmp_path / "beams" / "index.json").read_text())
+    assert v["synthetic"] is True and v["code"] is None and version.tag(v) == "synthetic sample"
+    assert v["counts"] == {"structures": towers["meta"]["count"], "antennas": index["meta"]["antennas"],
+                           "paths": index["meta"]["paths"], "sites": index["meta"]["sites"]}
+    page = (tmp_path / "index.html").read_text()
+    assert 'id="versions"' in page and 'id="fresh"' in page and "version.json" in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_about_panel_version_helpers():
+    """#33: the page's own helpers give the freshness line, the tag and escaped rows."""
+    check = Path(__file__).parent / "js" / "version_check.mjs"
+    run = subprocess.run(["node", str(check), str(site.ASSETS / "index.html")], capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout)
+    assert out["fresh"] == {"days": 6, "stale": False, "text": "FCC data from 2026-11-29, 6 days old."}
+    assert out["stale"]["stale"] is True and out["stale"]["days"] == 21
+    assert out["synthetic"]["text"].startswith("Synthetic") and out["none"] is None
+    assert out["tag"] == "2026-11-29 · a1b2c3d+dirty" and out["synTag"] == "synthetic sample"
+    labels = [r[0] for r in out["rows"]]
+    assert labels == ["ASR towers", "ULS licences", "Check", "Density grid", "Counts", "Code", "Rendered"]
+    rows = dict(out["rows"])
+    assert "160,759 structures" in rows["Counts"] and "downloaded not recorded" in rows["ULS licences"]
+    assert "github.com/dhk/computational-experiments/commit/a1b2c3d4" in rows["Code"] and "uncommitted" in rows["Code"]
+    hostile = dict(out["hostile"])
+    assert "<img" not in hostile["ASR towers"] and "&lt;img" in hostile["ASR towers"]
+    assert "Code" not in hostile  # a commit that is not a 40-hex SHA gets no link
