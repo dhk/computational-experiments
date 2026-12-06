@@ -132,3 +132,18 @@ def test_primary_keys_are_unique_in_the_sample(data):
         keys = ", ".join(spec[name]["primary_key"])
         n, d = duckdb.sql(f"select count(*), count(distinct ({keys})) from '{path}'").fetchone()
         assert n == d, name
+
+
+def test_requires_bullets_show_only_when_their_columns_exist():
+    limits = release_text.section("limitations")
+    gated = [b for b in limits["bullets"] if isinstance(b, dict)]
+    assert gated, "expected column-gated bullets in limitations"
+    for b in gated:
+        for ref in b["requires"]:
+            table, _, column = ref.partition(".")
+            assert column and (release_text.GOLD_SCHEMA_DIR / f"{table}.json").exists(), ref
+    hidden = release_text.section_markdown(limits, lambda ref: False)
+    shown = release_text.section_markdown(limits, lambda ref: True)
+    assert "coordinate_status" not in hidden and "height_suspect" not in hidden
+    assert "coordinate_status" in shown and "height_suspect" in shown
+    assert len(release_text.bullets(limits, lambda ref: True)) == len(limits["bullets"])

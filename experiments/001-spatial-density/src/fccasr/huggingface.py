@@ -249,7 +249,13 @@ def render_card(s: Staged, repo: str, tag: str, has_manifest: bool = False,
     spec = release_text.load()
     if DEFAULT_CONFIG not in {t.name for t in s.included}:
         raise SystemExit(f"the default config {DEFAULT_CONFIG} has no rows")
-    sec = {x["key"]: release_text.section_markdown(x) for x in spec["sections"]}
+    staged_columns = {t.name: set(pq.read_schema(t.source).names) for t in s.included}
+
+    def has_column(ref: str) -> bool:
+        table, _, column = ref.partition(".")
+        return column in staged_columns.get(table, set())
+
+    sec = {x["key"]: release_text.section_markdown(x, has_column) for x in spec["sections"]}
     manifest = ("- **Release manifest:** [`release-manifest.json`](release-manifest.json) (file hashes, "
                 "row counts, source archives)\n" if has_manifest else "")
     values = {

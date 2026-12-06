@@ -7,13 +7,16 @@ not here; they come from :mod:`fccasr.columns` and :mod:`fccasr.uls.columns`.
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 DATASET_YML = Path(__file__).resolve().parents[2] / "bigquery" / "dataset.yml"
+GOLD_SCHEMA_DIR = Path(__file__).resolve().parents[2] / "bigquery" / "schema" / "gold"
 MAX_TABLE_DESCRIPTION = 16384  # BigQuery's limit on a table or dataset description
 _LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
@@ -38,16 +41,42 @@ def section(key: str, spec: dict | None = None) -> dict:
     raise KeyError(key)
 
 
-def section_markdown(s: dict) -> str:
+@lru_cache(maxsize=None)
+def _gold_columns(table: str) -> frozenset[str]:
+    path = GOLD_SCHEMA_DIR / f"{table}.json"
+    return frozenset(c["name"] for c in json.loads(path.read_text())) if path.exists() else frozenset()
+
+
+def bigquery_has_column(ref: str) -> bool:
+    """Whether ``table.column`` is in the checked-in gold schema (what BigQuery has)."""
+    table, _, column = ref.partition(".")
+    return column in _gold_columns(table)
+
+
+HasColumn = Callable[[str], bool]
+
+
+def bullets(s: dict, has_column: HasColumn = bigquery_has_column) -> list[str]:
+    """A section's bullets, leaving out any whose ``requires`` columns are not all there."""
+    out = []
+    for b in s.get("bullets") or []:
+        if isinstance(b, dict):
+            if not all(has_column(r) for r in b["requires"]):
+                continue
+            b = b["text"]
+        out.append(" ".join(b.split()))
+    return out
+
+
+def section_markdown(s: dict, has_column: HasColumn = bigquery_has_column) -> str:
     parts = [" ".join(s["text"].split())]
-    if s.get("bullets"):
-        parts.append("\n".join(f"- {' '.join(b.split())}" for b in s["bullets"]))
+    if items := bullets(s, has_column):
+        parts.append("\n".join(f"- {b}" for b in items))
     return "\n\n".join(parts)
 
 
-def section_plain(s: dict) -> str:
-    parts = [plain(s["text"])] + [plain(b) for b in s.get("bullets") or []]
-    return " ".join(parts)
+def section_plain(s: dict, has_column: HasColumn = bigquery_has_column) -> str:
+    return " ".join([plain(s["text"])] + [plain(b) for b in bullets(s, has_column)])
 
 
 def has_table(table: str, spec: dict | None = None) -> bool:

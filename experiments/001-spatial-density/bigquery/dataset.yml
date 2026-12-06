@@ -34,7 +34,10 @@ summary: >-
   not affiliated with or endorsed by the FCC.
 
 # Sections, in order. `text` goes to both the card and the BigQuery dataset
-# descriptions. `bullets`, when present, follow the text in both.
+# descriptions. `bullets`, when present, follow the text in both. A bullet given as
+# a mapping with `requires: [table.column, ...]` appears only where those gold
+# columns exist: in BigQuery, per bigquery/schema/gold/*.json; on the card, per the
+# staged Parquet files. So text about a column ships with the column, never before.
 sections:
   - key: sources
     heading: Sources and provenance
@@ -103,6 +106,23 @@ sections:
         Coordinates are in NAD83 decimal degrees, from the filings. Heights and distances are in
         metres and frequencies in MHz. Where a column nulls or flags unusable or unusual filed
         values, its description says so; otherwise values are kept as filed.
+      - requires: [uls_bridge_structure_location.coordinate_status, uls_fact_antenna_snapshot.coordinate_status,
+                   uls_fact_microwave_path.transmit_coordinate_status, uls_fact_microwave_path.receiver_coordinate_status]
+        text: >-
+          ULS coordinates that cannot be a location (a latitude outside -90 to 90, a longitude outside
+          -180 to 180, or not a finite number) are null here, with every distance, length, bearing and
+          structure match computed from them. `coordinate_status` (on paths, `transmit_coordinate_status`
+          and `receiver_coordinate_status`) says valid, invalid_source or missing. The filed values stay
+          in the silver `uls_lo` table and the rows are listed in `uls_rejects`. Nothing is guessed,
+          such as a sign flip or swapped columns, because no fix can be checked.
+      - requires: [uls_fact_antenna_snapshot.frequency_range_valid, uls_fact_microwave_path.frequency_range_valid,
+                   uls_fact_antenna_snapshot.height_suspect, uls_dim_licence.licence_dates_inconsistent]
+        text: >-
+          Three flags mark filed values worth checking and leave the values as filed:
+          `frequency_range_valid` (false for a frequency range that is zero, negative, missing or
+          inverted), `height_suspect` (a tip height that is negative or above 1,000 m, or a centre height above
+          average terrain outside the FCC's own filing range) and
+          `licence_dates_inconsistent` (licence dates out of order). They are checks, not verdicts.
       - >-
         About half of ASR owner rows have no entity type, so their names are withheld even when
         the owner is a business.
