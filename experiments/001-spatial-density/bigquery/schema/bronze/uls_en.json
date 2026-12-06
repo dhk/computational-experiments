@@ -45,7 +45,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given."
+    "description": "As delivered, text. Name of the entity. In silver and gold, null where name_withheld is true."
   },
   {
     "name": "first_name",
@@ -123,7 +123,7 @@
     "name": "attention_line",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Attention line of the entity's address. Kept only in this private bronze dataset."
+    "description": "As delivered, text. Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true."
   },
   {
     "name": "sgin",
@@ -141,7 +141,7 @@
     "name": "applicant_type_code",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given."
+    "description": "As delivered, text. Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business (name_withheld)."
   },
   {
     "name": "applicant_type_other",

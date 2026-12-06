@@ -15,7 +15,9 @@ location, antenna, frequency and path as SCD Type 2, see :mod:`fccasr.scd2`.
 Privacy. Silver and gold are meant to be published, so silver leaves out:
 licensees' and contacts' addresses, phone numbers and email addresses, personal
 name parts, contact entities altogether (entity types starting ``C``), the
-entity name of any licensee whose applicant type is ``I`` (individual), the
+entity name and attention line of any licensee whose applicant type is ``I``
+(individual) or not given, unless the same filer also files under a business
+type (:mod:`fccasr.withhold`), the
 certifier's name and title, the voluntary demographic answers (sex, race,
 ethnicity) and the licensee qualification answers (alien ownership,
 revocations, convictions, adjudications) on the licence header. All of it
@@ -29,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import duck, scd2
+from .. import duck, scd2, withhold
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -40,26 +42,49 @@ BRONZE_ONLY = {
            "certifier_first_name", "certifier_mi", "certifier_last_name", "certifier_suffix", "certifier_title",
            "sex", "african_american", "native_american", "hawaiian", "asian", "white", "ethnicity"),
     "EN": ("first_name", "mi", "last_name", "suffix", "phone", "fax", "email", "street_address",
-           "zip_code", "po_box", "attention_line"),
+           "zip_code", "po_box"),
 }
+# Withheld together with the licensee's name; published where the name is (DHK, 2026-12-06).
+WITHHELD_WITH_NAME = ("entity_name", "attention_line")
 # A licensee entity type in ULS: L licensee; contacts start with C (CL, CE, CR, CS).
 CONTACT_ENTITY_PREFIX = "C"
 INDIVIDUAL_APPLICANT = "I"
 
 
 def licensee_name_withheld(col: str = "applicant_type_code") -> str:
-    """True where a licensee's name is withheld: applicant type Individual or not given.
+    """True where the applicant type is Individual or not given.
 
-    Same rule as ASR owners (silver.owner_name_withheld). Decided by DHK on 2026-12-06.
+    Such a name is withheld unless the same filer also files under a business type
+    (``publish_licensee_keys``). Decided by DHK on 2026-12-06.
     """
-    return (f"(nullif(upper(trim({col})), '') is null "
-            f"or upper(trim({col})) = '{INDIVIDUAL_APPLICANT}')")
+    return withhold.type_withheld(col)
+
+
+def publish_licensee_keys(con: duckdb.DuckDBPyConnection, bronze_root: Path, snap: date) -> None:
+    """Licensees whose name is published although their applicant type is Individual or missing.
+
+    ULS has no holdings rule: only a filer that also files as a business (same FRN, or
+    same normalized name without one) in this snapshot. Registers ``published_filer_keys``.
+    """
+    src_dir = _bronze_glob(bronze_root, "EN", snap)
+    if not any(src_dir.glob("*.parquet")):
+        withhold.empty_published(con)
+        return
+    key = withhold.filer_key("en", "'uls_en:' || en._source_family || ':' || en._line_number")
+    con.sql(f"""
+        create or replace temp table published_filer_keys as
+        select distinct {key} as filer_key, '{withhold.REASON_BUSINESS_TYPE}' as reason
+        from read_parquet('{src_dir}/*.parquet', union_by_name = true) en
+        where trim(en.entity_type) = 'L' and en._source_field_count <= {len(LAYOUTS["EN"])}
+          and not {licensee_name_withheld('en.applicant_type_code')}
+    """)
 
 LICENCE = scd2.SCD2Spec(
     name="uls_licence",
     key=("unique_system_identifier",),
     tracked=("call_sign", "license_status", "radio_service_code", "grant_date", "expired_date",
-             "cancellation_date", "licensee_name", "licensee_frn", "licensee_applicant_type_code"),
+             "cancellation_date", "licensee_name", "licensee_frn", "licensee_applicant_type_code",
+             "licensee_name_withheld"),
     carried=("source_family", "effective_date", "last_action_date"),
 )
 LOCATION = scd2.SCD2Spec(
@@ -133,6 +158,7 @@ def _bronze_glob(bronze_root: Path, rt: str, snap: date) -> Path:
 
 def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: Path, snap: date) -> dict:
     counts, rejects = {}, []
+    publish_licensee_keys(con, bronze_root, snap)
     for rt in RECORDS:
         tname = table_name(rt)
         src_dir = _bronze_glob(bronze_root, rt, snap)
@@ -156,8 +182,15 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                    f"{ASR_NUMBER} as asr_registration_number, "
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql})")
         if rt == "EN":
-            sql = (f"select * replace (case when {licensee_name_withheld()} then null "
-                   f"else entity_name end as entity_name) from ({sql}) "
+            key = withhold.filer_key(f"raw_{tname}", f"'uls_en:' || raw_{tname}._source_family "
+                                                     f"|| ':' || raw_{tname}._line_number")
+            sql = sql.replace(", _source_family as source_family", f", {key} as _filer_key, "
+                              "_source_family as source_family", 1)
+            w = withhold.withheld("t.applicant_type_code", "t._filer_key")
+            blanked = ", ".join(f"case when {w} then null else {c} end as {c}" for c in WITHHELD_WITH_NAME)
+            sql = (f"select * exclude (_filer_key, source_family, snapshot_date, _line_number, _extra_fields) "
+                   f"replace ({blanked}), {w} as name_withheld, "
+                   f"source_family, snapshot_date, _line_number, _extra_fields from ({sql}) t "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
         out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
         counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
@@ -234,13 +267,13 @@ def snapshots(con, report: dict) -> dict[str, str]:
     con.sql("""
         create or replace temp view licensee as
         select unique_system_identifier, entity_name as licensee_name, frn as licensee_frn,
-               applicant_type_code as licensee_applicant_type_code
+               applicant_type_code as licensee_applicant_type_code, name_withheld as licensee_name_withheld
         from uls_en where entity_type = 'L'
         qualify row_number() over (partition by unique_system_identifier order by _line_number) = 1
     """)
     con.sql("""
         create or replace temp view hd_l as
-        select h.*, l.licensee_name, l.licensee_frn, l.licensee_applicant_type_code
+        select h.*, l.licensee_name, l.licensee_frn, l.licensee_applicant_type_code, l.licensee_name_withheld
         from uls_hd h left join licensee l using (unique_system_identifier)
     """)
     out[LICENCE.name] = _dedup(con, "hd_l", LICENCE.key, ", ".join(LICENCE.key + LICENCE.attr_cols()),

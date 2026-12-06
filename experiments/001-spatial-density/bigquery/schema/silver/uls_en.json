@@ -45,7 +45,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given."
+    "description": "Name of the entity. In silver and gold, null where name_withheld is true."
   },
   {
     "name": "city",
@@ -58,6 +58,12 @@
     "type": "STRING",
     "mode": "NULLABLE",
     "description": "State of the entity's address."
+  },
+  {
+    "name": "attention_line",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true."
   },
   {
     "name": "sgin",
@@ -75,7 +81,7 @@
     "name": "applicant_type_code",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given."
+    "description": "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business (name_withheld)."
   },
   {
     "name": "applicant_type_other",
@@ -112,6 +118,12 @@
     "type": "STRING",
     "mode": "NULLABLE",
     "description": "Call sign of a linked licence"
+  },
+  {
+    "name": "name_withheld",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True where this licensee's name and attention line are withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type in this snapshot. Rule decided by DHK on 2026-12-06."
   },
   {
     "name": "source_family",

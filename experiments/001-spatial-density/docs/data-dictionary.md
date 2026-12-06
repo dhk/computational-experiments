@@ -101,7 +101,7 @@ As delivered, every field as text: FCC ASR EN records from the app file, per sna
 | `entity_type_code` | STRING | As delivered, text. Kind of entity, as the filer reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. FCC data element: "Entity Type". |
 | `entity_type_other` | STRING | As delivered, text. Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | As delivered, text. FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: "Entity Name". |
+| `entity_name` | STRING | As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: "Entity Name". |
 | `first_name` | STRING | As delivered, text. First name of the contact. Withheld (null) in silver and gold. FCC data element: "First Name". |
 | `mi` | STRING | As delivered, text. Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: "MI". |
 | `last_name` | STRING | As delivered, text. Last name of the contact. Withheld (null) in silver and gold. FCC data element: "Last Name". |
@@ -115,7 +115,7 @@ As delivered, every field as text: FCC ASR EN records from the app file, per sna
 | `city` | STRING | As delivered, text. City of the contact's mailing address. FCC data element: "City". |
 | `state` | STRING | As delivered, text. Two-letter state code of the contact's mailing address. FCC data element: "State". |
 | `zip_code` | STRING | As delivered, text. ZIP code of the contact's mailing address. FCC data element: "Zip Code". Contact detail: kept only in this private bronze dataset. |
-| `attention` | STRING | As delivered, text. Attention line of the contact's mailing address. FCC data element: "Attention". Contact detail: kept only in this private bronze dataset. |
+| `attention` | STRING | As delivered, text. Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true. FCC data element: "Attention". |
 | `frn` | STRING | As delivered, text. FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: "FRN". |
 | `snapshot_date` | DATE | Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it. |
 | `_source_family` | STRING | Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip). |
@@ -405,7 +405,7 @@ As delivered, every field as text: FCC ASR EN records from the reg file, per sna
 | `entity_type_code` | STRING | As delivered, text. Kind of entity, as the filer reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. FCC data element: "Entity Type". |
 | `entity_type_other` | STRING | As delivered, text. Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | As delivered, text. FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: "Entity Name". |
+| `entity_name` | STRING | As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: "Entity Name". |
 | `first_name` | STRING | As delivered, text. First name of the contact. Withheld (null) in silver and gold. FCC data element: "First Name". |
 | `mi` | STRING | As delivered, text. Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: "MI". |
 | `last_name` | STRING | As delivered, text. Last name of the contact. Withheld (null) in silver and gold. FCC data element: "Last Name". |
@@ -419,7 +419,7 @@ As delivered, every field as text: FCC ASR EN records from the reg file, per sna
 | `city` | STRING | As delivered, text. City of the contact's mailing address. FCC data element: "City". |
 | `state` | STRING | As delivered, text. Two-letter state code of the contact's mailing address. FCC data element: "State". |
 | `zip_code` | STRING | As delivered, text. ZIP code of the contact's mailing address. FCC data element: "Zip Code". Contact detail: kept only in this private bronze dataset. |
-| `attention` | STRING | As delivered, text. Attention line of the contact's mailing address. FCC data element: "Attention". Contact detail: kept only in this private bronze dataset. |
+| `attention` | STRING | As delivered, text. Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true. FCC data element: "Attention". |
 | `frn` | STRING | As delivered, text. FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: "FRN". |
 | `snapshot_date` | DATE | Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it. |
 | `_source_family` | STRING | Which FCC zip the row came from: reg (r_tower.zip), app (a_tower.zip) or det (d_tower.zip). |
@@ -647,14 +647,16 @@ Typed: FCC ASR EN records from the app file, per snapshot.
 | `entity_type_code` | STRING | Kind of entity, as the filer reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. FCC data element: "Entity Type". |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: "Entity Name". |
+| `entity_name` | STRING | Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: "Entity Name". |
 | `first_name` | STRING | First name of the contact. Withheld (null) in silver and gold. FCC data element: "First Name". |
 | `mi` | STRING | Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: "MI". |
 | `last_name` | STRING | Last name of the contact. Withheld (null) in silver and gold. FCC data element: "Last Name". |
 | `suffix` | STRING | Name suffix of the contact, such as Jr. Withheld (null) in silver and gold. FCC data element: "Suffix". |
 | `city` | STRING | City of the contact's mailing address. FCC data element: "City". |
 | `state` | STRING | Two-letter state code of the contact's mailing address. FCC data element: "State". |
+| `attention` | STRING | Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true. FCC data element: "Attention". |
 | `frn` | STRING | FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: "FRN". |
+| `name_withheld` | BOOL | True where this record's name and attention line are withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in this snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06. |
 | `snapshot_date` | DATE | Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it. |
 | `_line_number` | INT64 | Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number. |
 | `_extra_fields` | STRING | Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records. |
@@ -873,7 +875,7 @@ Ownership history, SCD Type 2. valid_from/valid_to are observation dates; histor
 | `entity_type_code` | STRING | Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it. |
+| `entity_name` | STRING | Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures. The FCC's own ASR record shows it. |
 | `first_name` | STRING | First name of the contact. Withheld (null) in silver and gold. FCC data element: "First Name". |
 | `mi` | STRING | Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: "MI". |
 | `last_name` | STRING | Last name of the contact. Withheld (null) in silver and gold. FCC data element: "Last Name". |
@@ -881,6 +883,7 @@ Ownership history, SCD Type 2. valid_from/valid_to are observation dates; histor
 | `frn` | STRING | FCC Registration Number of the owner. |
 | `city` | STRING | City of the owner's mailing address. |
 | `state` | STRING | Two-letter state code of the owner's mailing address. |
+| `name_withheld` | BOOL | True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06. |
 | `unique_system_identifier` | INT64 | Unique System Identifier of the registration record that opened this version. |
 | `attr_hash` | STRING | Hash of the tracked attributes. A new version opens when it changes. |
 | `valid_from` | DATE | First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date. |
@@ -933,14 +936,16 @@ Typed: FCC ASR EN records from the reg file, per snapshot.
 | `entity_type_code` | STRING | Kind of entity, as the filer reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. FCC data element: "Entity Type". |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). FCC data element: "Entity Type - Other". |
 | `licensee_id` | STRING | FCC data element "Licensee ID". FCC data element: "Licensee ID". |
-| `entity_name` | STRING | Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: "Entity Name". |
+| `entity_name` | STRING | Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: "Entity Name". |
 | `first_name` | STRING | First name of the contact. Withheld (null) in silver and gold. FCC data element: "First Name". |
 | `mi` | STRING | Middle initial of the contact. Withheld (null) in silver and gold. FCC data element: "MI". |
 | `last_name` | STRING | Last name of the contact. Withheld (null) in silver and gold. FCC data element: "Last Name". |
 | `suffix` | STRING | Name suffix of the contact, such as Jr. Withheld (null) in silver and gold. FCC data element: "Suffix". |
 | `city` | STRING | City of the contact's mailing address. FCC data element: "City". |
 | `state` | STRING | Two-letter state code of the contact's mailing address. FCC data element: "State". |
+| `attention` | STRING | Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true. FCC data element: "Attention". |
 | `frn` | STRING | FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: "FRN". |
+| `name_withheld` | BOOL | True where this record's name and attention line are withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in this snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06. |
 | `snapshot_date` | DATE | Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it. |
 | `_line_number` | INT64 | Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number. |
 | `_extra_fields` | STRING | Fields beyond the published layout, pipe-joined, kept so nothing is lost. Empty for well-formed records. |
@@ -1181,7 +1186,8 @@ Ownership dimension (SCD Type 2), without contact details.
 | `owner_sk` | STRING | Surrogate key of one ownership version (a hash of registration number and valid_from). |
 | `registration_number` | STRING | Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. |
 | `unique_system_identifier` | INT64 | Unique System Identifier of the registration record that opened this version. |
-| `entity_name` | STRING | Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it. |
+| `entity_name` | STRING | Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures. The FCC's own ASR record shows it. |
+| `name_withheld` | BOOL | True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06. |
 | `entity_type_code` | STRING | Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association. |
 | `entity_type` | STRING | Meaning of entity_type_code, such as Corporation or Individual. |
 | `entity_type_other` | STRING | Kind of entity in words, when the code is H (Other). |

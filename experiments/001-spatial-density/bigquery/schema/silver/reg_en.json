@@ -57,7 +57,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: \"Entity Name\"."
+    "description": "Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: \"Entity Name\"."
   },
   {
     "name": "first_name",
@@ -96,10 +96,22 @@
     "description": "Two-letter state code of the contact's mailing address. FCC data element: \"State\"."
   },
   {
+    "name": "attention",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true. FCC data element: \"Attention\"."
+  },
+  {
     "name": "frn",
     "type": "STRING",
     "mode": "NULLABLE",
     "description": "FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it. FCC data element: \"FRN\"."
+  },
+  {
+    "name": "name_withheld",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True where this record's name and attention line are withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in this snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06."
   },
   {
     "name": "snapshot_date",
