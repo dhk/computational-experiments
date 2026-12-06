@@ -208,6 +208,14 @@ def main(argv=None) -> None:
     hf.add_argument("--tag", help="release tag the examples pin (default: snapshot-<ASR snapshot date>)")
     hf.add_argument("--manifest", type=Path, help="release manifest to ship beside the card (issue #66)")
 
+    vr = sub.add_parser("vendor-run", help="run a vendor's views on the public layers (gold, and silver if the "
+                        "vendor asks) and bundle its documents into an empty folder (publishes nothing)")
+    vr.add_argument("name", help="folder name under vendors/")
+    vr.add_argument("--out", type=Path, required=True, help="folder to write <out>/<name>/ into")
+    vr.add_argument("--context", type=Path, help="a staged Hugging Face folder whose agent files to include")
+    vc = sub.add_parser("vendor-check", help="validate vendors/*/vendor.yml and their view SQL (reads no data)")
+    vc.add_argument("names", nargs="*", help="vendor folder names (default: all)")
+
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
@@ -279,6 +287,16 @@ def main(argv=None) -> None:
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
     elif args.cmd == "hf-stage":
         _hf_stage(args)
+    elif args.cmd == "vendor-run":
+        from . import vendors
+        r = vendors.run(args.name, args.data, args.out, context=args.context)
+        for v in r["views"]:
+            print(f"{v['rows']:>12,} {'row ' if v['rows'] == 1 else 'rows'}  {args.out / args.name / v['file']}")
+        print(f"{len(r['documents'])} documents, record in {args.out / args.name / 'run.json'}")
+    elif args.cmd == "vendor-check":
+        from . import vendors
+        for name in vendors.check(args.names or None):
+            print(f"ok  vendors/{name}")
 
 
 
