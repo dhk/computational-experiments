@@ -1,0 +1,222 @@
+# Dataset-level and table-level text for the public Experiment 001 release.
+#
+# This file is the one source for the prose that describes the release, in both
+# places it is published (issue #67):
+#   * BigQuery: the descriptions of the silver and gold datasets and of every gold
+#     table (`fccasr datasets`, `fccasr ddl`, `fccasr describe`, and the ULS
+#     equivalents), written as plain text.
+#   * Hugging Face: the dataset card that `fccasr hf-stage` writes, as Markdown.
+# Column descriptions stay in columns.yml and uls_columns.yml; the card's column
+# tables are rendered from those too, so no description is ever typed twice.
+#
+# Write only light Markdown here: `code` and [text](https://...) links. BigQuery
+# gets the same text with backticks dropped and each link written as "text (url)".
+# Keep every sentence true for any snapshot: numbers that change with the data
+# (row counts, gaps, snapshot dates) are computed when the card is staged.
+#
+# Sources for the statements below:
+#   ASR files and data elements: https://www.fcc.gov/sites/default/files/pubacc_asr_intro.pdf,
+#     https://www.fcc.gov/sites/default/files/patower-4.pdf
+#   ULS files and fields: the FCC's ULS public access database definitions (SOURCE_DDL_URL
+#     in src/fccasr/uls/layouts.py); download folder https://data.fcc.gov/download/pub/uls/complete/
+#   Azimuth codes: FCC Form 601 Schedule I, Supplementary Schedule 2, item 15 (issue #62, PR 75)
+#   Units and datum: FCC Form 854 instructions, https://www.fcc.gov/sites/default/files/form854.pdf
+
+title: "FCC Public Data: towers and microwave links"
+
+summary: >-
+  Records from two public FCC archives, the Antenna Structure Registration (ASR) and the
+  Universal Licensing System (ULS), typed, joined into a star schema, and versioned as
+  slowly changing dimensions. Licensed antennas and microwave paths are linked to a
+  registered structure where the licence cites an ASR number that exists; many licensed
+  locations cite none, because most short structures need no registration. Every
+  structure and licence row links back to its public FCC record. Independent project,
+  not affiliated with or endorsed by the FCC.
+
+# Sections, in order. `text` goes to both the card and the BigQuery dataset
+# descriptions. `bullets`, when present, follow the text in both. A bullet given as
+# a mapping with `requires: [table.column, ...]` appears only where those gold
+# columns exist: in BigQuery, per bigquery/schema/gold/*.json; on the card, per the
+# staged Parquet files. So text about a column ships with the column, never before.
+sections:
+  - key: sources
+    heading: Sources and provenance
+    text: >-
+      Both archives are the FCC's weekly complete public access files
+      ([data.fcc.gov/download/pub/uls/complete](https://data.fcc.gov/download/pub/uls/complete/)).
+      ASR is the register of antenna structures that need FAA notice; field meanings follow
+      the FCC's [ASR data element definitions](https://www.fcc.gov/sites/default/files/patower-4.pdf).
+      ULS is the licence record for microwave, cellular (site-based), private and commercial
+      land mobile, and paging services. The full pipeline, from download to these tables, is in
+      [github.com/dhk/computational-experiments](https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density)
+      (Experiment 001).
+
+  - key: history
+    heading: Snapshots and history
+    text: >-
+      Each release is built from one or more weekly FCC snapshots. Dimensions keep history as
+      SCD Type 2: `valid_from` and `valid_to` are the snapshot dates on which a version was
+      first and last observed, and `history_source` marks ownership rows backfilled from
+      applications. `fact_registration_change` lists inserts, deletes, relocations, status and
+      owner changes between consecutive snapshots, so it stays empty until two comparable
+      snapshots have been built.
+
+  - key: privacy
+    heading: Owner and licensee names
+    text: >-
+      Names are withheld where the filer may be a person: `dim_owner.entity_name` is null where
+      the owner's entity type is Individual or not given, and `uls_dim_licence.licensee_name` is
+      null where the applicant type is Individual or not given. This is a public interest dataset,
+      and publishing people's names in bulk without a real assessment does not serve that interest.
+      Anyone who needs a name can follow the record link to the FCC's own public record:
+      `dim_structure.asr_record_url` for a structure and `uls_dim_licence.uls_record_url` for a
+      licence. Contact details (street mailing addresses, phone numbers, email addresses, personal
+      name parts) are not published. Structure site addresses are, because they locate the structure,
+      and so are the city and state of an owner's mailing address.
+      To report a record that should be withheld, open an issue at
+      [github.com/dhk/computational-experiments/issues](https://github.com/dhk/computational-experiments/issues).
+
+  - key: azimuth
+    heading: Antenna azimuth
+    text: >-
+      `uls_fact_antenna_snapshot.azimuth` is exactly what the licensee filed. FCC Form 601
+      Schedule I (Supplementary Schedule 2, item 15) uses two codes in that field: "For
+      omnidirectional antennas, enter '360'" and, for a directional antenna without a fixed
+      azimuth, "enter 999". `azimuth_code` (directional, omnidirectional, no_fixed_azimuth,
+      invalid, missing) and `azimuth_deg` (set only for directional antennas, 0 to under 360)
+      decode it. Use `azimuth_deg` for direction and `azimuth_code` to filter.
+      `uls_fact_microwave_path.bearing_deg` is computed from the two endpoints.
+
+  - key: limitations
+    heading: Known limitations
+    text: >-
+      These tables restate what was filed with the FCC. They are not a survey of what is built
+      or on the air.
+    bullets:
+      - >-
+        Not every licensed location is on a registered structure. `match_quality` in
+        `uls_bridge_structure_location` says how each location was linked: no_asr_number (none
+        cited), asr_number_not_found (the cited number has no registration), or confirmed, near
+        or distant by the distance between the two sets of coordinates. Join from ULS to ASR
+        with left joins.
+      - >-
+        Antenna geometry is nominal: azimuth, beamwidth, tilt and heights as filed. It does not
+        model coverage or signal reach.
+      - >-
+        Coordinates are in NAD83 decimal degrees, from the filings. Heights and distances are in
+        metres and frequencies in MHz. Where a column nulls or flags unusable or unusual filed
+        values, its description says so; otherwise values are kept as filed.
+      - requires: [uls_bridge_structure_location.coordinate_status, uls_fact_antenna_snapshot.coordinate_status,
+                   uls_fact_microwave_path.transmit_coordinate_status, uls_fact_microwave_path.receiver_coordinate_status]
+        text: >-
+          ULS coordinates that cannot be a location (a latitude outside -90 to 90, a longitude outside
+          -180 to 180, or not a finite number) are null here, with every distance, length, bearing and
+          structure match computed from them. `coordinate_status` (on paths, `transmit_coordinate_status`
+          and `receiver_coordinate_status`) says valid, invalid_source or missing. The filed values stay
+          in the silver `uls_lo` table and the rows are listed in `uls_rejects`. Nothing is guessed,
+          such as a sign flip or swapped columns, because no fix can be checked.
+      - requires: [uls_fact_antenna_snapshot.frequency_range_valid, uls_fact_microwave_path.frequency_range_valid,
+                   uls_fact_antenna_snapshot.height_suspect, uls_dim_licence.licence_dates_inconsistent]
+        text: >-
+          Three flags mark filed values worth checking and leave the values as filed:
+          `frequency_range_valid` (false for a frequency range that is zero, negative, missing or
+          inverted), `height_suspect` (a tip height that is negative or above 1,000 m, or a centre height above
+          average terrain outside the FCC's own filing range) and
+          `licence_dates_inconsistent` (licence dates out of order). They are checks, not verdicts.
+      - >-
+        About half of ASR owner rows have no entity type, so their names are withheld even when
+        the owner is a business.
+      - >-
+        Values that could not be parsed are null in these tables and listed, with the reason, in
+        the silver `rejects` and `uls_rejects` tables.
+
+  - key: licence
+    heading: Licence and credit
+    text: >-
+      The FCC source data is a U.S. Government work in the public domain. This derived dataset
+      (its structure, typing, joins and history) is licensed
+      [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit: Dave Holmes-Kinsella
+      (github.com/dhk/computational-experiments), from the Federal Communications Commission
+      Antenna Structure Registration and Universal Licensing System public access files.
+
+# Gold tables. `summary` is the table's description; `grain`, `primary_key` and
+# `joins` follow it in both outputs.
+tables:
+  dim_structure:
+    summary: Current attributes of each registered antenna structure (SCD Type 1).
+    grain: one row per ASR registration number.
+    primary_key: [structure_sk]
+    joins:
+      - "`registration_number` to `fact_registration_snapshot`, `dim_owner` and `dim_status` (one structure, many rows)."
+      - "`structure_sk` from the ULS tables' `structure_sk` columns (left join: many licensed locations cite no structure)."
+  dim_owner:
+    summary: Ownership history of each registration (SCD Type 2), without contact details.
+    grain: one row per registration and ownership version.
+    primary_key: [owner_sk]
+    joins:
+      - "`owner_sk` from `fact_registration_snapshot.owner_sk` (left join: a few snapshot rows have no owner record)."
+  dim_status:
+    summary: Status history of each registration (SCD Type 2), with the FCC status description folded in.
+    grain: one row per registration and status version.
+    primary_key: [status_sk]
+    joins:
+      - "`status_sk` from `fact_registration_snapshot.status_sk`."
+  dim_date:
+    summary: Calendar dimension.
+    grain: one row per calendar date.
+    primary_key: [date_key]
+    joins:
+      - "`date_key` from every `*_date_key` column (yyyymmdd)."
+  fact_registration_snapshot:
+    summary: One row per registration per snapshot, with its point and heights as of that date.
+    grain: one row per registration number per snapshot date.
+    primary_key: [snapshot_date, registration_number]
+    joins:
+      - "`structure_sk`, `owner_sk` and `status_sk` to the dimensions; `snapshot_date_key` to `dim_date`."
+  fact_registration_change:
+    summary: >-
+      Inserts, deletes, relocations, status and owner changes between consecutive snapshots.
+      Empty until two comparable snapshots have been built.
+    grain: one row per registration per change between consecutive snapshots.
+    primary_key: [change_date, registration_number, change_type]
+    joins:
+      - "`registration_number` to `dim_structure`; `owner_sk_before` and `owner_sk_after` to `dim_owner`."
+  uls_dim_licence:
+    summary: >-
+      ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's
+      name for organisations only.
+    grain: one row per licence (unique system identifier) and version.
+    primary_key: [licence_sk]
+    joins:
+      - "`licence_sk` from `uls_fact_antenna_snapshot` and `uls_fact_microwave_path` (left join: a few antenna rows carry a key with no licence version)."
+  uls_bridge_structure_location:
+    summary: >-
+      Each ULS location in each snapshot, with the ASR structure it cites if that registration
+      exists, the distance between the two sets of coordinates, and the match quality.
+    grain: one row per licence location per snapshot.
+    primary_key: [snapshot_date, unique_system_identifier, location_number]
+    joins:
+      - "`structure_sk` to `dim_structure` (left join; null where no ASR number is cited or it does not match)."
+      - "`(snapshot_date, unique_system_identifier, location_number)` from the antenna fact."
+  uls_fact_antenna_snapshot:
+    summary: >-
+      One row per licensed antenna per snapshot: pointing, gain, heights, frequency range and
+      power, as filed. Nominal, not coverage.
+    grain: one row per licence location antenna per snapshot.
+    primary_key: [snapshot_date, unique_system_identifier, location_number, antenna_number]
+    joins:
+      - "`licence_sk` to `uls_dim_licence`; `structure_sk` to `dim_structure` (both left joins)."
+      - "`(snapshot_date, unique_system_identifier, location_number)` to `uls_bridge_structure_location` (left join)."
+  uls_fact_microwave_path:
+    summary: One row per microwave path per snapshot, with both ends, their structures, length and bearing.
+    grain: one row per licence path per snapshot.
+    primary_key: [snapshot_date, unique_system_identifier, path_number]
+    joins:
+      - "`transmit_structure_sk` and `receiver_structure_sk` to `dim_structure` (left joins)."
+      - "`licence_sk` to `uls_dim_licence`."
+
+citation:
+  key: holmeskinsella_fcc_wireless
+  title: "FCC Public Data: towers and microwave links"
+  author: Holmes-Kinsella, Dave
+  publisher: Hugging Face
