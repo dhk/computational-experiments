@@ -58,3 +58,18 @@ def test_suppression_removes_rows(tmp_path):
     report = build_bronze(d, tmp_path / "bronze", snap, suppressions=Suppressions.load(sup))
     assert report["reg_hs"]["rows"] == 1 and report["reg_hs"]["suppressed"] == 1
     assert report["reg_ra"] == {"missing": True}
+
+
+def test_rebuild_without_raw_snapshots_refuses_and_deletes_nothing(tmp_path):
+    import pytest
+
+    from fccasr import pipeline as asr_pipeline
+    from fccasr.uls import pipeline as uls_pipeline
+
+    for module, root in ((asr_pipeline, tmp_path), (uls_pipeline, tmp_path / "uls")):
+        built = root / "gold" / "kept.parquet"
+        built.parent.mkdir(parents=True)
+        built.write_bytes(b"built earlier")
+        with pytest.raises(SystemExit, match="Nothing was deleted"):
+            module.rebuild(tmp_path)
+        assert built.read_bytes() == b"built earlier"

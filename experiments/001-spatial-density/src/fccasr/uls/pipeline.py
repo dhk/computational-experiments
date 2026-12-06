@@ -53,10 +53,15 @@ def raw_snapshots(data_root: Path) -> list[date]:
 def rebuild(data_root: Path, **kwargs) -> list[dict]:
     """Rebuild ULS bronze, silver and gold from every raw ULS snapshot, oldest first."""
     p = paths(data_root)
+    snaps = raw_snapshots(data_root)
+    if not snaps:
+        # Refuse before deleting anything: a wrong --data would otherwise wipe built layers
+        # and quietly rebuild nothing.
+        raise SystemExit(f"no ULS raw snapshots under {p['raw']} (each needs <date>/manifest.json); "
+                         "check --data. Nothing was deleted.")
     for layer in ("bronze", "silver", "gold"):
         target = p[layer]
         if target.exists():
             assert target.name == layer and target.parent == Path(data_root) / "uls"
             shutil.rmtree(target)
-    snaps = raw_snapshots(data_root)
     return [build_snapshot(data_root, d, gold=(d == snaps[-1]), **kwargs) for d in snaps]
