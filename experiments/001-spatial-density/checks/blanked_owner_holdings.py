@@ -5,11 +5,7 @@ Owner and licensee names are blanked where the entity type (ASR) or applicant ty
 owners by how much they hold, so a rule for publishing business names can be chosen
 from numbers. It also measures the attention line of the mailing address.
 
-Run on lobster from the experiment folder, with the data folder as the argument:
-
-    cd /home/dhk/src/ce-publish/experiments/001-spatial-density
-    uv run python checks/blanked_owner_holdings.py \\
-        /home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+    uv run python checks/blanked_owner_holdings.py --data <data root>
 
 It reads the newest bronze snapshot (names and attention live only in private bronze)
 and writes nothing. Every printed value goes through ``emit``, which takes numbers
@@ -20,6 +16,7 @@ distinct ASR registrations (structures) or distinct ULS licences, newest snapsho
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -200,11 +197,10 @@ def report(con, label: str, unit: str, snap: str) -> None:
         emit(f"N={n}:   of those, attention shares a word with the name", s_n)
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: blanked_owner_holdings.py <data folder>", file=sys.stderr)
-        return 2
-    data = Path(argv[1]).resolve()
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Counts only: blanked owners by holdings, and the attention line.")
+    ap.add_argument("--data", type=Path, required=True, help="data root (holds bronze/ and uls/bronze/)")
+    data = ap.parse_args(argv).data.resolve()
     con = duckdb.connect()  # in memory; reads parquet, writes nothing
     found = False
     for label, unit, build in (("ASR structures", "structures", asr_rows), ("ULS licences", "licences", uls_rows)):
@@ -219,4 +215,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

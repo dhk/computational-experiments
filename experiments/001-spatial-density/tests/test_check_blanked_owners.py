@@ -77,7 +77,7 @@ def data(tmp_path_factory) -> Path:
 
 
 def _run(capsys, root: Path) -> tuple[int, str]:
-    code = check.main(["blanked_owner_holdings.py", str(root)])
+    code = check.main(["--data", str(root)])
     return code, capsys.readouterr().out
 
 
