@@ -56,16 +56,26 @@ def bigquery_has_column(ref: str) -> bool:
 HasColumn = Callable[[str], bool]
 
 
-def bullets(s: dict, has_column: HasColumn = bigquery_has_column) -> list[str]:
-    """A section's bullets, leaving out any whose ``requires`` columns are not all there."""
+def _items(items: list | None, has_column: HasColumn) -> list[str]:
+    """Strings, or mappings with ``text`` and ``requires``, keeping those whose columns all exist."""
     out = []
-    for b in s.get("bullets") or []:
+    for b in items or []:
         if isinstance(b, dict):
             if not all(has_column(r) for r in b["requires"]):
                 continue
             b = b["text"]
         out.append(" ".join(b.split()))
     return out
+
+
+def bullets(s: dict, has_column: HasColumn = bigquery_has_column) -> list[str]:
+    """A section's bullets, leaving out any whose ``requires`` columns are not all there."""
+    return _items(s.get("bullets"), has_column)
+
+
+def table_notes(table: str, spec: dict | None = None, has_column: HasColumn = bigquery_has_column) -> list[str]:
+    """What to watch for when querying a gold table (its ``notes``), for the card, BigQuery and agents."""
+    return _items((spec or load())["tables"][table].get("notes"), has_column)
 
 
 def section_markdown(s: dict, has_column: HasColumn = bigquery_has_column) -> str:
@@ -83,22 +93,25 @@ def has_table(table: str, spec: dict | None = None) -> bool:
     return table in (spec or load())["tables"]
 
 
-def table_markdown(table: str, spec: dict | None = None) -> str:
-    """Summary, grain, primary key and joins, as Markdown lines for the card."""
+def table_markdown(table: str, spec: dict | None = None, has_column: HasColumn = bigquery_has_column) -> str:
+    """Summary, grain, primary key, joins and notes, as Markdown lines for the card."""
     t = (spec or load())["tables"][table]
     lines = [" ".join(t["summary"].split()), "",
              f"- **Grain:** {t['grain']}",
              f"- **Primary key:** {', '.join(f'`{k}`' for k in t['primary_key'])}"]
     lines += [f"- **Join:** {j}" for j in t.get("joins") or []]
+    lines += [f"- **Note:** {n}" for n in table_notes(table, spec, has_column)]
     return "\n".join(lines)
 
 
 def table_description(table: str, spec: dict | None = None) -> str:
     """The BigQuery description of a gold table: the same text as the card, plain."""
-    t = (spec or load())["tables"][table]
+    spec = spec or load()
+    t = spec["tables"][table]
     parts = [plain(t["summary"]), f"Grain: {plain(t['grain'])}",
              f"Primary key: {', '.join(t['primary_key'])}."]
     parts += [f"Join: {plain(j)}" for j in t.get("joins") or []]
+    parts += [f"Note: {plain(n)}" for n in table_notes(table, spec)]
     return " ".join(parts).replace('"', "'")
 
 
