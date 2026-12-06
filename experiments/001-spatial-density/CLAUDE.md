@@ -1,0 +1,52 @@
+# CLAUDE.md: Experiment 001 (FCC ASR and ULS)
+
+Read the root `CLAUDE.md` first. This file adds what is specific to `fccasr`.
+
+## What it builds
+
+FCC Antenna Structure Registration (towers) and ULS licences (antennas, beams,
+microwave paths), bronze/silver/gold in DuckDB, loaded to BigQuery datasets
+`fcc_asr_bronze` (private), `fcc_asr_silver` and `fcc_asr` (gold), plus the public
+tower map at fccasr.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_` prefix.
+
+## Where to run
+
+- Build worktree: `/home/dhk/src/computational-experiments`. Publish worktree:
+  `/home/dhk/src/ce-publish`.
+- Data: `D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data`.
+  Pass `--data "$D"` on every command, in both worktrees. The `ce-publish` data
+  folder holds only README and suppressions.
+- In `ce-publish`, start with `source /home/dhk/src/ce-publish/scripts/lobster-sync.sh`
+  (needs `$D`; detaches at `origin/main`, runs `uv sync`, leaves you in this folder).
+- Set up: `uv sync --extra dev --extra density`. Tests: `uv run pytest -q` (synthetic, no network).
+
+## Order and heavy jobs
+
+- ASR before ULS: `build <date>` then `uls-build <date>`, because ULS gold reads ASR gold.
+- Heavy (use `../../scripts/ce-run --heavy`): `build`, `rebuild`, `uls-build`,
+  `uls-rebuild`, `density`.
+- `rebuild` and `uls-rebuild` delete bronze, silver and gold under `--data`. On main
+  before PR 47 they delete first and look for raw snapshots after, so a wrong
+  `--data` wipes layers and builds nothing. Check `ls "$D/raw" "$D/uls/raw"` first.
+- Raw snapshots: `$D/raw/<date>/` (ASR) and `$D/uls/raw/<date>/` (ULS). Never touch them.
+
+## Publishing and BigQuery
+
+- `uls-ddl --apply`, `bq-load`, `uls-bq-load`, `describe`, `uls-describe`, `views`,
+  `density-bq` all print first; add `--execute` only after showing the dry run.
+- `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
+  (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
+- `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
+- Silver goes public only after DHK's row-count check. Hugging Face (gold first, repo
+  `dhk/fcc-asr-uls-gold`, CC BY 4.0) only after the rebuild checks pass and DHK says go.
+
+## Rules for this data
+
+- Owner names are blanked wherever `dim_owner.entity_type` is Individual or NULL
+  (DHK's decision, PR 44). Don't undo it or expose those names anywhere public;
+  `asr_record_url` and `uls_record_url` link to the FCC record instead.
+- Contact details live only in bronze.
+- `data/suppressions.csv` removes identifiers from every layer. Changing it needs
+  DHK's yes, then `rebuild` and a reload of every snapshot.
+- `density` writes `results/<snapshot>/` into the repo (committed) and grid cells to
+  `$D/density/<snapshot>/`.

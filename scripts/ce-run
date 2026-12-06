@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# ce-run: run a pipeline command and log it, so any session can see what has run.
+#
+#   ce-run [--heavy] [--note TEXT] -- COMMAND...   run COMMAND, append a line to the log
+#   ce-run --tail [N] [PATTERN]                    show the last N log lines (default 20)
+#   ce-run --running                               show who holds the heavy lock, if anyone
+#
+# --heavy waits for one shared lock, so only one heavy job (build, rebuild, uls-build,
+# density, large bq-load) runs at a time across every worktree and session.
+#
+# Log: $CE_RUNLOG (default /home/dhk/data/ce-runlog.tsv), one tab-separated line per run:
+#   start_utc  end_utc  exit  worktree  branch  commit  folder  note  command
+# Lock: $CE_LOCK (default /tmp/ce-heavy.lock); its holder is written to $CE_LOCK.who.
+set -uo pipefail
+
+LOG="${CE_RUNLOG:-/home/dhk/data/ce-runlog.tsv}"
+LOCK="${CE_LOCK:-/tmp/ce-heavy.lock}"
+
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+clean() { printf '%s' "$*" | tr '\t\n' '  '; }
+
+case "${1:-}" in
+  --tail)
+    n="${2:-20}"; pat="${3:-}"
+    [ -f "$LOG" ] || { echo "ce-run: no log yet at $LOG" >&2; exit 0; }
+    if [ -n "$pat" ]; then grep -F -- "$pat" "$LOG" | tail -n "$n"; else tail -n "$n" "$LOG"; fi
+    exit 0 ;;
+  --running)
+    if [ -s "$LOCK.who" ] && ! flock -n "$LOCK" true 2>/dev/null; then
+      echo "heavy lock held: $(cat "$LOCK.who")"
+    else
+      echo "heavy lock free"
+    fi
+    exit 0 ;;
+  ""|-h|--help) usage ;;
+esac
+
+heavy=0; note=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --heavy) heavy=1; shift ;;
+    --note) note="${2:-}"; shift 2 ;;
+    --) shift; break ;;
+    *) usage ;;
+  esac
+done
+[ $# -gt 0 ] || usage
+
+top="$(git rev-parse --show-toplevel 2>/dev/null || echo -)"
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo -)"
+commit="$(git rev-parse --short HEAD 2>/dev/null || echo -)"
+[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] || commit="$commit+dirty"
+cmd="$(clean "$*")"
+
+mkdir -p "$(dirname "$LOG")"
+if [ ! -f "$LOG" ]; then
+  printf 'start_utc\tend_utc\texit\tworktree\tbranch\tcommit\tfolder\tnote\tcommand\n' > "$LOG"
+fi
+
+run() {
+  start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  "$@"; rc=$?
+  end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$start" "$end" "$rc" "$top" "$branch" \
+    "$commit" "$PWD" "$(clean "$note")" "$cmd" >> "$LOG"
+  return $rc
+}
+
+if [ "$heavy" = 1 ]; then
+  exec 9>"$LOCK"
+  if ! flock -n 9; then
+    echo "ce-run: waiting for the heavy lock, held by: $(cat "$LOCK.who" 2>/dev/null || echo unknown)" >&2
+    flock 9
+  fi
+  printf '%s since %s: %s (in %s)\n' "$$" "$(date -u +%H:%M:%SZ)" "$cmd" "$PWD" > "$LOCK.who"
+  run "$@"; rc=$?
+  : > "$LOCK.who"
+  exit $rc
+fi
+run "$@"
