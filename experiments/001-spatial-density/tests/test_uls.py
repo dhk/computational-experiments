@@ -97,11 +97,19 @@ def test_silver_drops_contact_details_demographics_and_individuals_names(root, s
         assert not names & set(cols), rt
     rows = sql(f"select entity_type, entity_name, applicant_type_code from '$silver/uls_en/{LAST}/data.parquet'")
     assert all(not t.startswith("C") for t, _, _ in rows)  # contacts are gone
-    assert all(name is None for _, name, a in rows if a == "I")
+    assert all(name is None for _, name, a in rows if a in ("I", None))
     assert ("L", "EXAMPLE MICROWAVE LLC", "C") in rows
     rej = sql(f"select source_table, column_name, reason from '$silver/uls_rejects/{LAST}/data.parquet'")
     assert ("uls_en", "*", "too many fields; record kept only in bronze") in rej
     assert ("uls_an", "azimuth", "unparseable decimal") in rej
+
+
+def test_licensee_name_withheld_for_individuals_and_missing_types():
+    con = duckdb.connect()
+    cases = {"I": True, "i": True, " I ": True, None: True, "": True, "  ": True, "C": False, "P": False}
+    for code, withheld in cases.items():
+        got = con.execute(f"select {silver.licensee_name_withheld('t')} from (select ?::varchar as t)", [code]).fetchone()[0]
+        assert got is withheld, code
 
 
 def test_asr_number_normalised_to_seven_digits():

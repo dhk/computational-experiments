@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_dim_licen
   `cancellation_date` DATE OPTIONS (description = "Date the licence was cancelled"),
   `effective_date` DATE OPTIONS (description = "Effective date of the licence's latest action."),
   `last_action_date` DATE OPTIONS (description = "Date of the latest action on the licence."),
-  `licensee_name` STRING OPTIONS (description = "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."),
+  `licensee_name` STRING OPTIONS (description = "Licensee's entity name. Null when the applicant type is Individual (I) or not given: those names stay in private bronze, and uls_record_url links to the FCC's public record."),
   `licensee_frn` STRING OPTIONS (description = "FCC Registration Number of the licensee."),
   `licensee_applicant_type_code` STRING OPTIONS (description = "Licensee's applicant type, as filed; I is an individual."),
   `valid_from` DATE OPTIONS (description = "First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date."),
