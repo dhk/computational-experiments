@@ -9,16 +9,17 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_bridge_st
   `source_family` STRING OPTIONS (description = "The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging)."),
   `asr_registration_number` STRING OPTIONS (description = "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."),
   `structure_sk` STRING OPTIONS (description = "Surrogate key of the structure (a hash of the registration number)."),
-  `latitude` FLOAT64 OPTIONS (description = "Signed decimal latitude of the ULS location."),
-  `longitude` FLOAT64 OPTIONS (description = "Signed decimal longitude of the ULS location."),
+  `latitude` FLOAT64 OPTIONS (description = "Signed decimal latitude of the ULS location. Null unless coordinate_status is valid."),
+  `longitude` FLOAT64 OPTIONS (description = "Signed decimal longitude of the ULS location. Null unless coordinate_status is valid."),
+  `coordinate_status` STRING OPTIONS (description = "Whether the filed coordinates are a location: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked."),
   `asr_latitude` FLOAT64 OPTIONS (description = "Latitude of the cited ASR structure"),
   `asr_longitude` FLOAT64 OPTIONS (description = "Longitude of the cited ASR structure"),
-  `distance_m` FLOAT64 OPTIONS (description = "Great-circle distance between the ULS and ASR coordinates"),
-  `match_quality` STRING OPTIONS (description = "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates, no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built).")
+  `distance_m` FLOAT64 OPTIONS (description = "Great-circle distance between the ULS and ASR coordinates, in metres. Null when either set is missing or the ULS coordinate_status is not valid."),
+  `match_quality` STRING OPTIONS (description = "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates (no usable ULS or ASR coordinates; see coordinate_status), no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built).")
 )
 PARTITION BY snapshot_date
 CLUSTER BY unique_system_identifier
-OPTIONS (description = "ULS locations per snapshot linked to the ASR structure they cite, with distance and match quality.");
+OPTIONS (description = "Each ULS location in each snapshot, with the ASR structure it cites if that registration exists, the distance between the two sets of coordinates, and the match quality. Grain: one row per licence location per snapshot. Primary key: snapshot_date, unique_system_identifier, location_number. Join: structure_sk to dim_structure (left join; null where no ASR number is cited or it does not match). Join: (snapshot_date, unique_system_identifier, location_number) from the antenna fact.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_dim_licence` (
   `licence_sk` STRING OPTIONS (description = "Surrogate key of one version of a licence (uls_dim_licence)."),
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_dim_licen
   `cancellation_date` DATE OPTIONS (description = "Date the licence was cancelled"),
   `effective_date` DATE OPTIONS (description = "Effective date of the licence's latest action."),
   `last_action_date` DATE OPTIONS (description = "Date of the latest action on the licence."),
+  `licence_dates_inconsistent` BOOL OPTIONS (description = "True when this version's dates need checking: grant_date later than valid_from (the snapshot that first showed it), expired_date before grant_date, or cancellation_date before grant_date. The dates stay as filed. A check, not a verdict: a licence cancelled or lapsing during processing can legitimately show expiry or cancellation before grant."),
   `licensee_name` STRING OPTIONS (description = "Licensee's entity name. Null where licensee_name_withheld is true: those names stay in private bronze, and uls_record_url links to the FCC's public record."),
   `licensee_name_withheld` BOOL OPTIONS (description = "True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type. Rule decided by DHK on 2026-12-06."),
   `licensee_frn` STRING OPTIONS (description = "FCC Registration Number of the licensee."),
@@ -43,7 +45,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_dim_licen
   `is_current` BOOL OPTIONS (description = "True for the version in force in the latest snapshot.")
 )
 CLUSTER BY unique_system_identifier
-OPTIONS (description = "ULS licence dimension (SCD Type 2); licensee names for organisations only.");
+OPTIONS (description = "ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name for organisations only. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version).");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_antenna_snapshot` (
   `snapshot_date` DATE OPTIONS (description = "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."),
@@ -60,8 +62,9 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_ante
   `structure_sk` STRING OPTIONS (description = "Surrogate key of the structure (a hash of the registration number)."),
   `asr_registration_number` STRING OPTIONS (description = "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."),
   `match_quality` STRING OPTIONS (description = "Evidence for the structure link; see uls_bridge_structure_location."),
-  `latitude` FLOAT64 OPTIONS (description = "Signed decimal latitude of the antenna's location."),
-  `longitude` FLOAT64 OPTIONS (description = "Signed decimal longitude of the antenna's location."),
+  `latitude` FLOAT64 OPTIONS (description = "Signed decimal latitude of the antenna's location. Null unless coordinate_status is valid."),
+  `longitude` FLOAT64 OPTIONS (description = "Signed decimal longitude of the antenna's location. Null unless coordinate_status is valid."),
+  `coordinate_status` STRING OPTIONS (description = "Whether the location's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the antenna's location record is absent."),
   `antenna_type_code` STRING OPTIONS (description = "Antenna type code, as filed (for example transmit or receive)."),
   `azimuth` NUMERIC OPTIONS (description = "Azimuth exactly as filed, in degrees clockwise from true north. FCC Form 601 Schedule I uses codes here: 360 for an omnidirectional antenna and 999 for a directional antenna without a fixed azimuth. Use azimuth_deg and azimuth_code for analysis."),
   `azimuth_code` STRING OPTIONS (description = "How azimuth decodes, following FCC Form 601 Schedule I (Supplementary Schedule 2, item 15): directional (a direction in azimuth_deg), omnidirectional (360 filed with a beamwidth of 360, none or not between 0 and 360), no_fixed_azimuth (999 filed), invalid (any other value outside 0 to under 360) or missing (none filed)."),
@@ -69,19 +72,21 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_ante
   `beamwidth` NUMERIC OPTIONS (description = "Horizontal beamwidth of the main lobe, in degrees, as filed."),
   `tilt` NUMERIC OPTIONS (description = "Antenna tilt in degrees"),
   `gain` NUMERIC OPTIONS (description = "Antenna gain"),
-  `height_to_tip` NUMERIC OPTIONS (description = "Height of the antenna's tip above ground"),
-  `height_to_center_raat` NUMERIC OPTIONS (description = "Height of the antenna's centre of radiation above ground"),
+  `height_to_tip` NUMERIC OPTIONS (description = "Height of the antenna's tip above ground, in metres, as filed. See height_suspect."),
+  `height_to_center_raat` NUMERIC OPTIONS (description = "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. See height_suspect."),
+  `height_suspect` BOOL OPTIONS (description = "True when height_to_tip (above ground) is negative or above 1,000 m, or height_to_center_raat (above average terrain) is below -1,000 m or above 6,194 m, the FCC's own filing range for that field in most services (ULS error code 4560); false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres. A check, not a verdict: the tip band is provisional and some services accept a centre down to -6,194 m."),
   `polarization_code` STRING OPTIONS (description = "Polarisation code"),
   `path_number` INT64 OPTIONS (description = "Number of the microwave path within the licence."),
   `frequency_min_mhz` NUMERIC OPTIONS (description = "Lowest assigned frequency on the antenna"),
   `frequency_max_mhz` NUMERIC OPTIONS (description = "Highest assigned frequency or band edge on the antenna"),
+  `frequency_range_valid` BOOL OPTIONS (description = "False when frequency_min_mhz or frequency_max_mhz is zero, negative or missing, or the minimum is above the maximum; true otherwise; null when no frequency was filed. The frequencies stay as filed. Zero is most likely not entered, but no FCC source documents it as a code."),
   `frequency_count` INT64 OPTIONS (description = "Number of frequency records on the antenna."),
   `max_erp_w` NUMERIC OPTIONS (description = "Highest effective radiated power filed for the antenna or its frequencies, in watts."),
   `max_eirp_dbm` NUMERIC OPTIONS (description = "Highest EIRP filed for the antenna's frequencies")
 )
 PARTITION BY snapshot_date
 CLUSTER BY unique_system_identifier
-OPTIONS (description = "One row per licensed antenna per snapshot: pointing, gain, height, frequency range and power. Nominal, not coverage.");
+OPTIONS (description = "One row per licensed antenna per snapshot: pointing, gain, heights, frequency range and power, as filed. Nominal, not coverage. Grain: one row per licence location antenna per snapshot. Primary key: snapshot_date, unique_system_identifier, location_number, antenna_number. Join: licence_sk to uls_dim_licence; structure_sk to dim_structure (both left joins). Join: (snapshot_date, unique_system_identifier, location_number) to uls_bridge_structure_location (left join).");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_microwave_path` (
   `snapshot_date` DATE OPTIONS (description = "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."),
@@ -102,17 +107,20 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_micr
   `path_type_desc` STRING OPTIONS (description = "Path type"),
   `transmit_structure_sk` STRING OPTIONS (description = "ASR structure key of the transmitting end"),
   `transmit_registration_number` STRING OPTIONS (description = "ASR registration number of the transmitting end's structure"),
-  `transmit_latitude` FLOAT64 OPTIONS (description = "Latitude of the transmitting end."),
-  `transmit_longitude` FLOAT64 OPTIONS (description = "Longitude of the transmitting end."),
+  `transmit_latitude` FLOAT64 OPTIONS (description = "Latitude of the transmitting end. Null unless transmit_coordinate_status is valid."),
+  `transmit_longitude` FLOAT64 OPTIONS (description = "Longitude of the transmitting end. Null unless transmit_coordinate_status is valid."),
+  `transmit_coordinate_status` STRING OPTIONS (description = "Whether the transmitting end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."),
   `receiver_structure_sk` STRING OPTIONS (description = "ASR structure key of the receiving end"),
   `receiver_registration_number` STRING OPTIONS (description = "ASR registration number of the receiving end's structure"),
-  `receiver_latitude` FLOAT64 OPTIONS (description = "Latitude of the receiving end."),
-  `receiver_longitude` FLOAT64 OPTIONS (description = "Longitude of the receiving end."),
-  `length_km` FLOAT64 OPTIONS (description = "Great-circle length of the path"),
-  `bearing_deg` FLOAT64 OPTIONS (description = "Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360)."),
+  `receiver_latitude` FLOAT64 OPTIONS (description = "Latitude of the receiving end. Null unless receiver_coordinate_status is valid."),
+  `receiver_longitude` FLOAT64 OPTIONS (description = "Longitude of the receiving end. Null unless receiver_coordinate_status is valid."),
+  `receiver_coordinate_status` STRING OPTIONS (description = "Whether the receiving end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."),
+  `length_km` FLOAT64 OPTIONS (description = "Great-circle length of the path, in kilometres. Null unless both ends' coordinate status is valid."),
+  `bearing_deg` FLOAT64 OPTIONS (description = "Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360). Null unless both ends' coordinate status is valid."),
   `frequency_min_mhz` NUMERIC OPTIONS (description = "Lowest assigned frequency on the transmitting antenna"),
-  `frequency_max_mhz` NUMERIC OPTIONS (description = "Highest assigned frequency or band edge on the transmitting antenna")
+  `frequency_max_mhz` NUMERIC OPTIONS (description = "Highest assigned frequency or band edge on the transmitting antenna"),
+  `frequency_range_valid` BOOL OPTIONS (description = "Same rule as in uls_fact_antenna_snapshot, for the transmitting antenna's range: false when an end is zero, negative or missing or the minimum is above the maximum; null when no frequency was filed.")
 )
 PARTITION BY snapshot_date
 CLUSTER BY unique_system_identifier
-OPTIONS (description = "One row per microwave path per snapshot with both ends, length and bearing.");
+OPTIONS (description = "One row per microwave path per snapshot, with both ends, their structures, length and bearing. Grain: one row per licence path per snapshot. Primary key: snapshot_date, unique_system_identifier, path_number. Join: transmit_structure_sk and receiver_structure_sk to dim_structure (left joins). Join: licence_sk to uls_dim_licence.");

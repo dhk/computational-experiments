@@ -78,6 +78,12 @@
     "description": "Date of the latest action on the licence."
   },
   {
+    "name": "licence_dates_inconsistent",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True when this version's dates need checking: grant_date later than valid_from (the snapshot that first showed it), expired_date before grant_date, or cancellation_date before grant_date. The dates stay as filed. A check, not a verdict: a licence cancelled or lapsing during processing can legitimately show expiry or cancellation before grant."
+  },
+  {
     "name": "licensee_name",
     "type": "STRING",
     "mode": "NULLABLE",

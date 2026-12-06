@@ -69,6 +69,19 @@ def main(argv=None) -> None:
     pa_.add_argument("--revoke", action="store_true", help="remove public read instead")
     pa_.add_argument("--execute", action="store_true")
 
+    rt = sub.add_parser("retention", help="list every table, partition or dataset-default expiration on the "
+                        "three datasets and print (or with --execute run) the ALTERs that clear them; "
+                        "--check only reports and exits 1 if any is set")
+    rt.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rt_mode = rt.add_mutually_exclusive_group()
+    rt_mode.add_argument("--execute", action="store_true")
+    rt_mode.add_argument("--check", action="store_true")
+
+    lg = sub.add_parser("legacy", help="print (or with --execute run) the bq updates that mark the old "
+                        "fcc_asr* datasets superseded, then check none is publicly readable (exit 1 if one is)")
+    lg.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    lg.add_argument("--execute", action="store_true")
+
     rn = sub.add_parser("render", help="write the tower map viewer and its data into a folder")
     rn.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
     rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
@@ -151,6 +164,13 @@ def main(argv=None) -> None:
     ul.add_argument("--layers", default="bronze,silver,gold")
     ul.add_argument("--execute", action="store_true")
 
+    hf = sub.add_parser("hf-stage", help="copy the gold Parquet files and write the Hugging Face dataset card "
+                        "into an empty folder (uploads nothing)")
+    hf.add_argument("--out", type=Path, required=True, help="empty folder to stage into")
+    hf.add_argument("--repo", required=True, help="Hugging Face dataset repo id, for the card's examples")
+    hf.add_argument("--tag", help="release tag the examples pin (default: snapshot-<ASR snapshot date>)")
+    hf.add_argument("--manifest", type=Path, help="release manifest to ship beside the card (issue #66)")
+
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
@@ -180,6 +200,11 @@ def main(argv=None) -> None:
         cmds = bigquery.load_commands(args.data, args.snapshot_date, args.project,
                                       tuple(args.layers.split(",")))
         bigquery.run(cmds, execute=args.execute)
+        _check_retention(args)
+    elif args.cmd == "retention":
+        raise SystemExit(bigquery.retention(args.project, execute=args.execute, check=args.check))
+    elif args.cmd == "legacy":
+        raise SystemExit(bigquery.legacy(args.project, execute=args.execute))
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
     elif args.cmd == "render":
@@ -212,7 +237,21 @@ def main(argv=None) -> None:
         _uls(args)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
+    elif args.cmd == "hf-stage":
+        _hf_stage(args)
 
+
+
+def _hf_stage(args) -> None:
+    from . import huggingface
+    s = huggingface.stage(args.data, args.out, args.repo, tag=args.tag, manifest=args.manifest)
+    for t in s.tables:
+        state = f"{t.bytes / 1e6:9.1f} MB" if t.staged else "  left out"
+        print(f"{t.rows:>12,} rows {state}  {t.path}" + (f"  ({t.reason})" if not t.staged else ""))
+    print(f"staged {len(s.included)} tables, {sum(t.rows for t in s.included):,} rows, card in {s.out / 'README.md'}")
+    print(f"ASR snapshot {s.asr_snapshot}, ULS snapshot {s.uls_snapshot}")
+    print(f"names withheld: {s.facts['asr_names_withheld']:,} ASR owner rows, "
+          f"{s.facts['uls_names_withheld']:,} ULS licence rows; names left on them: 0")
 
 
 def _uls(args) -> None:
@@ -242,6 +281,14 @@ def _uls(args) -> None:
     elif args.cmd == "uls-bq-load":
         bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project,
                                           tuple(args.layers.split(","))), execute=args.execute)
+        # The retention check runs at the end of publish-uls.sh, after uls-describe, so a
+        # failed check never leaves a replaced table without its descriptions.
+
+
+def _check_retention(args) -> None:
+    """After a real ASR load (descriptions already restored), fail if anything would expire (#60)."""
+    if args.execute and bigquery.retention(args.project, check=True):
+        raise SystemExit("load done, but an expiration is set: run `fccasr retention` and clear it")
 
 
 if __name__ == "__main__":

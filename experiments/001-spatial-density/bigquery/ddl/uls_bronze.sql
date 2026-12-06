@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless_bronze.uls_an
   `receive_zone_code` STRING OPTIONS (description = "As delivered, text. Receive zone code"),
   `antenna_type_code` STRING OPTIONS (description = "As delivered, text. Antenna type code, as filed (for example transmit or receive)."),
   `height_to_tip` STRING OPTIONS (description = "As delivered, text. Height of the antenna's tip above ground"),
-  `height_to_center_raat` STRING OPTIONS (description = "As delivered, text. Height of the antenna's centre of radiation above ground"),
+  `height_to_center_raat` STRING OPTIONS (description = "As delivered, text. Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT."),
   `antenna_make` STRING OPTIONS (description = "As delivered, text. Antenna manufacturer"),
   `antenna_model` STRING OPTIONS (description = "As delivered, text. Antenna model"),
   `tilt` STRING OPTIONS (description = "As delivered, text. Antenna tilt in degrees"),

@@ -29,6 +29,7 @@ from ..bigquery import (
     _sql_string,
     bq_type,
 )
+from .. import release_text
 from . import columns
 from .gold import GOLD_TABLES
 from .layouts import RECORDS, SOURCE_DDL_URL, table_name
@@ -46,10 +47,6 @@ DESCRIPTIONS = {
     "uls_antenna_history_scd2": "ULS antenna history, SCD Type 2: azimuth, beamwidth, gain, tilt and heights.",
     "uls_frequency_history_scd2": "ULS frequency history, SCD Type 2: assigned frequency and power.",
     "uls_path_history_scd2": "ULS microwave path history, SCD Type 2: transmit and receive ends.",
-    "uls_dim_licence": "ULS licence dimension (SCD Type 2); licensee names for organisations only.",
-    "uls_bridge_structure_location": "ULS locations per snapshot linked to the ASR structure they cite, with distance and match quality.",
-    "uls_fact_antenna_snapshot": "One row per licensed antenna per snapshot: pointing, gain, height, frequency range and power. Nominal, not coverage.",
-    "uls_fact_microwave_path": "One row per microwave path per snapshot with both ends, length and bearing.",
 }
 
 
@@ -62,6 +59,8 @@ def layer_tables(layer: str) -> list[str]:
 
 
 def table_description(layer: str, table: str) -> str:
+    if layer == "gold" and release_text.has_table(table):
+        return release_text.table_description(table)
     desc = DESCRIPTIONS.get(table)
     if desc is None:
         rt = table.split("_", 1)[1].upper()

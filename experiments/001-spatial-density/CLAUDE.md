@@ -6,8 +6,9 @@ Read the root `CLAUDE.md` first. This file adds what is specific to `fccasr`.
 
 FCC Antenna Structure Registration (towers) and ULS licences (antennas, beams,
 microwave paths), bronze/silver/gold in DuckDB, loaded to BigQuery datasets
-`fcc_asr_bronze` (private), `fcc_asr_silver` and `fcc_asr` (gold), plus the public
-tower map at fccasr.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_` prefix.
+`fcc_wireless_bronze` (private), `fcc_wireless_silver` and `fcc_wireless` (gold), plus the
+public tower map at fcc-wireless.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_`
+prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or read from them.
 
 ## Where to run
 
@@ -34,11 +35,19 @@ tower map at fccasr.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_` pr
 
 - `uls-ddl --apply`, `bq-load`, `uls-bq-load`, `describe`, `uls-describe`, `views`,
   `density-bq` all print first; add `--execute` only after showing the dry run.
+- Nothing in the datasets may expire (issue #60): `retention` lists and clears any
+  expiration (`--execute`), and `bq-load --execute` / `publish-uls.sh --execute` fail if one is set.
 - `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
   (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
 - `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
-- Silver goes public only after DHK's row-count check. Hugging Face (gold first, repo
-  `dhk/fcc-asr-uls-gold`, CC BY 4.0) only after the rebuild checks pass and DHK says go.
+- Silver goes public only after DHK's row-count check. Hugging Face (gold only, repo
+  `davehk/fcc-wireless-towers-and-links`, CC BY 4.0): `uv run fccasr --data "$D" hf-stage
+  --out <empty folder> --repo davehk/fcc-wireless-towers-and-links` stages the files and card and
+  uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's.
+- Release prose lives in `bigquery/dataset.yml` and column text in `bigquery/columns.yml` and
+  `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
+  generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
+  `fccasr uls-ddl`.
 
 ## Rules for this data
 

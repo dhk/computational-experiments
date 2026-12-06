@@ -203,3 +203,8 @@ def test_emit_refuses_text():
     for bad in ("NINEFOLD", None, True):
         with pytest.raises(TypeError):
             check.emit("label", bad)
+
+
+def test_dataset_text_states_the_threshold():
+    text = (Path(__file__).resolve().parents[1] / "bigquery" / "dataset.yml").read_text()
+    assert f"{withhold.PUBLISH_MIN_STRUCTURES} or more current registrations" in " ".join(text.split())

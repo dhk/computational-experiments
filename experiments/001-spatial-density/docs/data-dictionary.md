@@ -1164,7 +1164,7 @@ Registration status history, SCD Type 2.
 
 ### dim_date
 
-Calendar dimension.
+Calendar dimension. Grain: one row per calendar date. Primary key: date_key. Join: date_key from every *_date_key column (yyyymmdd).
 
 | Column | Type | Description |
 |---|---|---|
@@ -1179,7 +1179,7 @@ Calendar dimension.
 
 ### dim_owner
 
-Ownership dimension (SCD Type 2), without contact details.
+Ownership history of each registration (SCD Type 2), without contact details. Grain: one row per registration and ownership version. Primary key: owner_sk. Join: owner_sk from fact_registration_snapshot.owner_sk (left join: a few snapshot rows have no owner record).
 
 | Column | Type | Description |
 |---|---|---|
@@ -1201,7 +1201,7 @@ Ownership dimension (SCD Type 2), without contact details.
 
 ### dim_status
 
-Status dimension (SCD Type 2) with code descriptions.
+Status history of each registration (SCD Type 2), with the FCC status description folded in. Grain: one row per registration and status version. Primary key: status_sk. Join: status_sk from fact_registration_snapshot.status_sk.
 
 | Column | Type | Description |
 |---|---|---|
@@ -1222,7 +1222,7 @@ Status dimension (SCD Type 2) with code descriptions.
 
 ### dim_structure
 
-Current structure attributes (SCD Type 1).
+Current attributes of each registered antenna structure (SCD Type 1). Grain: one row per ASR registration number. Primary key: structure_sk. Join: registration_number to fact_registration_snapshot, dim_owner and dim_status (one structure, many rows). Join: structure_sk from the ULS tables' structure_sk columns (left join: many licensed locations cite no structure).
 
 | Column | Type | Description |
 |---|---|---|
@@ -1258,7 +1258,7 @@ Current structure attributes (SCD Type 1).
 
 ### fact_registration_change
 
-Inserts, deletes, relocations, status and owner changes between consecutive snapshots.
+Inserts, deletes, relocations, status and owner changes between consecutive snapshots. Empty until two comparable snapshots have been built. Grain: one row per registration per change between consecutive snapshots. Primary key: change_date, registration_number, change_type. Join: registration_number to dim_structure; owner_sk_before and owner_sk_after to dim_owner.
 
 | Column | Type | Description |
 |---|---|---|
@@ -1278,7 +1278,7 @@ Inserts, deletes, relocations, status and owner changes between consecutive snap
 
 ### fact_registration_snapshot
 
-One row per registration per weekly snapshot: the point corpus as of each date.
+One row per registration per snapshot, with its point and heights as of that date. Grain: one row per registration number per snapshot date. Primary key: snapshot_date, registration_number. Join: structure_sk, owner_sk and status_sk to the dimensions; snapshot_date_key to dim_date.
 
 | Column | Type | Description |
 |---|---|---|
