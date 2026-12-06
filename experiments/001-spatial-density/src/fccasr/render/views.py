@@ -17,7 +17,9 @@ bad row in a snapshot would either fail every map query or draw in the wrong pla
 The views first admit only rows whose coordinates are finite and in range
 (:func:`coordinate_ok`), and then use the ``SAFE.`` forms of the constructors as a
 second line of defence, so anything that still slips through becomes a NULL
-geography rather than an error.
+geography rather than an error. ``v_tower_map`` keeps every structure and leaves
+its geography NULL; ``v_beam_wedge`` and ``v_microwave_path`` leave out rows they
+cannot draw, so they count drawable antennas and paths, not all of them.
 """
 
 from __future__ import annotations
@@ -84,7 +86,7 @@ def tower_map_view_sql(project: str, dataset: str = GOLD_DATASET) -> str:
 options (description = "{VIEW_DESCRIPTION}")
 as
 -- One row per structure, kept even when its coordinates are bad; position and
--- lat_long are NULL then, so no map draws it in a wrong place.
+-- lat_long are NULL then. latitude and longitude stay as filed.
 select t.*,
        case when {ok} then safe.st_geogpoint(t.longitude, t.latitude) end as position,
        {structure_type_case('t.structure_type')} as structure_type_label,
@@ -93,6 +95,13 @@ from (
 {inner}
 ) t
 """
+
+
+# One arc point of a wedge, in radians, from the site (lat1, lon1), the angular radius d
+# and the bearing b: the same great-circle step as ``data.wedge``. Plain SQL that
+# BigQuery and DuckDB both run, so the tests can check it against ``data.wedge``.
+ARC_LAT2_SQL = "asin(greatest(-1.0, least(1.0, sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b))))"
+ARC_LON2_SQL = "lon1 + atan2(sin(b) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2))"
 
 
 def beam_wedge_view_sql(project: str, dataset: str = GOLD_DATASET, km: float = WEDGE_KM,
@@ -120,10 +129,14 @@ pts as (
 arc as (
   select snapshot_date, unique_system_identifier, location_number, antenna_number,
          array_agg(safe.st_geogpoint(
-           (lon1 + atan2(sin(b) * sin(d) * cos(lat1),
-                         cos(d) - sin(lat1) * sin(asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b))))) * {deg},
-           asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(b)) * {deg}) ignore nulls order by i) as edge
-  from pts group by 1, 2, 3, 4
+           ({ARC_LON2_SQL}) * {deg}, lat2 * {deg}) ignore nulls order by i) as edge
+  from (
+    -- Clamp before ASIN: near a pole rounding can push the sine just past 1, and ASIN
+    -- raises outside [-1, 1], which SAFE. on the outer constructor does not catch.
+    select *, {ARC_LAT2_SQL} as lat2
+    from pts
+  )
+  group by 1, 2, 3, 4
 )
 -- safe. turns a ring BigQuery rejects into a null wedge rather than a failed query, and a
 -- wedge missing an arc point is NULL rather than a different shape.

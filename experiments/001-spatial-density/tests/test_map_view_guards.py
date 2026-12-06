@@ -115,3 +115,42 @@ def test_every_geography_constructor_is_safe(name):
     calls = re.findall(r"(safe\.)?(st_geogpoint|st_makeline|st_makepolygon)\(", sql, re.IGNORECASE)
     assert calls, "expected geography constructors"
     assert all(prefix for prefix, _ in calls), f"unguarded constructor in {name}: {calls}"
+
+
+@pytest.mark.parametrize("lat, lon, az, bw", [
+    (37.78, -122.39, 0.0, 30.0),     # north-facing
+    (37.78, -122.39, 250.0, 60.0),
+    (-33.9, 151.2, 120.0, 10.0),
+    (64.8, -147.7, 359.0, 2.0),
+])
+def test_wedge_arc_sql_matches_python_wedge(lat, lon, az, bw):
+    expected = views_data_wedge(lat, lon, az, bw)[1:-1]
+    got = arc_points(lat, lon, az, bw)
+    flat = lambda pts: [v for pt in pts for v in pt]
+    assert flat(got) == pytest.approx(flat(expected), abs=1e-9)
+
+
+def test_wedge_arc_near_the_pole_does_not_raise():
+    # 5 km from the north pole, pointing at it: the asin argument can round past 1.
+    got = arc_points(90 - 0.0449, 10.0, 0.0, 30.0)
+    assert len(got) == views.WEDGE_STEPS + 1
+    assert all(-90 <= la <= 90 for _, la in got)
+
+
+def views_data_wedge(lat, lon, az, bw):
+    from fccasr.render import data
+    return data.wedge(lat, lon, az, bw, views.WEDGE_KM, views.WEDGE_STEPS)
+
+
+def arc_points(lat, lon, az, bw):
+    import math
+    r, steps = 6371.0088, views.WEDGE_STEPS
+    rows = duckdb.sql(f"""
+        with pts as (
+          select i, {math.radians(lat)!r} as lat1, {math.radians(lon)!r} as lon1, {views.WEDGE_KM / r!r} as d,
+                 radians({az!r} - {bw!r} / 2 + {bw!r} * i / {steps}) as b
+          from range(0, {steps + 1}) t(i)
+        ), p2 as (select *, {views.ARC_LAT2_SQL} as lat2 from pts)
+        select degrees({views.ARC_LON2_SQL}), degrees(lat2) from p2 order by i
+    """).fetchall()
+    return [tuple(r) for r in rows]
