@@ -2,7 +2,10 @@
 
 import json
 import math
+import shutil
+import subprocess
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -225,6 +228,20 @@ def test_licence_sites_go_in_their_own_tiles(tmp_path):
     for key in index["tiles"]:
         tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
         assert "site" not in tile["ant"] and all(tw >= 0 for tw in tile["ant"]["tower"])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_licence_sites_follow_the_search_ring_and_drawn_area(tmp_path):
+    """#32: the page's own site functions, run in node over a demo render, count the same sites
+    inside a ring, an area, both, neither and an empty ring as a brute-force count does."""
+    towers = data.pack_towers(demo.towers(n=4000), demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    site.write_site(tmp_path, towers, demo.beams(towers))
+    check = Path(__file__).parent / "js" / "site_geo_check.mjs"
+    run = subprocess.run(["node", str(check), str(site.ASSETS / "index.html"), str(tmp_path)],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout + run.stderr
+    counts = json.loads(run.stdout)
+    assert counts["empty_ring"]["brute"] == 0 < counts["ring"]["brute"] < counts["cleared"]["brute"]
 
 
 def test_page_is_renamed_and_says_it_is_independent(tmp_path, gold):
