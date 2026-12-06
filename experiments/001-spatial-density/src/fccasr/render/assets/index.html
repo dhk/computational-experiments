@@ -3,20 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Registered antenna structures and their nominal beams · DHK</title>
-<meta name="description" content="Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with licensed transmitters drawn as nominal beams and microwave paths.">
+<title>FCC Public Data: towers and microwave links</title>
+<meta name="description" content="Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, with licensed transmitters from the Universal Licensing System drawn as nominal beams and microwave paths. An independent project, not affiliated with the FCC.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="DHK Consulting">
-<meta property="og:title" content="Registered antenna structures and their nominal beams">
-<meta property="og:description" content="FCC antenna structures, filterable, with licensed transmitters drawn as nominal beams. Wedges are nominal, not coverage.">
+<meta property="og:site_name" content="FCC Public Data">
+<meta property="og:title" content="FCC Public Data: towers and microwave links">
+<meta property="og:description" content="FCC antenna structures and licensed microwave links on one map, filterable, with transmitters drawn as nominal beams. Wedges are nominal, not coverage.">
 <!--canonical-->
 <link rel="icon" href="https://www.dhk.io/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400&display=swap">
+<link rel="preload" href="dm-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Dataset","name":"Registered antenna structures and their nominal beams",
- "description":"FCC Antenna Structure Registration structures with licensed transmitters from the FCC Universal Licensing System, drawn as nominal beams. Wedges are nominal, not coverage.",
+{"@context":"https://schema.org","@type":"Dataset","name":"FCC Public Data: towers and microwave links",
+ "description":"FCC Antenna Structure Registration structures with licensed transmitters and microwave paths from the FCC Universal Licensing System, drawn as nominal beams. Wedges are nominal, not coverage. An independent project, not affiliated with the FCC.",
  "creator":{"@type":"Person","name":"Dave Holmes-Kinsella","url":"https://www.dhk.io"},
  "isBasedOn":["https://www.fcc.gov/wireless/systems-utilities/antenna-structure-registration","https://www.fcc.gov/wireless/systems-utilities/universal-licensing-system"],
  "license":"https://creativecommons.org/licenses/by/4.0/","isAccessibleForFree":true,
@@ -25,6 +23,8 @@
 <style>
 /* DHK design system 2.0.1, Electric Cobalt (https://www.dhk.io/design-system.md).
    This page cannot read global.css, so the tokens it uses are restated with their exact values. */
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(dm-mono-latin-400-normal.woff2) format('woff2'); }
 :root {
   --bg: #f5f6fa;
   --bg2: #eceef5;
@@ -39,67 +39,109 @@
   --accent-purple: #8b2adc;
   --accent-orange: #e05c2a;
   --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'DM Mono', monospace;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
   --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px; --sp7: 48px;
-  --max-width: 1200px;
-  --header-height: 56px;
+  --bar: 48px;
+  --panel: 320px;
+  --drawer: 380px;
   --radius: 4px;
+  --shadow: 0 1px 2px rgba(13,15,26,.06), 0 4px 16px rgba(13,15,26,.08);
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { color-scheme: light; }
-body { margin: 0; background: var(--bg); color: var(--text-muted); font: 400 16px/1.75 var(--font-sans); overflow-x: clip; display: flex; flex-direction: column; min-height: 100vh; }
+body { margin: 0; background: var(--bg); color: var(--text-muted); font: 400 15px/1.6 var(--font-sans); height: 100vh; height: 100dvh; display: grid; grid-template-rows: var(--bar) minmax(0, 1fr); overflow: hidden; }
 a { color: var(--accent); text-decoration: none; transition: color 0.15s; }
 a:hover { color: var(--accent-hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
-.skip { position: absolute; left: var(--sp4); top: -100px; background: var(--accent); color: #fff; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; padding: var(--sp3) var(--sp5); border-radius: var(--radius); z-index: 10; }
-.skip:focus { top: var(--sp3); color: #fff; }
-.container { max-width: var(--max-width); margin: 0 auto; padding: 0 var(--sp5); width: 100%; }
+[hidden] { display: none !important; }
+.skip { position: absolute; left: var(--sp4); top: -100px; background: var(--accent); color: #fff; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; padding: var(--sp3) var(--sp5); border-radius: var(--radius); z-index: 20; }
+.skip:focus { top: var(--sp2); color: #fff; }
 .mono, .label { font-family: var(--font-mono); }
 
-.site-header { position: sticky; top: 0; z-index: 5; height: var(--header-height); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
-.header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--sp5); }
-.brand { display: flex; align-items: center; gap: var(--sp2); color: var(--text); font-weight: 600; letter-spacing: -0.01em; }
+/* Top bar */
+.topbar { display: flex; align-items: center; gap: var(--sp3); padding: 0 var(--sp3) 0 var(--sp2); border-bottom: 1px solid var(--border); background: var(--bg); z-index: 6; }
+.iconbtn { width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 1px solid transparent; border-radius: var(--radius); color: var(--text-dim); cursor: pointer; flex: none; padding: 0; }
+.iconbtn:hover { color: var(--accent); border-color: var(--border); }
+.iconbtn svg { width: 18px; height: 18px; }
+.brand { display: flex; align-items: baseline; gap: var(--sp2); color: var(--text); white-space: nowrap; overflow: hidden; }
 .brand:hover { color: var(--text); }
-.brand-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
-.nav { display: flex; gap: var(--sp5); overflow-x: auto; }
-.nav-link { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); white-space: nowrap; padding: var(--sp3) 0; }
-.nav-link:hover { color: var(--text); }
-.nav-link.active { color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 2px; }
+.brand-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; align-self: center; }
+.brand-name { font-weight: 650; letter-spacing: -0.01em; }
+.brand-sub { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
+.snap { font: 400 11px var(--font-mono); letter-spacing: 0.06em; color: var(--text-dim); white-space: nowrap; margin-left: var(--sp2); }
+.topnav { margin-left: auto; display: flex; align-items: center; gap: var(--sp4); }
+.toplink { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); background: none; border: 0; padding: var(--sp2) 0; cursor: pointer; white-space: nowrap; }
+.toplink:hover { color: var(--accent); }
 
-.post-header { padding: var(--sp7) var(--sp5) var(--sp6); display: flex; flex-direction: column; gap: var(--sp3); }
-.breadcrumb { font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--accent); }
-.breadcrumb span { color: var(--text-dim); }
-h1 { font-size: clamp(42px, 5vw, 64px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--text); margin: 0; text-wrap: balance; }
-.excerpt { font-size: 17px; color: var(--text-dim); max-width: 720px; margin: 0; }
-.syn { display: none; max-width: 720px; margin: 0; padding: var(--sp3) var(--sp4); background: var(--bg2); border-left: 2px solid var(--accent-orange); border-radius: var(--radius); font-size: 15px; color: var(--text-muted); }
+/* Panel, map, drawer */
+.app { display: grid; grid-template-columns: var(--panel) minmax(0, 1fr); min-height: 0; }
+.app.nopanel { grid-template-columns: 0 minmax(0, 1fr); }
+.app.nopanel .panel { visibility: hidden; }
+.panel { background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.tabs { display: flex; border-bottom: 1px solid var(--border); flex: none; }
+.tabs [role=tab] { flex: 1; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--sp3) 0 calc(var(--sp3) - 2px); cursor: pointer; }
+.tabs [role=tab]:hover { color: var(--text); }
+.tabs [role=tab][aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+.panes { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }
+.pane { flex: 1; overflow-y: auto; padding: var(--sp4) var(--sp5) var(--sp6); display: flex; flex-direction: column; gap: var(--sp2); }
+/* The pane scrolls as a whole; without this its flex children shrink and the lists collapse. */
+.pane > * { flex-shrink: 0; }
+.panes:disabled .pane { opacity: 0.55; }
+.pane h2, .fieldlabel { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: var(--sp4) 0 0; }
+.pane > h2:first-child, .pane > .fhead:first-child { margin-top: 0; }
+.pane p { margin: 0; }
+
+.mapwrap { position: relative; background: var(--bg2); min-height: 0; overflow: hidden; }
+#map { position: absolute; inset: 0; }
+#status { position: absolute; left: 50%; bottom: var(--sp3); transform: translateX(-50%); font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--text-dim); background: color-mix(in srgb, var(--bg) 85%, transparent); border-radius: var(--radius); padding: 2px var(--sp2); pointer-events: none; white-space: nowrap; }
+#status:empty { display: none; }
+#status.err { color: var(--accent-orange); }
+.maptop { position: absolute; left: var(--sp3); top: var(--sp3); right: var(--sp3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp2); pointer-events: none; }
+.maptop > * { pointer-events: auto; }
+.result { background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: var(--sp1) var(--sp3); font-size: 13px; color: var(--text-muted); box-shadow: var(--shadow); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.result b { color: var(--text); font-weight: 650; }
+.chips { display: contents; }
+.chip { display: inline-flex; align-items: center; gap: 2px; background: color-mix(in srgb, var(--accent) 9%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 999px; padding: 2px 2px 2px var(--sp3); font-size: 13px; color: var(--text); max-width: 280px; box-shadow: var(--shadow); }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: none; color: var(--text-dim); cursor: pointer; font-size: 15px; line-height: 1; display: grid; place-items: center; flex: none; }
+.chip button:hover { background: var(--bg3); color: var(--text); }
+.clearall { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: var(--sp1) var(--sp3); cursor: pointer; box-shadow: var(--shadow); }
+.clearall:hover { color: var(--accent-hover); border-color: var(--accent); }
+.syn { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); margin: 0; padding: var(--sp2) var(--sp3); background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent-orange); border-radius: var(--radius); font-size: 13px; color: var(--text-muted); box-shadow: var(--shadow); display: none; }
 .syn b { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-orange); margin-right: var(--sp2); }
 .syn.on { display: block; }
 
-.tool { display: grid; grid-template-columns: minmax(0, 1fr) 340px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.mapwrap { position: relative; min-height: 620px; height: calc(100vh - var(--header-height) - 120px); background: var(--bg2); }
-#map { position: absolute; inset: 0; }
-#status { position: absolute; left: var(--sp4); top: var(--sp3); font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--text-dim); pointer-events: none; }
-#status.err { color: var(--accent-orange); }
-#legend { position: absolute; left: var(--sp3); bottom: var(--sp3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp3); font-size: 13px; color: var(--text-muted); max-width: min(320px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 2px; }
-#legend div { display: flex; align-items: center; gap: var(--sp2); line-height: 1.6; }
-#legend i { width: 20px; height: 3px; border-radius: 999px; flex: none; }
-#legend i.area { height: 8px; border-radius: 2px; }
-#card { position: absolute; right: var(--sp3); top: var(--sp3); width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp4); font-size: 14px; display: none; }
-#card.on { display: block; }
+.legend { position: absolute; left: var(--sp3); bottom: var(--sp3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; color: var(--text-muted); max-width: min(320px, calc(100% - 24px)); box-shadow: var(--shadow); }
+.legend-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--sp3); font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); background: none; border: 0; padding: var(--sp2) var(--sp3); cursor: pointer; }
+.legend-head::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform 0.15s; }
+.legend-head[aria-expanded=false]::after { transform: rotate(-135deg); }
+#legendBody { padding: 0 var(--sp3) var(--sp2); display: flex; flex-direction: column; gap: 2px; }
+#legendBody div { display: flex; align-items: center; gap: var(--sp2); line-height: 1.6; }
+#legendBody i { width: 20px; height: 3px; border-radius: 999px; flex: none; }
+#legendBody i.area { height: 8px; border-radius: 2px; }
+#legendBody i.dot { width: 10px; height: 10px; margin: 0 5px; }
 #bgAttrib { position: absolute; right: var(--sp3); bottom: var(--sp3); max-width: calc(100% - 24px); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--sp2); font-size: 11px; color: var(--text-muted); }
-#card h3 { margin: 0 0 var(--sp3); font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.3; }
-#card dl { display: grid; grid-template-columns: auto 1fr; gap: var(--sp1) var(--sp3); margin: 0; }
-#card dt { font: 400 11px/2 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
-#card dd { margin: 0; overflow-wrap: anywhere; color: var(--text-muted); }
-#card dd.ant { grid-column: 1 / -1; padding: var(--sp1) 0; border-top: 1px solid var(--border-light); font-size: 13px; }
-#card .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp2); }
 
-aside { background: var(--bg); border-left: 1px solid var(--border); padding: var(--sp5); overflow-y: auto; max-height: calc(100vh - var(--header-height) - 120px); min-height: 620px; display: flex; flex-direction: column; gap: var(--sp2); }
-aside h2, .fieldlabel { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: var(--sp4) 0 0; }
-aside h2:first-child { margin-top: 0; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(var(--drawer), 100%); background: var(--bg); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgba(13,15,26,.08); overflow-y: auto; padding: var(--sp4) var(--sp5) var(--sp6); font-size: 14px; z-index: 4; }
+.drawer .card-top { display: flex; justify-content: space-between; align-items: center; gap: var(--sp2); }
+.kicker { font: 400 12px var(--font-mono); letter-spacing: 0.04em; color: var(--accent); }
+.drawer h2 { margin: var(--sp2) 0 var(--sp1); font-size: 22px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); line-height: 1.25; overflow-wrap: anywhere; }
+.drawer .sub { margin: 0 0 var(--sp4); color: var(--text-dim); font-size: 13px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border-light); border: 1px solid var(--border-light); border-radius: var(--radius); overflow: hidden; margin: 0 0 var(--sp4); }
+.facts div { background: var(--bg); padding: var(--sp2) var(--sp3); }
+.facts dt { font: 400 10px/1.8 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+.facts dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.drawer .btnrow { display: flex; gap: var(--sp2); flex-wrap: wrap; margin: 0 0 var(--sp4); }
+.drawer h3 { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: var(--sp4) 0 var(--sp2); display: flex; justify-content: space-between; }
+.ants { list-style: none; margin: 0; padding: 0; }
+.ants li { padding: var(--sp2) 0; border-top: 1px solid var(--border-light); font-size: 13px; line-height: 1.5; }
+.ants li .svc { color: var(--text-dim); }
+.ants li .geo { display: block; font: 400 12px var(--font-mono); color: var(--text-dim); }
+.drawer .note { font-size: 13px; color: var(--text-dim); margin: 0; }
+
+/* Controls */
 .count { font-size: 15px; color: var(--text-muted); line-height: 1.5; }
-.count b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
 .finding { font-size: 14px; color: var(--text-muted); margin: 0; }
 label.row { display: flex; align-items: center; gap: var(--sp2); min-height: 32px; cursor: pointer; font-size: 14px; color: var(--text-muted); }
 label.row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -111,19 +153,19 @@ input[type=search]:focus-visible, select:focus-visible { outline: 2px solid var(
 input::placeholder { color: var(--text-dim); }
 input[type=range] { width: 100%; accent-color: var(--accent); }
 input:disabled + span { color: var(--text-dim); cursor: not-allowed; }
-.btn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp4); min-height: 36px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.btn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp2) var(--sp4); min-height: 36px; cursor: pointer; transition: border-color 0.15s, color 0.15s; display: inline-flex; align-items: center; gap: var(--sp1); }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-hover); color: #fff; }
+.btn.small { min-height: 28px; padding: 2px var(--sp3); }
 .list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--sp2); }
 .hint { font-size: 13px; color: var(--text-muted); margin: 0; line-height: 1.6; }
 .actions { display: flex; gap: var(--sp2); flex-wrap: wrap; margin-top: var(--sp4); }
-/* The aside scrolls as a whole; without this its flex children shrink and the lists collapse. */
-aside > * { flex-shrink: 0; }
 .fhead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp2); margin: var(--sp4) 0 0; }
 .fhead h2 { margin: 0; }
 .fhead .sel { font: 400 11px var(--font-mono); color: var(--text-dim); margin-left: auto; }
 .linkbtn { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); background: none; border: 0; padding: var(--sp1) 0; cursor: pointer; }
 .linkbtn:hover { color: var(--accent-hover); text-decoration: underline; }
-.linkbtn[hidden] { display: none; }
 .grp-head { display: flex; align-items: center; gap: var(--sp1); }
 .grp-head label.row { flex: 1; }
 .disc, .disc-spacer { width: 24px; flex: none; }
@@ -132,8 +174,7 @@ aside > * { flex-shrink: 0; }
 .disc[aria-expanded="true"]::before { transform: rotate(45deg); }
 .disc:hover { color: var(--accent); }
 .disc:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.sub { padding-left: 28px; }
-.sub[hidden] { display: none; }
+.tsub { padding-left: 28px; }
 label.row small { font: 400 11px var(--font-mono); color: var(--text-dim); margin-left: var(--sp1); }
 .range2 { position: relative; height: 28px; }
 .range2 .track { position: absolute; left: 9px; right: 9px; top: 12px; height: 4px; background: var(--bg3); border-radius: 999px; }
@@ -159,26 +200,43 @@ input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-off
 #map.lasso { cursor: crosshair; touch-action: none; }
 .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
-.notes { padding: var(--sp6) var(--sp5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp5); }
-.notes h2 { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: 0 0 var(--sp2); }
-.notes p { font-size: 14px; line-height: 1.6; margin: 0; }
+/* Data tab */
+.ds { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp3); display: flex; flex-direction: column; gap: var(--sp1); background: var(--bg); }
+.ds-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp2); }
+.ds-kind { font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+.badge { font: 400 10px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; border-radius: 999px; padding: 1px var(--sp2); border: 1px solid; white-space: nowrap; }
+.badge.public { color: #0b7a66; border-color: #9fd9cc; background: #e8f6f2; }
+.badge.pending { color: var(--accent-orange); border-color: #f0c2ad; background: #fdf1eb; }
+.ds-label { font-size: 14px; color: var(--text); }
+.ds-id { display: flex; align-items: center; gap: var(--sp2); }
+.ds-id code { flex: 1; font: 400 12px var(--font-mono); color: var(--text-muted); background: var(--bg2); border-radius: var(--radius); padding: 2px var(--sp2); overflow-x: auto; white-space: nowrap; }
+pre.sql { margin: 0; font: 400 12px/1.6 var(--font-mono); background: var(--bg2); border: 1px solid var(--border-light); border-radius: var(--radius); padding: var(--sp2) var(--sp3); overflow-x: auto; color: var(--text-muted); }
 
-.site-footer { border-top: 1px solid var(--border); padding: var(--sp6) 0; margin-top: auto; }
-.footer-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp4); }
-.footer-copy { font: 400 11px var(--font-mono); color: var(--text-dim); letter-spacing: 0.06em; }
-.footer-nav { display: flex; gap: var(--sp5); flex-wrap: wrap; }
-.footer-link { font: 400 11px var(--font-mono); color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
-.footer-link:hover { color: var(--accent); }
+/* About */
+dialog#about { width: min(640px, calc(100% - 32px)); max-height: calc(100% - 64px); border: 1px solid var(--border); border-radius: var(--radius); padding: 0; background: var(--bg); color: var(--text-muted); box-shadow: 0 16px 48px rgba(13,15,26,.2); }
+dialog#about::backdrop { background: rgba(13,15,26,.35); }
+.about-in { padding: var(--sp5) var(--sp6) var(--sp5); display: flex; flex-direction: column; gap: var(--sp3); }
+.about-in h2 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; color: var(--text); }
+.about-in h3 { margin: var(--sp3) 0 0; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); }
+.about-in p { margin: 0; font-size: 15px; }
+.about-in .indep { font-size: 13px; color: var(--text-dim); border-top: 1px solid var(--border-light); padding-top: var(--sp3); margin-top: var(--sp2); }
+.about-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp3); flex-wrap: wrap; font: 400 11px var(--font-mono); letter-spacing: 0.06em; color: var(--text-dim); }
+.about-foot nav { display: flex; gap: var(--sp4); flex-wrap: wrap; }
+.about-foot a { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.about-foot a:hover { color: var(--accent); }
 
-@media (max-width: 1024px) {
-  .tool { grid-template-columns: minmax(0, 1fr); }
-  .mapwrap { height: 62vh; min-height: 380px; }
-  aside { border-left: 0; border-top: 1px solid var(--border); max-height: none; min-height: 0; }
-}
-@media (max-width: 640px) {
-  .container, .post-header, .notes { padding-left: var(--sp4); padding-right: var(--sp4); }
-  .nav { display: none; }
-  .footer-inner { flex-direction: column; align-items: flex-start; }
+@media (max-width: 760px) {
+  body { height: auto; min-height: 100vh; overflow: auto; display: block; }
+  .topbar { position: sticky; top: 0; height: var(--bar); }
+  .brand-sub, .snap { display: none; }
+  .topnav { gap: var(--sp3); }
+  .app, .app.nopanel { display: flex; flex-direction: column; }
+  .mapwrap { order: -1; height: 68vh; height: 68dvh; min-height: 380px; }
+  .panel { border-right: 0; border-top: 1px solid var(--border); overflow: visible; }
+  .app.nopanel .panel { visibility: visible; }
+  .pane { overflow: visible; }
+  #panelToggle { display: none; }
+  .drawer { top: auto; height: 70%; width: 100%; border-left: 0; border-top: 1px solid var(--border); }
   label.row { min-height: 44px; }
   .disc { height: 44px; }
 }
@@ -189,112 +247,142 @@ input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-off
 </head>
 <body>
 <a class="skip" href="#main">Skip to the map</a>
-<header class="site-header">
-  <div class="container header-inner">
-    <a class="brand" href="https://www.dhk.io/"><span class="brand-dot" aria-hidden="true"></span>DHK</a>
-    <nav class="nav" aria-label="dhk.io">
-      <a class="nav-link" href="https://www.dhk.io/writing">Writing</a>
-      <a class="nav-link active" href="https://www.dhk.io/work" aria-current="page">Lab</a>
-      <a class="nav-link" href="https://www.dhk.io/listen">Listen</a>
-      <a class="nav-link" href="https://www.dhk.io/signal">Signal</a>
-      <a class="nav-link" href="https://www.dhk.io/about">About</a>
-    </nav>
-  </div>
+<header class="topbar">
+  <button type="button" class="iconbtn" id="panelToggle" aria-expanded="true" aria-controls="panel" aria-label="Hide the panel">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M7.5 3.5v13"/></svg>
+  </button>
+  <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span class="brand-name">FCC Public Data</span><span class="brand-sub">towers and microwave links</span></a>
+  <span class="snap" id="snap"></span>
+  <nav class="topnav" aria-label="Site">
+    <button type="button" class="toplink" id="aboutBtn" aria-haspopup="dialog">About</button>
+    <a class="toplink" href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Code ↗</a>
+    <a class="toplink" href="https://www.dhk.io/">DHK ↗</a>
+  </nav>
 </header>
-<section class="post-header container">
-  <div class="breadcrumb"><a href="https://www.dhk.io/work">Lab</a> <span>/ Experiment 001</span></div>
-  <h1>Registered antenna structures</h1>
-  <p class="excerpt">Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, near an address or inside an area you draw, with the licensed transmitters on each drawn as nominal beams.</p>
-  <p class="syn" id="syn"><b>Synthetic sample</b>These points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
-</section>
-<main class="tool" id="main" tabindex="-1">
+<main class="app" id="main" tabindex="-1">
+  <aside class="panel" id="panel" aria-label="Map controls">
+    <div class="tabs" role="tablist" aria-label="Panel">
+      <button type="button" role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="false" tabindex="-1">Layers</button>
+      <button type="button" role="tab" id="tab-filters" aria-controls="pane-filters" aria-selected="true">Filters</button>
+      <button type="button" role="tab" id="tab-data" aria-controls="pane-data" aria-selected="false" tabindex="-1">Data</button>
+    </div>
+    <fieldset class="panes" id="controls" disabled>
+    <div class="pane" role="tabpanel" id="pane-filters" aria-labelledby="tab-filters">
+      <div class="fhead"><h2><label for="addr">Near an address</label></h2><button type="button" class="linkbtn" id="addrClear" hidden>Clear</button></div>
+      <form id="addrForm" role="search" aria-label="Find structures near an address">
+        <input type="search" id="addr" placeholder="94107, or 185 berry street, san francisco" autocomplete="off">
+      </form>
+      <div class="addrrow"><label for="radius">Within</label><input type="number" id="radius" min="0.1" max="500" step="0.1" value="2" inputmode="decimal" form="addrForm"><span>miles</span><button type="submit" class="btn" form="addrForm">Search</button></div>
+      <p class="hint" id="addrHint" aria-live="polite"></p>
+      <div class="results" id="addrResults"></div>
+      <p class="attrib">Address search by <a href="https://nominatim.org/">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+      <div class="fhead"><h2>Area</h2><button type="button" class="linkbtn" id="areaClear" hidden>Clear</button></div>
+      <div><button type="button" class="btn" id="lassoBtn" aria-pressed="false">Draw an area</button></div>
+      <p class="hint" id="areaHint">Draw a loop on the map to keep only the structures inside it.</p>
+      <h2><label for="owner">Owner</label></h2>
+      <input type="search" id="owner" list="owners" placeholder="Search owner names" autocomplete="off">
+      <datalist id="owners"></datalist>
+      <p class="hint" id="ownerHint"></p>
+      <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
+      <h2>Status</h2><div id="f-status"></div>
+      <h2>Structure type</h2><div id="f-type"></div>
+      <h2 id="hlabel">Height above ground</h2>
+      <div class="range2" role="group" aria-labelledby="hlabel">
+        <div class="track"></div><div class="fill" id="hfill"></div>
+        <input type="range" id="hmin" min="0" max="700" step="5" value="0" aria-label="Lowest height, metres">
+        <input type="range" id="hmax" min="0" max="700" step="5" value="700" aria-label="Highest height, metres">
+      </div>
+      <p class="rangeval" id="hval">Any height</p>
+      <div class="fhead"><h2><label for="stateq">State</label></h2><span class="sel" id="stateSel"></span><button type="button" class="linkbtn" id="stateClear" hidden>Clear</button></div>
+      <input type="search" id="stateq" placeholder="Type a state, for example Texas or TX" autocomplete="off">
+      <div class="list" id="f-state"></div>
+      <div class="actions"><button type="button" class="btn" id="reset">Reset to defaults</button></div>
+    </div>
+    <div class="pane" role="tabpanel" id="pane-layers" aria-labelledby="tab-layers" hidden>
+      <h2>Transmitters</h2>
+      <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
+      <label class="row"><input type="checkbox" id="showPaths" checked><span>Microwave paths</span></label>
+      <label class="row"><input type="checkbox" id="showSites"><span>Licence sites with no ASR structure</span></label>
+      <p class="hint" id="siteHint"></p>
+      <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km, fixed, not range</label>
+      <input type="range" id="wlen" min="1" max="40" step="1" value="5">
+      <p class="hint" id="beamHint"></p>
+      <div id="gridBox" hidden>
+        <h2><label for="grid">Density grid</label></h2>
+        <select id="grid"><option value="">None</option></select>
+        <div id="gridOpts" hidden>
+          <label class="row"><input type="checkbox" id="gridAll"><span>Every cell, not only the densest</span></label>
+          <div class="addrrow"><label for="gridMin">At least</label><input type="number" id="gridMin" min="0" step="1" value="1" inputmode="numeric"><span>structures per cell</span></div>
+          <label for="gridAlpha" class="hint">Opacity <b id="gridAlphav">40</b>%</label>
+          <input type="range" id="gridAlpha" min="5" max="100" step="5" value="40">
+        </div>
+        <p class="hint" id="gridHint" aria-live="polite"></p>
+      </div>
+      <h2><label for="colour">Colour by</label></h2>
+      <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
+      <h2><label for="bg">Background map</label></h2>
+      <select id="bg"><option value="">None</option><option value="streets">Streets, OpenStreetMap</option><option value="terrain">Terrain, USGS shaded relief</option></select>
+      <p class="hint" id="bgHint">Off by default. Choosing one loads map tiles from that provider.</p>
+    </div>
+    </fieldset>
+    <div class="pane" role="tabpanel" id="pane-data" aria-labelledby="tab-data" hidden>
+      <h2>Source</h2>
+      <p class="hint" id="credit">FCC Antenna Structure Registration and Universal Licensing System.</p>
+      <h2>Query the data</h2>
+      <p class="hint">The same build, as tables you can query or download. Readable by anyone signed in to a Google account; queries bill to your own project.</p>
+      <div id="datasets"></div>
+      <div class="fhead"><h2>Example query</h2><button type="button" class="linkbtn" id="sqlCopy" hidden>Copy</button></div>
+      <pre class="sql" id="sql" hidden></pre>
+      <h2>Not coverage</h2>
+      <p class="hint" id="nominal">Wedges are nominal, not coverage.</p>
+      <h2>Names</h2>
+      <p class="hint">Where the FCC record lists the owner as an individual, or gives no entity type, the name is withheld here. Every structure links to its public FCC record.</p>
+      <h2>Licence and code</h2>
+      <p class="hint">Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, crediting the FCC. Code MIT, in <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>.</p>
+    </div>
+  </aside>
   <section class="mapwrap" aria-label="Map">
     <div id="map"></div>
+    <div class="maptop">
+      <div class="result" id="count" aria-live="polite">Loading</div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <p class="syn" id="syn"><b>Synthetic sample</b>These points, owners and beams are generated to preview the viewer. They are not FCC data.</p>
     <div id="status">Loading</div>
-    <div id="legend" aria-live="polite"></div>
-    <div id="card" role="dialog" aria-label="Structure details"></div>
+    <div class="legend" id="legend"><button type="button" class="legend-head" id="legendToggle" aria-expanded="true" aria-controls="legendBody">Legend</button><div id="legendBody" aria-live="polite"></div></div>
+    <div class="drawer" id="card" role="dialog" aria-labelledby="cardTitle" hidden></div>
     <div id="bgAttrib" hidden></div>
   </section>
-  <aside aria-label="Filters">
-    <h2>Showing</h2>
-    <div class="count" id="count">–</div>
-    <p class="finding" id="finding"></p>
-    <div class="fhead"><h2><label for="addr">Near an address</label></h2><button type="button" class="linkbtn" id="addrClear" hidden>Clear</button></div>
-    <form id="addrForm" role="search" aria-label="Find structures near an address">
-      <input type="search" id="addr" placeholder="94107, or 185 berry street, san francisco" autocomplete="off">
-    </form>
-    <div class="addrrow"><label for="radius">Within</label><input type="number" id="radius" min="0.1" max="500" step="0.1" value="2" inputmode="decimal" form="addrForm"><span>miles</span><button type="submit" class="btn" form="addrForm">Search</button></div>
-    <p class="hint" id="addrHint" aria-live="polite"></p>
-    <div class="results" id="addrResults"></div>
-    <p class="attrib">Address search by <a href="https://nominatim.org/">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
-    <div class="fhead"><h2>Area</h2><button type="button" class="linkbtn" id="areaClear" hidden>Clear</button></div>
-    <div><button type="button" class="btn" id="lassoBtn" aria-pressed="false">Draw an area</button></div>
-    <p class="hint" id="areaHint">Draw a loop on the map to keep only the structures inside it.</p>
-    <h2><label for="owner">Owner</label></h2>
-    <input type="search" id="owner" list="owners" placeholder="Search owner names" autocomplete="off">
-    <datalist id="owners"></datalist>
-    <p class="hint" id="ownerHint"></p>
-    <h2>Status</h2><div id="f-status"></div>
-    <h2>Structure type</h2><div id="f-type"></div>
-    <h2 id="hlabel">Height above ground</h2>
-    <div class="range2" role="group" aria-labelledby="hlabel">
-      <div class="track"></div><div class="fill" id="hfill"></div>
-      <input type="range" id="hmin" min="0" max="700" step="5" value="0" aria-label="Lowest height, metres">
-      <input type="range" id="hmax" min="0" max="700" step="5" value="700" aria-label="Highest height, metres">
-    </div>
-    <p class="rangeval" id="hval">Any height</p>
-    <div class="fhead"><h2><label for="stateq">State</label></h2><span class="sel" id="stateSel"></span><button type="button" class="linkbtn" id="stateClear" hidden>Clear</button></div>
-    <input type="search" id="stateq" placeholder="Type a state, for example Texas or TX" autocomplete="off">
-    <div class="list" id="f-state"></div>
-    <h2>Transmitters</h2>
-    <label class="row"><input type="checkbox" id="radOnly"><span>Only structures with licensed transmitters</span></label>
-    <label class="row"><input type="checkbox" id="showWedges" checked><span>Nominal beam wedges</span></label>
-    <label class="row"><input type="checkbox" id="showPaths" checked><span>Microwave paths</span></label>
-    <label class="row"><input type="checkbox" id="showSites"><span>Licence sites with no ASR structure</span></label>
-    <p class="hint" id="siteHint"></p>
-    <label for="wlen" class="hint">Wedge length <b id="wlenv">5</b> km, fixed, not range</label>
-    <input type="range" id="wlen" min="1" max="40" step="1" value="5">
-    <p class="hint" id="beamHint"></p>
-    <div id="gridBox" hidden>
-      <h2><label for="grid">Density grid</label></h2>
-      <select id="grid"><option value="">None</option></select>
-      <div id="gridOpts" hidden>
-        <label class="row"><input type="checkbox" id="gridAll"><span>Every cell, not only the densest</span></label>
-        <div class="addrrow"><label for="gridMin">At least</label><input type="number" id="gridMin" min="0" step="1" value="1" inputmode="numeric"><span>structures per cell</span></div>
-        <label for="gridAlpha" class="hint">Opacity <b id="gridAlphav">40</b>%</label>
-        <input type="range" id="gridAlpha" min="5" max="100" step="5" value="40">
-      </div>
-      <p class="hint" id="gridHint" aria-live="polite"></p>
-    </div>
-    <h2><label for="colour">Colour by</label></h2>
-    <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
-    <h2><label for="bg">Background map</label></h2>
-    <select id="bg"><option value="">None</option><option value="streets">Streets, OpenStreetMap</option><option value="terrain">Terrain, USGS shaded relief</option></select>
-    <p class="hint" id="bgHint">Off by default. Choosing one loads map tiles from that provider.</p>
-    <div class="actions"><button type="button" class="btn" id="reset">Reset filters</button></div>
-  </aside>
 </main>
-<section class="notes container" aria-label="About the data">
-  <div><h2>Source</h2><p id="credit">FCC Antenna Structure Registration and Universal Licensing System.</p><p>Address search by Nominatim, © OpenStreetMap contributors, ODbL.</p></div>
-  <div><h2>Not coverage</h2><p id="nominal">Wedges are nominal, not coverage.</p></div>
-  <div><h2>Method and code</h2><p>Built by <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>, an open pipeline from the FCC's weekly files to a public BigQuery star schema. Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, code MIT.</p></div>
-</section>
-<footer class="site-footer">
-  <div class="container footer-inner">
-    <span class="footer-copy">© <span id="year">2026</span> DHK Consulting</span>
-    <nav class="footer-nav" aria-label="dhk.io">
-      <a href="https://www.dhk.io/writing" class="footer-link">Writing</a>
-      <a href="https://www.dhk.io/work" class="footer-link">Lab</a>
-      <a href="https://www.dhk.io/recipes" class="footer-link">Recipes</a>
-      <a href="https://www.dhk.io/listen" class="footer-link">Listen</a>
-      <a href="https://www.dhk.io/signal" class="footer-link">Signal</a>
-      <a href="https://www.dhk.io/about" class="footer-link">About</a>
-      <a href="https://www.dhk.io/" class="footer-link">dhk.io ↗</a>
-    </nav>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div class="about-in">
+    <div class="card-top" style="display:flex;justify-content:space-between;align-items:center"><span class="kicker">About</span>
+      <button type="button" class="btn small" id="aboutClose">Close</button></div>
+    <h2 id="aboutTitle">FCC Public Data: towers and microwave links</h2>
+    <p>Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, near an address or inside an area you draw. The licensed transmitters on each, from the FCC Universal Licensing System, are drawn as nominal beams, with the microwave paths between them.</p>
+    <h3>Not coverage</h3>
+    <p id="aboutNominal">Wedges are nominal, not coverage.</p>
+    <h3>Source</h3>
+    <p id="aboutCredit">FCC Antenna Structure Registration and Universal Licensing System.</p>
+    <h3>Names</h3>
+    <p>Where the FCC record lists the owner as an individual, or gives no entity type, the name is withheld here. Every structure links to its public FCC record, which names the owner.</p>
+    <h3>Method and code</h3>
+    <p>Built by <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>, an open pipeline from the FCC's weekly files to a public BigQuery star schema. Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, code MIT. The Data tab lists where to query it.</p>
+    <p>Address search by <a href="https://nominatim.org/">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL.</p>
+    <p class="indep">Independent project, not affiliated with the FCC.</p>
+    <div class="about-foot">
+      <span>© <span id="year">2026</span> DHK Consulting</span>
+      <nav aria-label="dhk.io">
+        <a href="https://www.dhk.io/writing">Writing</a>
+        <a href="https://www.dhk.io/work">Lab</a>
+        <a href="https://www.dhk.io/about">About</a>
+        <a href="https://www.dhk.io/">dhk.io ↗</a>
+      </nav>
+    </div>
   </div>
-</footer>
-<script src="https://unpkg.com/deck.gl@9.4.1/dist.min.js"></script>
-<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+</dialog>
+<script src="deck.gl-9.4.1.min.js"></script>
+<script src="topojson-client-3.1.0.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -337,6 +425,15 @@ const fccUrl = (base, usi) => (typeof base === 'string' && base.startsWith('http
   ? base + usi : null;
 const fccLink = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
 const callLink = (A, a) => fccLink(fccUrl(B.meta.uls_record_url, A.usi ? A.usi[a] : null), A.call[a]);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const listOrCount = (arr, noun) => arr.length <= 3 ? arr.join(', ') : `${fmt(arr.length)} ${noun}`;
+const CLOSE_SVG = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+function copyText(btn, text) {
+  const was = btn.textContent;
+  const done = msg => { btn.textContent = msg; setTimeout(() => { btn.textContent = was; }, 1500); };
+  if (!navigator.clipboard) { done('Copy failed'); return; }
+  navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copy failed'));
+}
 
 async function getJSON(url, label) {
   const r = await fetch(url);
@@ -354,6 +451,9 @@ async function getJSON(url, label) {
 }
 
 let T, B, N, deckgl, states, beamErr = null;
+// overview.json: counts per small cell, drawn while towers.json loads. selected is the structure whose
+// card is open, drawn with a ring and kept in the address so a link opens it.
+let OV = null, selected = -1, hashReady = false, selectTab = () => {}, defaultColour = 'rad', defaultStatus = [];
 const F = {owner: null, status: new Set(), type: new Set(), state: new Set(), hmin: 0, hmax: 700, rad: false,
            near: null, area: null};  // near and area are per-structure masks, built once per search or loop
 let shown = new Uint32Array(0), nShown = 0, radiating = null, hTopAll = 700;
@@ -398,7 +498,7 @@ function setupTypes() {
     const single = mem.length === 1;
     const head = `<div class="grp-head">${single ? '<span class="disc-spacer"></span>'
       : `<button type="button" class="disc" aria-expanded="false" aria-controls="tg-${gi}" aria-label="Show the kinds of ${esc(g)}"></button>`}<label class="row"><input type="checkbox" data-g="${gi}"><span title="${esc(single ? types[mem[0]] : g)}">${esc(g)}</span><em id="c-group-${gi}"></em></label></div>`;
-    const sub = single ? '' : `<div class="sub" id="tg-${gi}" hidden>${mem.map(i =>
+    const sub = single ? '' : `<div class="tsub" id="tg-${gi}" hidden>${mem.map(i =>
       `<label class="row"><input type="checkbox" data-k="type" value="${i}"><span title="${esc(types[i])}">${esc(types[i])}</span><em id="c-type-${i}"></em></label>`).join('')}</div>`;
     return `<div class="grp">${head}${sub}</div>`;
   }).join('');
@@ -499,14 +599,14 @@ function radiusMetres() {
   const mi = parseFloat($('radius').value);
   return Number.isFinite(mi) && mi > 0 ? Math.min(mi, 500) * MILE : 2 * MILE;
 }
-function applyNear(place) {
+function applyNear(place, fit = true) {
   const m = radiusMetres();
   nearGeo = {...place, m, ring: circlePoly(place.lat, place.lon, m)};
   F.near = radiusMask(place.lat, place.lon, m);
   const mi = +(m / MILE).toFixed(2);
   $('addrHint').textContent = `Within ${mi} ${mi === 1 ? 'mile' : 'miles'} of ${place.name}.`;
   $('addrClear').hidden = false;
-  fitTo(nearGeo.ring);
+  if (fit) fitTo(nearGeo.ring);
   update();
 }
 function clearNear() {
@@ -662,7 +762,7 @@ function legend(mode) {
       `<div><i class="area" style="background:none;border:2px solid rgb(${C.text})"></i>Most distinct dense cells</div>`;
     if (gs.all && gs.min === 0 && !gs.m._latticeOver) html += `<div><i class="area" style="background:none;border:1px solid rgb(${C.border})"></i>Cell with no structures</div>`;
   }
-  $('legend').innerHTML = html;
+  $('legendBody').innerHTML = html;
 }
 
 // Density grid cells: counts cover every structure at the snapshot, so they do not follow the filters.
@@ -786,7 +886,7 @@ function gridLayers() {
 function gridHint() {
   const g = gridState();
   $('gridOpts').hidden = !g;
-  if (!g) { $('gridHint').textContent = 'Shade the map by how many structures fall in each cell.'; return; }
+  if (!g) { $('gridHint').textContent = $('grid').value && !G ? 'Loading the grid…' : 'Shade the map by how many structures fall in each cell.'; return; }
   const m = g.m, failed = gridLoading.get(g.id) === 'failed';
   $('gridAll').disabled = !m.all || !SQ;
   $('gridAlphav').textContent = $('gridAlpha').value;
@@ -805,13 +905,26 @@ function gridHint() {
   parts.push('Counts cover every structure in the contiguous US, not the filters above.');
   $('gridHint').textContent = parts.join(' ');
 }
-function setupGrids() {
-  if (!G || !G.meta || !G.meta.layers.length) return;
-  SQ = G.meta.squares && G.meta.squares.frame === 'geo' ? squareGeometry(G.meta.squares) : null;
+// The grid menu comes from overview.json; grids.json, with the cells, loads only when a layer is picked.
+function setupGridMenu(list) {
+  if (!list || !list.length) return;
   $('grid').innerHTML = '<option value="">None</option>' +
-    G.meta.layers.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+    list.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
   $('gridBox').hidden = false;
   gridHint();
+}
+let gridsPromise = null;
+function loadGrids() {
+  if (!gridsPromise) gridsPromise = getJSON('grids.json', 'density grids')
+    .then(g => {
+      if (!g || !g.meta || !g.meta.layers.length) return;
+      G = g;
+      SQ = G.meta.squares && G.meta.squares.frame === 'geo' ? squareGeometry(G.meta.squares) : null;
+      if (!OV) setupGridMenu(G.meta.layers);
+    })
+    .catch(e => { if ($('grid').value) $('gridHint').textContent = 'The grid could not be loaded (' + e.message + ').'; })
+    .finally(() => { $('status').textContent = ''; if (G) gridHint(); redraw(); });
+  return gridsPromise;
 }
 
 function wedgePoly(lat, lon, az, bw, km) {
@@ -885,8 +998,9 @@ function onView() {
     const vp = deckgl.getViewports()[0];
     if (!vp) return;
     view = {zoom: vp.zoom, bounds: vp.getBounds()};
-    ensureTiles();
+    if (T) ensureTiles();
     redraw();
+    writeHash();
   }, 120);
 }
 
@@ -935,7 +1049,31 @@ function cluster(count, lonAt, latAt, wAt, radAt) {
 
 const shortCount = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
 
+const zoomTo = p => {
+  deckgl.setProps({initialViewState: {longitude: p[0], latitude: p[1],
+    zoom: Math.min(14, Math.floor(view.zoom) + 2), minZoom: 2, maxZoom: 14, transitionDuration: 500}});
+  setTimeout(onView, 550);
+};
+// Before towers.json arrives: the states and the overview's counts, which cover the default statuses.
+function overviewLayers() {
+  const out = [new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
+    getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7})];
+  if (!OV) return out;
+  const data = cluster(OV.n.length, j => OV.lon[j], j => OV.lat[j], j => OV.n[j], j => OV.rad[j]);
+  out.push(new deck.ScatterplotLayer({id: 'ov-clusters', data, getPosition: d => d.p,
+      radiusUnits: 'pixels', getRadius: d => Math.min(26, 7 + 2.6 * Math.log2(d.n)),
+      getFillColor: [...C.accent, 150], stroked: true, getLineColor: [...C.bg, 255], lineWidthMinPixels: 1,
+      pickable: true, autoHighlight: true, highlightColor: [...C.text, 120],
+      onClick: info => info.object && zoomTo(info.object.p)}),
+    new deck.TextLayer({id: 'ov-cluster-counts', data, getPosition: d => d.p, getText: d => shortCount(d.n),
+      getSize: 11, getColor: [...C.bg, 255], fontWeight: 600, getTextAnchor: 'middle', getAlignmentBaseline: 'center',
+      characterSet: '0123456789.k', pickable: false}));
+  $('legendBody').innerHTML = `<div><i class="dot" style="background:rgb(${C.accent})"></i>Built and granted structures per area</div>`;
+  return out;
+}
+
 function layers() {
+  if (!T) return overviewLayers();
   const mode = $('colour').value, dots = view.zoom >= Z_DOTS, beamsOn = view.zoom >= Z_BEAMS;
   const on = new Uint8Array(N);
   for (let j = 0; j < nShown; j++) on[shown[j]] = 1;
@@ -1053,6 +1191,10 @@ function layers() {
       characterSet: '0123456789.k', pickable: false}));
   }
   out.splice(under, 0, ...siteLayers);
+  if (selected >= 0) out.push(new deck.ScatterplotLayer({id: 'selected', data: [selected],
+    getPosition: i => [T.lon[i], T.lat[i]], radiusUnits: 'pixels', getRadius: 9, filled: false, stroked: true,
+    getLineColor: [...C.text, 255], lineWidthUnits: 'pixels', getLineWidth: 2, pickable: false,
+    updateTriggers: {getPosition: selected}}));
   const hasBeams = B.meta.antennas || B.meta.paths;
   $('beamHint').textContent = !hasBeams
     ? (beamErr ? 'The licence data could not be loaded (' + beamErr + '), so no beams are drawn.'
@@ -1084,85 +1226,330 @@ function setBackground() {
   deckgl.setProps({layers: layers()});
 }
 
+// --- The details drawer ---
+const antItem = (A, a) => `<li><span class="svc">${esc(B.dict.svc[A.svc[a]] || 'Licence')}</span> · ${callLink(A, a)}` +
+  `<span class="geo">az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</span></li>`;
+function openCard(html) {
+  const c = $('card'), wasOpen = !c.hidden;
+  c.innerHTML = html; c.hidden = false; c.scrollTop = 0;
+  $('cardClose').addEventListener('click', closeCard);
+  if (!wasOpen) $('cardClose').focus({preventScroll: true});
+}
+function closeCard() {
+  if ($('card').hidden) return;
+  $('card').hidden = true; selected = -1;
+  redraw(); writeHash();
+}
+
 async function showCard(i) {
+  selected = i; redraw(); writeHash();
   const nAnt = B.na[i] || 0, nPaths = B.np[i] || 0;
   let tile = null;
   if (nAnt) { try { tile = await loadTile(tileKey(T.lat[i], T.lon[i])); } catch (e) { tile = null; } }
+  if (selected !== i) return;  // another structure was picked while the tile loaded
   const ants = tile ? (tile.byTower.get(i) || []) : [];
-  const A = tile ? tile.ant : {svc: [], call: [], usi: [], az: [], bw: [], f: []};
+  const A = tile ? tile.ant : null;
   const record = fccUrl(T.meta.asr_record_url, T.usi ? T.usi[i] : null);
   const owner = T.dict.owner[T.o[i]];
-  const ownerNote = owner === 'Name withheld' && record ? ' (the owner may be a person; the FCC record names them)' : '';
-  const antHtml = ants.slice(0, 8).map(a =>
-    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${callLink(A, a)} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
-  $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">ASR ${esc(T.reg[i])}</span>
-    <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
-    <h3>${esc(owner)}</h3><dl>
-    <dt>Owner</dt><dd>${esc(owner)}${esc(ownerNote)}</dd>
-    <dt>FCC record</dt><dd>${record ? fccLink(record, 'Registration ' + T.reg[i] + ' on the FCC site') : 'not available'}</dd>
-    <dt>Type</dt><dd>${esc(T.dict.type[T.t[i]])}</dd>
-    <dt>Status</dt><dd>${esc(T.dict.status[T.st[i]])}</dd>
-    <dt>Height</dt><dd>${T.h[i] >= 0 ? T.h[i] + ' m above ground' : 'not given'}</dd>
-    <dt>State</dt><dd>${esc(T.dict.state[T.s[i]])}</dd>
-    <dt>Position</dt><dd>${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</dd>
-    <dt>Antennas</dt><dd>${nAnt ? fmt(nAnt) + ' licensed' : 'none on record'}</dd>${antHtml}
-    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}
-    <dt>Microwave paths</dt><dd>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</dd></dl>`;
-  $('card').classList.add('on');
-  $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
+  const withheld = owner === 'Name withheld';
+  const st = T.dict.state[T.s[i]];
+  const facts = [['Height', T.h[i] >= 0 ? T.h[i] + ' m above ground' : 'Not given'], ['Status', T.dict.status[T.st[i]]],
+                 ['Type', T.dict.type[T.t[i]]], ['State', STATE_NAMES[st] || st]];
+  openCard(`<div class="card-top"><span class="kicker">ASR ${esc(T.reg[i])}</span>
+    <button type="button" class="iconbtn" id="cardClose" aria-label="Close details">${CLOSE_SVG}</button></div>
+    <h2 id="cardTitle">${esc(owner)}</h2>
+    <p class="sub">${withheld ? (record ? 'The owner may be a person, so the name is withheld here; the FCC record names them.' : 'The owner may be a person, so the name is withheld here.') : 'Owner on the FCC record'}</p>
+    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <div class="btnrow">${record ? `<a class="btn primary" href="${esc(record)}" target="_blank" rel="noopener noreferrer">FCC record ↗</a>` : ''}
+      <button type="button" class="btn" id="cardLink">Copy link</button></div>
+    <p class="note">Position ${T.lat[i].toFixed(5)}, ${T.lon[i].toFixed(5)}</p>
+    <h3><span>Antennas</span><span>${nAnt ? fmt(nAnt) + ' licensed' : 'none on record'}</span></h3>
+    ${ants.length ? `<ul class="ants">${ants.slice(0, 12).map(a => antItem(A, a)).join('')}</ul>` : ''}
+    ${ants.length > 12 ? `<p class="note">and ${fmt(ants.length - 12)} more</p>` : ''}
+    ${nAnt && !tile ? '<p class="note">The antenna list could not be loaded.</p>' : ''}
+    <h3><span>Microwave paths</span><span>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</span></h3>`);
+  $('cardLink').addEventListener('click', e => { writeHash(true); copyText(e.currentTarget, location.href); });
 }
 
 async function showSiteCard(key, j) {
   let t;
   try { t = await loadTile(key, 's'); } catch (e) { return; }
+  selected = -1; redraw(); writeHash();
   const ants = t.bySite.get(j) || [], nPaths = t.pathsBySite.get(j) || 0, A = t.ant;
   const calls = [...new Set(ants.map(a => A.call[a]))];
-  const antHtml = ants.slice(0, 8).map(a =>
-    `<dd class="ant">${esc(B.dict.svc[A.svc[a]] || '')} · ${callLink(A, a)} · az ${A.az[a] ?? '–'}°, bw ${A.bw[a] ?? '–'}°${A.f[a] ? ' · ' + A.f[a] + ' MHz' : ''}</dd>`).join('');
-  $('card').innerHTML = `<div class="card-top"><span class="breadcrumb">Licence site</span>
-    <button type="button" class="btn" id="cardClose" aria-label="Close details">Close</button></div>
-    <h3>${calls.length ? esc(calls.slice(0, 3).join(', ')) + (calls.length > 3 ? ` and ${calls.length - 3} more` : '') : 'Licence site'}</h3><dl>
-    <dt>What this is</dt><dd>A position filed on a licence that cites no registered antenna structure, such as a rooftop or a short pole. Owner, type and height are not on record here, so the structure filters do not apply to it.</dd>
-    <dt>Position</dt><dd>${t.sites.lat[j].toFixed(5)}, ${t.sites.lon[j].toFixed(5)}, as filed</dd>
-    <dt>Antennas</dt><dd>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</dd>${antHtml}
-    ${ants.length > 8 ? `<dd class="ant">and ${ants.length - 8} more</dd>` : ''}
-    <dt>Microwave paths</dt><dd>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</dd></dl>`;
-  $('card').classList.add('on');
-  $('cardClose').addEventListener('click', () => $('card').classList.remove('on'));
+  openCard(`<div class="card-top"><span class="kicker">Licence site</span>
+    <button type="button" class="iconbtn" id="cardClose" aria-label="Close details">${CLOSE_SVG}</button></div>
+    <h2 id="cardTitle">${calls.length ? esc(calls.slice(0, 3).join(', ')) + (calls.length > 3 ? ` and ${calls.length - 3} more` : '') : 'Licence site'}</h2>
+    <p class="sub">A position filed on a licence that cites no registered antenna structure, such as a rooftop or a short pole. Owner, type and height are not on record here, so the structure filters do not apply to it.</p>
+    <p class="note">Position ${t.sites.lat[j].toFixed(5)}, ${t.sites.lon[j].toFixed(5)}, as filed</p>
+    <h3><span>Antennas</span><span>${ants.length ? fmt(ants.length) + ' licensed' : 'none on record'}</span></h3>
+    ${ants.length ? `<ul class="ants">${ants.slice(0, 12).map(a => antItem(A, a)).join('')}</ul>` : ''}
+    ${ants.length > 12 ? `<p class="note">and ${fmt(ants.length - 12)} more</p>` : ''}
+    <h3><span>Microwave paths</span><span>${nPaths ? fmt(nPaths) + ' licensed' : 'none on record'}</span></h3>`);
+}
+
+// --- Filter chips over the map ---
+function setChecks(key, set) {
+  F[key] = set;
+  document.querySelectorAll(`#pane-filters input[data-k="${key}"]`).forEach(cb => { cb.checked = set.has(+cb.value); });
+  if (key === 'type') groupMembers.forEach((_, gi) => syncGroup(gi));
+  if (key === 'state') stateSummary();
+}
+function typeSummary() {
+  const parts = [];
+  groupMembers.forEach((mem, gi) => {
+    const on = mem.filter(i => F.type.has(i));
+    if (on.length && on.length === mem.length) parts.push(groups[gi]);
+    else on.forEach(i => parts.push(T.dict.type[i]));
+  });
+  return listOrCount(parts, 'kinds');
+}
+function renderChips() {
+  const chips = [];
+  if (nearGeo) chips.push([`Within ${+(nearGeo.m / MILE).toFixed(2)} mi of ${nearGeo.name.split(',')[0]}`, clearNear]);
+  if (areaPoly) chips.push(['Inside the drawn area', clearArea]);
+  if (F.owner) chips.push([`Owner: “${$('owner').value.trim()}”`, () => { $('owner').value = ''; F.owner = null; $('ownerHint').textContent = ''; }]);
+  if (F.rad) chips.push(['With transmitters', () => { F.rad = false; $('radOnly').checked = false; }]);
+  if (F.status.size) chips.push(['Status: ' + listOrCount([...F.status].map(i => T.dict.status[i]), 'statuses'), () => setChecks('status', new Set())]);
+  if (F.type.size) chips.push(['Type: ' + typeSummary(), () => setChecks('type', new Set())]);
+  if (F.state.size) chips.push(['State: ' + listOrCount([...F.state].map(i => T.dict.state[i]), 'states'), () => setChecks('state', new Set())]);
+  if (F.hmin > 0 || F.hmax < hTopAll) chips.push([`Height: ${F.hmin} to ${F.hmax} m`, () => setHeight(0, hTopAll)]);
+  $('chips').innerHTML = chips.map(([t], k) => `<span class="chip"><span title="${esc(t)}">${esc(t)}</span>` +
+    `<button type="button" data-k="${k}" aria-label="Remove filter: ${esc(t)}">×</button></span>`).join('') +
+    (chips.length > 1 ? '<button type="button" class="clearall" id="clearAll">Clear all</button>' : '');
+  $('chips').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'clearAll') { resetFilters(false); return; }
+    chips[+b.dataset.k][1](); update();
+  };
 }
 
 function update() {
   filter();
-  $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures`;
-  $('finding').textContent = B.meta.antennas ? `${fmt(countRad())} of them carry licensed transmitters.` : '';
+  $('count').innerHTML = `<b>${fmt(nShown)}</b> of ${fmt(N)} structures` +
+    (B.meta.antennas ? ` · ${fmt(countRad())} with transmitters` : '');
+  renderChips();
   deckgl.setProps({layers: layers()});
+  writeHash();
 }
 function countRad() { let n = 0; for (let j = 0; j < nShown; j++) n += radiating[shown[j]]; return n; }
 
-function resetFilters() {
+// defaults: the statuses ticked on first load; without them, every status shows.
+function resetFilters(defaults = true, redrawNow = true) {
   $('owner').value = ''; F.owner = null; $('ownerHint').textContent = '';
   for (const key of ['status', 'type', 'state']) F[key].clear();
   document.querySelectorAll('#f-type input[data-g]').forEach(cb => { cb.checked = false; cb.indeterminate = false; });
   clearNear(); clearArea();
-  document.querySelectorAll('aside input[type=checkbox][data-k]').forEach(cb => {
-    cb.checked = cb.dataset.k === 'status' && ['Constructed', 'Granted'].includes(T.dict.status[+cb.value]);
+  document.querySelectorAll('#pane-filters input[type=checkbox][data-k]').forEach(cb => {
+    cb.checked = defaults && cb.dataset.k === 'status' && defaultStatus.includes(T.dict.status[+cb.value]);
     if (cb.checked) F.status.add(+cb.value);
   });
   setHeight(0, hTopAll);
   $('radOnly').checked = false; F.rad = false; $('stateq').value = ''; filterStateList(); stateSummary();
-  update();
+  if (redrawNow) update();
 }
 function filterStateList() {
   const q = $('stateq').value.trim().toLowerCase();
   for (const row of $('f-state').children) row.style.display = row.dataset.q.includes(q) ? '' : 'none';
 }
 
+// --- State in the address: the view, the filters, the layers and the open card, so a link reopens them ---
+// Values are names and codes, not positions in the build's dictionaries, so links outlive a rebuild.
+// The drawn area is not kept (too long for an address); the address search keeps its point, not its text.
+function parseView(s) {
+  const [z, la, lo] = (s || '').split('/').map(Number);
+  if (![z, la, lo].every(Number.isFinite)) return null;
+  return {longitude: clamp(lo, -180, 180), latitude: clamp(la, -85, 85), zoom: clamp(z, 2, 14), minZoom: 2, maxZoom: 14};
+}
+function buildHash() {
+  const p = new URLSearchParams(), vp = deckgl.getViewports()[0];
+  if (vp) p.set('map', `${vp.zoom.toFixed(2)}/${vp.latitude.toFixed(4)}/${vp.longitude.toFixed(4)}`);
+  const tab = document.querySelector('[role=tab][aria-selected=true]').id.slice(4);
+  if (tab !== 'filters') p.set('tab', tab);
+  if (F.owner) p.set('owner', $('owner').value.trim());
+  if (F.rad) p.set('rad', '1');
+  const st = [...F.status].map(i => T.dict.status[i]).sort();
+  if (st.join('|') !== [...defaultStatus].sort().join('|')) p.set('status', st.join('|'));
+  if (F.type.size) p.set('type', [...F.type].map(i => T.dict.type[i]).join('|'));
+  if (F.state.size) p.set('state', [...F.state].map(i => T.dict.state[i]).join(','));
+  if (F.hmin > 0 || F.hmax < hTopAll) p.set('h', F.hmin + '-' + F.hmax);
+  if (nearGeo) p.set('near', `${nearGeo.lat.toFixed(5)},${nearGeo.lon.toFixed(5)},${+(nearGeo.m / MILE).toFixed(2)}`);
+  if (!$('showWedges').checked) p.set('wedges', '0');
+  if (!$('showPaths').checked) p.set('paths', '0');
+  if ($('showSites').checked) p.set('sites', '1');
+  if ($('wlen').value !== '5') p.set('wlen', $('wlen').value);
+  if ($('colour').value !== defaultColour) p.set('colour', $('colour').value);
+  if ($('bg').value) p.set('bg', $('bg').value);
+  if ($('grid').value) { p.set('grid', $('grid').value); if ($('gridAll').checked) p.set('gridall', '1'); }
+  if (selected >= 0) p.set('s', T.reg[selected]);
+  return p.toString().replace(/%2C/g, ',').replace(/%2F/g, '/').replace(/%7C/g, '|');
+}
+let hashTimer = null, lastHash = null;
+function writeHash(now = false) {
+  if (!hashReady) return;
+  clearTimeout(hashTimer);
+  const go = () => {
+    const h = buildHash();
+    if (h === lastHash) return;
+    lastHash = h;
+    history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+  };
+  if (now) go(); else hashTimer = setTimeout(go, 250);
+}
+function applyHash(p, hasView) {
+  const idx = (dict, names) => new Set(names.map(n => dict.indexOf(n)).filter(i => i >= 0));
+  if (p.get('owner')) {
+    $('owner').value = p.get('owner'); F.owner = ownerMatches(p.get('owner'));
+    $('ownerHint').textContent = F.owner ? `${fmt(F.owner.size)} owner names match` : '';
+  }
+  if (p.get('rad') === '1' && !$('radOnly').disabled) { F.rad = true; $('radOnly').checked = true; }
+  if (p.has('status')) setChecks('status', idx(T.dict.status, p.get('status') ? p.get('status').split('|') : []));
+  if (p.get('type')) setChecks('type', idx(T.dict.type, p.get('type').split('|')));
+  if (p.get('state')) setChecks('state', idx(T.dict.state, p.get('state').split(',')));
+  const h = (p.get('h') || '').split('-').map(Number);
+  if (h.length === 2 && h.every(Number.isFinite) && h[0] <= h[1]) setHeight(clamp(h[0], 0, hTopAll), clamp(h[1], 0, hTopAll));
+  const n = (p.get('near') || '').split(',').map(Number);
+  if (n.length === 3 && n.every(Number.isFinite) && n[2] > 0) {
+    $('radius').value = clamp(n[2], 0.1, 500);
+    applyNear({name: 'the shared point', lat: clamp(n[0], -90, 90), lon: clamp(n[1], -180, 180)}, !hasView);
+  }
+  if (p.get('wedges') === '0') $('showWedges').checked = false;
+  if (p.get('paths') === '0') $('showPaths').checked = false;
+  if (p.get('sites') === '1' && !$('showSites').disabled) $('showSites').checked = true;
+  const wl = Math.round(+p.get('wlen'));
+  if (p.has('wlen') && wl >= 1 && wl <= 40) { $('wlen').value = wl; $('wlenv').textContent = wl; }
+  if (['rad', 'type', 'height'].includes(p.get('colour'))) $('colour').value = p.get('colour');
+  if (BASEMAPS[p.get('bg')]) { $('bg').value = p.get('bg'); setBackground(); }
+  const gid = p.get('grid');
+  if (gid && [...$('grid').options].some(o => o.value === gid)) {
+    $('grid').value = gid; $('gridAll').checked = p.get('gridall') === '1'; loadGrids(); gridHint();
+  }
+  if (p.get('tab')) selectTab(p.get('tab'));
+  const s = p.get('s');
+  if (s) {
+    const i = T.reg.findIndex(r => String(r) === s);
+    if (i >= 0) {
+      showCard(i);
+      if (!hasView) {
+        deckgl.setProps({initialViewState: {longitude: T.lon[i], latitude: T.lat[i], zoom: 11, minZoom: 2, maxZoom: 14}});
+        setTimeout(onView, 50);
+      }
+    }
+  }
+}
+
+// --- Page chrome that works before the data arrives: tabs, panel, legend, About ---
+function setupChrome() {
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const select = (t, focus) => {
+    for (const x of tabs) {
+      const on = x === t;
+      x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1;
+      $(x.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (focus) t.focus();
+    writeHash();
+  };
+  tabs.forEach(t => t.addEventListener('click', () => select(t)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+    const j = {ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1}[e.key];
+    if (j !== undefined) { e.preventDefault(); select(tabs[j], true); }
+  });
+  selectTab = name => { const t = $('tab-' + name); if (t) select(t); };
+
+  $('panelToggle').addEventListener('click', e => {
+    const hide = !$('main').classList.contains('nopanel');
+    $('main').classList.toggle('nopanel', hide);
+    e.currentTarget.setAttribute('aria-expanded', !hide);
+    e.currentTarget.setAttribute('aria-label', hide ? 'Show the panel' : 'Hide the panel');
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  });
+  $('legendToggle').addEventListener('click', e => {
+    const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+    e.currentTarget.setAttribute('aria-expanded', open);
+    $('legendBody').hidden = !open;
+  });
+  const about = $('about');
+  $('aboutBtn').addEventListener('click', () => about.showModal());
+  $('aboutClose').addEventListener('click', () => about.close());
+  about.addEventListener('click', e => { if (e.target === about) about.close(); });  // a click on the backdrop
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !lassoOn && !about.open && !$('card').hidden) closeCard();
+  });
+  $('year').textContent = new Date().getFullYear();
+}
+
+// Snapshot, source and where to query: from overview.json first, towers.json if there is no overview.
+function setMeta(m, uls) {
+  const date = m.snapshot_date ? new Date(m.snapshot_date + 'T00:00:00Z') : null;
+  const long = date ? date.toLocaleDateString('en-US', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '';
+  $('snap').textContent = m.synthetic ? 'Synthetic sample'
+    : (uls ? 'ASR + ULS' : 'ASR') + (date ? ' · ' + date.toLocaleDateString('en-US', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) : '');
+  const credit = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
+    : 'FCC Antenna Structure Registration' + (uls ? ' and Universal Licensing System' : '') + (long ? ', weekly files of ' + long : '') + '.';
+  $('credit').textContent = credit; $('aboutCredit').textContent = credit;
+  $('syn').classList.toggle('on', !!m.synthetic);
+}
+function setupDatasets(m) {
+  const list = m.datasets || [];
+  $('datasets').innerHTML = list.length ? list.map((d, k) => `<div class="ds">
+      <div class="ds-top"><span class="ds-kind">${esc(d.kind)}</span>
+        <span class="badge ${d.status === 'public' ? 'public' : 'pending'}">${d.status === 'public' ? 'Public' : 'Pending'}</span></div>
+      <div class="ds-label">${esc(d.label)}</div>
+      <div class="ds-id"><code>${esc(d.id)}</code><button type="button" class="linkbtn" data-copy="${k}">Copy</button></div>
+      ${d.status === 'public' && typeof d.url === 'string' && d.url.startsWith('https://')
+        ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open in ${esc(d.kind)} ↗</a>`
+        : '<span class="hint">Not published yet.</span>'}
+    </div>`).join('') : '<p class="hint">Not listed in this build.</p>';
+  $('datasets').style.cssText = 'display:flex;flex-direction:column;gap:8px';
+  $('datasets').onclick = e => { const b = e.target.closest('[data-copy]'); if (b) copyText(b, list[+b.dataset.copy].id); };
+  if (m.example_sql) {
+    $('sql').textContent = m.example_sql; $('sql').hidden = false; $('sqlCopy').hidden = false;
+    $('sqlCopy').onclick = e => copyText(e.currentTarget, m.example_sql);
+  }
+}
+
+function tooltip({index, layer, object}) {
+  const style = {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'};
+  if (!layer) return null;
+  if (layer.id === 'ov-clusters' && object)
+    return {text: `${fmt(object.n)} built or granted structures` + (OV.meta.antennas ? `, ${fmt(object.rad)} with licensed transmitters` : '') + '\nClick to zoom in', style};
+  if (layer.id === 'site-clusters' && object)
+    return {text: `${fmt(object.n)} licence sites with no ASR structure, ${fmt(object.rad)} antennas\nClick to zoom in`, style};
+  if (layer.id === 'sites' && object)
+    return {text: 'Licence site, no ASR structure\nClick for its antennas', style};
+  if (layer.id === 'clusters' && object)
+    return {text: `${fmt(object.n)} structures` + (B.meta.antennas ? `, ${fmt(object.rad)} with licensed transmitters` : '') + '\nClick to zoom in', style};
+  if (layer.id === 'towers' && index >= 0)
+    return {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}\nClick for details`, style};
+  if (layer.id === 'grid' && object)
+    return {text: `${fmt(object.n)} structure${object.n === 1 ? '' : 's'} in this cell\nRank ${fmt(object.rank)} by count${object.top ? ', one of the most distinct' : ''}`, style};
+  return null;
+}
+
 async function main() {
-  [T, B, states, G] = await Promise.all([
+  setupChrome();
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const v0 = parseView(hash.get('map'));
+  // First draw: the state outlines and the overview's counts, a few hundred KB. The structures load behind them.
+  [OV, states] = await Promise.all([
+    getJSON('overview.json', 'overview').catch(() => null),
+    getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
+  ]);
+  if (OV) {
+    setMeta(OV.meta, OV.meta.antennas > 0);
+    setupGridMenu(OV.meta.grids);
+    setupDatasets(OV.meta);
+    $('count').innerHTML = `<b>${fmt(OV.meta.shown)}</b> built or granted structures`;
+  }
+  deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
+    initialViewState: v0 || {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
+    controller: true, layers: overviewLayers(), onViewStateChange: onView, onLoad: onView, getTooltip: tooltip});
+
+  [T, B] = await Promise.all([
     getJSON('towers.json', 'structures'),
     getJSON('beams/index.json', 'licence index').catch(e => { beamErr = e.message; return null; }),
-    getJSON('us-states-10m.json', 'map').then(t => topojson.feature(t, t.objects.states)),
-    getJSON('grids.json', 'density grids').catch(() => null),
   ]);
   B = B || {meta: {antennas: 0, paths: 0}, dict: {svc: []}, na: [], np: [], tiles: []};
   N = T.reg.length;
@@ -1173,41 +1560,19 @@ async function main() {
   if (siteSet.size) $('siteHint').textContent = `${fmt(B.meta.sites)} positions hold ${fmt(B.meta.site_antennas)} antennas and ${fmt(B.meta.site_paths)} microwave paths on licences that cite no ASR structure. Off by default; the structure filters do not apply to them.`;
   else { $('showSites').disabled = true; $('siteHint').textContent = 'No licence sites without a structure in this data.'; }
   const m = T.meta;
+  if (!OV) { setMeta(m, !!B.meta.antennas); setupDatasets({}); loadGrids(); }
   $('syn').classList.toggle('on', !!(m.synthetic || (B.meta && B.meta.synthetic)));
-  $('credit').textContent = m.synthetic ? 'Synthetic sample, generated to preview the viewer.'
-    : 'FCC Antenna Structure Registration' + (B.meta.antennas ? ' and Universal Licensing System' : '') +
-      (m.snapshot_date ? ', weekly files of ' + new Date(m.snapshot_date + 'T00:00:00Z').toLocaleDateString('en-US', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '') + '.';
-  $('nominal').textContent = m.nominal_note;
-  $('year').textContent = new Date().getFullYear();
+  $('nominal').textContent = m.nominal_note; $('aboutNominal').textContent = m.nominal_note;
   $('owners').innerHTML = T.dict.owner.slice(0, 300).map(o => `<option value="${esc(o)}">`).join('');
-  setupFacet('status', 'f-status', T.dict.status, v => v === 'Constructed' || v === 'Granted');
+  defaultStatus = T.dict.status.filter(v => v === 'Constructed' || v === 'Granted');
+  setupFacet('status', 'f-status', T.dict.status, v => defaultStatus.includes(v));
   setupTypes();
   setupStates();
-  setupGrids();
-  if (!B.meta.antennas) { $('radOnly').disabled = true; $('colour').value = 'type'; }
+  if (!B.meta.antennas) { $('radOnly').disabled = true; $('colour').value = 'type'; defaultColour = 'type'; }
   let hTop = 100; for (const h of T.h) if (h > hTop) hTop = h;
   hTopAll = Math.ceil(hTop / 50) * 50;
   for (const id of ['hmin', 'hmax']) $(id).max = hTopAll;
   setHeight(0, hTopAll);
-
-  deckgl = new deck.Deck({parent: $('map'), views: new deck.MapView({repeat: false}),
-    initialViewState: {longitude: -96.5, latitude: 38.6, zoom: 3.4, minZoom: 2, maxZoom: 14},
-    controller: true, layers: [], onViewStateChange: onView, onLoad: onView,
-    getTooltip: ({index, layer, object}) => {
-      const style = {background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', fontFamily: 'var(--font-sans)', fontSize: '13px'};
-      if (layer && layer.id === 'site-clusters' && object)
-        return {text: `${fmt(object.n)} licence sites with no ASR structure, ${fmt(object.rad)} antennas\nClick to zoom in`, style};
-      if (layer && layer.id === 'sites' && object)
-        return {text: 'Licence site, no ASR structure\nClick for its antennas', style};
-      if (layer && layer.id === 'clusters' && object)
-        return {text: `${fmt(object.n)} structures` + (B.meta.antennas ? `, ${fmt(object.rad)} with licensed transmitters` : '') + '\nClick to zoom in', style};
-      if (layer && layer.id === 'towers' && index >= 0)
-        return {text: `${T.dict.owner[T.o[shown[index]]]}\n${T.dict.type[T.t[shown[index]]]}, ${T.h[shown[index]] >= 0 ? T.h[shown[index]] + ' m' : 'height not given'}`, style};
-      if (layer && layer.id === 'grid' && object)
-        return {text: `${fmt(object.n)} structure${object.n === 1 ? '' : 's'} in this cell\nRank ${fmt(object.rank)} by count${object.top ? ', one of the most distinct' : ''}`, style};
-      return null;
-    }});
-  $('status').textContent = '';
 
   let ot;
   $('owner').addEventListener('input', () => { clearTimeout(ot); ot = setTimeout(() => {
@@ -1221,7 +1586,7 @@ async function main() {
     $('hmin').style.zIndex = id === 'hmin' ? 2 : 1; $('hmax').style.zIndex = id === 'hmax' ? 2 : 1;
     setHeight(lo, hi); update(); });
   $('stateq').addEventListener('input', filterStateList);
-  $('stateClear').addEventListener('click', () => { F.state.clear(); $('f-state').querySelectorAll('input').forEach(c => c.checked = false); stateSummary(); update(); });
+  $('stateClear').addEventListener('click', () => { setChecks('state', new Set()); update(); });
   $('addrForm').addEventListener('submit', searchAddress);
   $('radius').addEventListener('change', () => { if (nearGeo) applyNear(nearGeo); });
   $('addrClear').addEventListener('click', () => { clearNear(); update(); });
@@ -1229,19 +1594,36 @@ async function main() {
   $('areaClear').addEventListener('click', () => { clearArea(); update(); });
   setupLasso();
   $('radOnly').addEventListener('change', e => { F.rad = e.target.checked; update(); });
-  for (const id of ['showWedges', 'showPaths', 'showSites', 'colour']) $(id).addEventListener('change', () => { ensureTiles(); deckgl.setProps({layers: layers()}); });
-  $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); });
-  $('grid').addEventListener('change', () => { gridHint(); deckgl.setProps({layers: layers()}); });
-  for (const id of ['gridAll', 'gridMin']) $(id).addEventListener('change', () => { deckgl.setProps({layers: layers()}); gridHint(); });
+  for (const id of ['showWedges', 'showPaths', 'showSites', 'colour']) $(id).addEventListener('change', () => { ensureTiles(); deckgl.setProps({layers: layers()}); writeHash(); });
+  $('wlen').addEventListener('input', () => { $('wlenv').textContent = $('wlen').value; deckgl.setProps({layers: layers()}); writeHash(); });
+  $('grid').addEventListener('change', () => { if ($('grid').value) loadGrids(); gridHint(); deckgl.setProps({layers: layers()}); writeHash(); });
+  for (const id of ['gridAll', 'gridMin']) $(id).addEventListener('change', () => { deckgl.setProps({layers: layers()}); gridHint(); writeHash(); });
   $('gridMin').addEventListener('input', () => { redraw(); setTimeout(gridHint, 40); });
   $('gridAlpha').addEventListener('input', () => { $('gridAlphav').textContent = $('gridAlpha').value; redraw(); });
-  $('reset').addEventListener('click', resetFilters);
-  $('bg').addEventListener('change', setBackground);
+  $('reset').addEventListener('click', () => resetFilters());
+  $('bg').addEventListener('change', () => { setBackground(); writeHash(); });
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (h === lastHash) return;
+    const p = new URLSearchParams(h), v = parseView(p.get('map'));
+    $('card').hidden = true; selected = -1;
+    resetFilters(true, false);
+    if (v) deckgl.setProps({initialViewState: v});
+    applyHash(p, !!v);
+    update(); setTimeout(onView, 50);
+  });
+
+  $('controls').disabled = false;
+  applyHash(hash, !!v0);
+  hashReady = true;
+  $('status').textContent = '';
   update();
+  onView();
 }
 
 main().catch(err => { $('status').className = 'err'; $('status').textContent = 'Could not load the data: ' + err.message + '. Reload to try again.'; });
 }
 </script>
+
 </body>
 </html>

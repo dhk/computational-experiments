@@ -10,9 +10,36 @@ import math
 import shutil
 from pathlib import Path
 
+from ..bigquery import DATASETS, DEFAULT_PROJECT
+
 ASSETS = Path(__file__).resolve().parent / "assets"
-STATIC = ("index.html", "us-states-10m.json", "NOTICE.md")
+# The page and everything it loads come from the site itself: no CDN or font service on first load.
+VENDOR = ("deck.gl-9.4.1.min.js", "topojson-client-3.1.0.min.js", "dm-mono-latin-400-normal.woff2")
+STATIC = ("index.html", "us-states-10m.json", "NOTICE.md", *VENDOR)
 TILE_DEG = 1  # beams are split into TILE_DEG x TILE_DEG degree tiles, keyed by their structure's or site's position
+OVERVIEW_DEG = 0.5  # cell size of overview.json, the counts the page draws before towers.json arrives
+# The statuses the page shows by default; the overview counts only these, so it matches the first view.
+DEFAULT_STATUSES = ("Constructed", "Granted")
+HF_GOLD = "dhk/fcc-wireless-gold"  # planned Hugging Face copy of gold; not uploaded yet
+
+
+def _bq_console(dataset: str) -> str:
+    return f"https://console.cloud.google.com/bigquery?p={DEFAULT_PROJECT}&d={dataset}&page=dataset"
+
+
+# Where the data can be queried, for the page's Data tab. Bronze and raw hold contact details and are
+# never listed. ``status`` is "public" (readable by anyone signed in to Google) or "pending" (planned,
+# not published yet; the page shows no link).
+DATASET_POINTERS = (
+    {"kind": "BigQuery", "label": "Gold: star schema and map views", "id": f"{DEFAULT_PROJECT}.{DATASETS['gold']}",
+     "url": _bq_console(DATASETS["gold"]), "status": "public"},
+    {"kind": "BigQuery", "label": "Silver: cleaned history, one row per version",
+     "id": f"{DEFAULT_PROJECT}.{DATASETS['silver']}", "url": _bq_console(DATASETS["silver"]), "status": "public"},
+    {"kind": "Hugging Face", "label": "Gold as Parquet files", "id": HF_GOLD, "url": None, "status": "pending"},
+)
+EXAMPLE_SQL = (f"select structure_type_label, count(*) as structures\n"
+               f"from `{DEFAULT_PROJECT}.{DATASETS['gold']}.v_tower_map`\n"
+               f"group by 1 order by structures desc")
 
 
 def tile_key(lat: float, lon: float) -> str:
@@ -92,6 +119,43 @@ def split_beams(beams: dict, towers: dict) -> tuple[dict, dict[str, dict], dict[
     return index, tiles, site_tiles
 
 
+def overview(towers: dict, index: dict, grids: dict | None = None) -> dict:
+    """Counts of structures per OVERVIEW_DEG cell at their mean position, for the first draw.
+
+    The page draws these as soon as they arrive, while the much larger towers.json loads behind
+    them. Only structures with a default status are counted, so the numbers match the first view;
+    ``rad`` counts those with licensed transmitters. The file also carries what the page needs
+    before towers.json: the snapshot, the density grid layers on offer (their cells load only when
+    one is picked) and where the data can be queried."""
+    want = {i for i, v in enumerate(towers.get("dict", {}).get("status", [])) if v in DEFAULT_STATUSES}
+    na = index.get("na") or []
+    cells: dict[tuple[int, int], list] = {}
+    for i, st in enumerate(towers.get("st", [])):
+        if st not in want:
+            continue
+        lat, lon = towers["lat"][i], towers["lon"][i]
+        c = cells.setdefault((math.floor(lat / OVERVIEW_DEG), math.floor(lon / OVERVIEW_DEG)), [0, 0, 0.0, 0.0])
+        c[0] += 1
+        c[1] += 1 if i < len(na) and na[i] > 0 else 0
+        c[2] += lat
+        c[3] += lon
+    keys = sorted(cells)
+    m = towers.get("meta", {})
+    layers = (grids or {}).get("meta", {}).get("layers") or []
+    return {
+        "meta": {"count": len(towers["reg"]), "shown": sum(c[0] for c in cells.values()),
+                 "statuses": list(DEFAULT_STATUSES), "cell_deg": OVERVIEW_DEG,
+                 "snapshot_date": m.get("snapshot_date"), "synthetic": m.get("synthetic", False),
+                 "antennas": index.get("meta", {}).get("antennas", 0),
+                 "grids": [{"id": g["id"], "label": g["label"]} for g in layers],
+                 "datasets": [dict(d) for d in DATASET_POINTERS], "example_sql": EXAMPLE_SQL},
+        "n": [cells[k][0] for k in keys],
+        "rad": [cells[k][1] for k in keys],
+        "lat": [round(cells[k][2] / cells[k][0], 2) for k in keys],
+        "lon": [round(cells[k][3] / cells[k][0], 2) for k in keys],
+    }
+
+
 def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
                grids: dict | None = None, grid_cells: dict | None = None) -> list[Path]:
     """``canonical`` is the page's public address, for search engines; omit it for local use.
@@ -127,6 +191,8 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
     (bdir / "s").mkdir()
     dump(bdir / "index.json", index)
     written.append(bdir / "index.json")
+    dump(out_dir / "overview.json", overview(towers, index, grids))
+    written.append(out_dir / "overview.json")
     for key, tile in tiles.items():
         dump(bdir / "t" / f"{key}.json", tile)
         written.append(bdir / "t" / f"{key}.json")

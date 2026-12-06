@@ -107,9 +107,14 @@ def test_write_site(tmp_path, gold):
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     paths = site.write_site(tmp_path / "site", towers, data.empty_beams())
     names = {str(p.relative_to(tmp_path / "site")) for p in paths}
-    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams/index.json"}
+    assert names == {"index.html", "us-states-10m.json", "NOTICE.md", "towers.json", "beams/index.json",
+                     "overview.json", *site.VENDOR}
     html = (tmp_path / "site" / "index.html").read_text()
-    assert "towers.json" in html and "deck.gl@9.4.1" in html
+    assert "towers.json" in html and "overview.json" in html
+    # everything the page needs on first load comes from the site itself
+    assert '<script src="deck.gl-9.4.1.min.js">' in html and '<script src="topojson-client-3.1.0.min.js">' in html
+    assert "unpkg.com" not in html and "fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html
+    assert (tmp_path / "site" / "deck.gl-9.4.1.min.js").stat().st_size > 1_000_000
     assert json.loads((tmp_path / "site" / "towers.json").read_text())["meta"]["count"] == towers["meta"]["count"]
     assert json.loads((tmp_path / "site" / "us-states-10m.json").read_text())["type"] == "Topology"
 
@@ -220,3 +225,36 @@ def test_licence_sites_go_in_their_own_tiles(tmp_path):
     for key in index["tiles"]:
         tile = json.loads((tmp_path / "beams" / "t" / f"{key}.json").read_text())
         assert "site" not in tile["ant"] and all(tw >= 0 for tw in tile["ant"]["tower"])
+
+
+def test_page_is_renamed_and_says_it_is_independent(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    html = (tmp_path / "site" / "index.html").read_text()
+    assert "<title>FCC Public Data: towers and microwave links</title>" in html
+    assert "Independent project, not affiliated with the FCC." in html
+    assert 'id="tab-layers"' in html and 'id="tab-filters"' in html and 'id="tab-data"' in html
+
+
+def test_overview_counts_default_statuses_and_lists_public_datasets():
+    t = demo.towers(n=400)
+    towers = data.pack_towers(t, demo.DEMO_SNAPSHOT, "demo", synthetic=True)
+    index, _, _ = site.split_beams(demo.beams(towers), towers)
+    grids = {"meta": {"layers": [{"id": "grid_10mi", "label": "10-mile squares", "max": 9}]}, "layers": {}}
+    ov = site.overview(towers, index, grids)
+    st = towers["dict"]["status"]
+    want = sum(1 for s in towers["st"] if st[s] in site.DEFAULT_STATUSES)
+    assert 0 < want < towers["meta"]["count"]
+    assert sum(ov["n"]) == ov["meta"]["shown"] == want
+    assert ov["meta"]["count"] == towers["meta"]["count"]
+    assert len(ov["n"]) == len(ov["rad"]) == len(ov["lat"]) == len(ov["lon"])
+    assert all(0 <= r <= n for r, n in zip(ov["rad"], ov["n"]))
+    rad = sum(1 for i, s in enumerate(towers["st"]) if st[s] in site.DEFAULT_STATUSES and index["na"][i] > 0)
+    assert sum(ov["rad"]) == rad
+    assert ov["meta"]["grids"] == [{"id": "grid_10mi", "label": "10-mile squares"}]
+    ids = {d["id"]: d for d in ov["meta"]["datasets"]}
+    assert ids["computational-experiments.fcc_wireless"]["status"] == "public"
+    assert ids["computational-experiments.fcc_wireless_silver"]["status"] == "public"
+    assert ids["dhk/fcc-wireless-gold"]["status"] == "pending" and ids["dhk/fcc-wireless-gold"]["url"] is None
+    assert not any("bronze" in d["id"] or "bronze" in (d["url"] or "") for d in ov["meta"]["datasets"])
+    assert "fcc_wireless.v_tower_map" in ov["meta"]["example_sql"]
