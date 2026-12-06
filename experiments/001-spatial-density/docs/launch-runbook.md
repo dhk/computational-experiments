@@ -5,7 +5,7 @@ merged. Each block is meant to be pasted whole into a terminal. Each block start
 by setting `D` and changing to the experiment folder, so it works on its own too.
 
 **`STOP`** marks a step that needs DHK's yes before it runs: every `--execute` that changes
-something, the Hugging Face upload, the tag move and the legacy delete. `parity --execute`
+something, the Hugging Face upload, the tag move, going public and the legacy delete. `parity --execute`
 only reads, but a failed parity is a STOP too. Everything before a STOP only reads, builds
 locally or prints what it would do.
 
@@ -17,45 +17,27 @@ Snapshot for both ASR and ULS: `2026-11-29`.
 
 ## 0. Before you start
 
-These must be merged into `main` first (state when this was written):
+These are merged into `main` (squash merges, 2026-12-06):
 
 | Issue | What | PR |
 |---|---|---|
-| #62 | decoded azimuth columns | PR 75, merged (14ca175) |
-| #63 | guard the BigQuery map views | PR 77, open (2b8d1e6) |
-| #65, #67 | Hugging Face stager (`hf-stage`) and card on main | PR 76, open (5b5e8b3) |
-| #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, open (5fcd34c) |
-| #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, open (ae8918a) |
-| #66 | release manifest and parity gate | PR 81, open (faa87a4) |
+| #62 | decoded azimuth columns | PR 75, 14ca175 |
+| #63 | guard the BigQuery map views | PR 77, 5374cb2 |
+| #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, eb94957 |
+| #65, #67 | Hugging Face stager (`hf-stage`) and card | PR 76, b9ae16d |
+| #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, 3e7488e |
+| #66 | release manifest and parity gate | PR 81, e1e6cc5 |
+| this runbook | `checks/sanity.py`, `checks/contact_scan.py` | PR 80 |
 | #64 | contact-shaped strings: blank confirmed fields, after the private review in step 4 | not yet open |
-| this runbook | `checks/sanity.py`, `checks/contact_scan.py` | this PR |
 
-### Merge order
-
-Merge in this order. It needs one rebase, of PR 81, for two small keep-both conflicts.
-
-1. **PR 77, PR 79, PR 76, PR 78**, in any order. None of the four conflicts with another
-   or with `main`.
-2. **PR 81, rebased on `main` after PR 76 and PR 78.** PR 81 resolves both conflicts:
-   - `src/fccasr/cli.py`, with PR 78. Keep both. In `bq-load`, PR 81's
-     `_release_gate(args, "asr", layers)` goes before the load and PR 78's
-     `_check_retention(args)` stays after it, and PR 78's `retention` and `legacy`
-     branches stay. In `uls-bq-load`, keep PR 81's gate and PR 78's comment that the
-     retention check runs at the end of `publish-uls.sh`. Keep all three helpers:
-     `_check_retention`, `_release_gate` and `_release`.
-   - `CLAUDE.md`, with PR 76. Keep PR 81's release-manifest bullet and PR 76's
-     `hf-stage` and prose bullets. Merge the two "Silver goes public" sentences into one
-     that names the `hf-stage` command, adds `--manifest`, and keeps "only after the
-     rebuild checks pass and DHK says go".
-   - While rebasing, PR 81's `release-stage` help text still says "the folder
-     stage_gold.py wrote". After PR 76 that folder comes from `hf-stage`.
-3. **This PR (80), last.** It touches only `docs/launch-runbook.md`, `checks/` and
-   `tests/test_checks.py`, and it describes commands from all five.
-
-Merging PR 81 earlier just moves the same two conflicts onto PR 78 and PR 76, which
-means two rebases instead of one. This order was checked with `git merge-tree` against
-each PR's head commit listed above: items 1 and 3 merge cleanly, and item 2 conflicts
-only in those two files.
+They were merged in the order 77, 79, 76, 78, 81, 80. PR 81 was rebased once on
+`main` after PR 76 and PR 78, and two keep-both conflicts were resolved in it:
+- `src/fccasr/cli.py`, with PR 78: the release gate runs before each BigQuery load,
+  and PR 78's retention check still runs after the ASR load. PR 78's `retention` and
+  `legacy` commands stay. PR 78's test of that retention check now passes
+  `--no-release-check`, because the gate refuses a load with no manifest first.
+- `CLAUDE.md`, with PR 76: PR 76's `hf-stage` and prose bullets stay, with
+  `--manifest` added, beside PR 81's release-manifest bullet.
 
 Check nothing heavy is running, then confirm the merges:
 
@@ -142,8 +124,17 @@ value shaped like an email, phone number, street address or PO box), or
 publishes as the site's location). Look at any `review` or `SHOULD BE EMPTY` row
 privately in DuckDB, not in a chat or an issue.
 
-**STOP** if `sanity.py` says STOP, or `contact_scan.py` finds a column that has to be
-blanked before launch. That is #64's blanking PR, then this runbook from step 1.
+**STOP** if `sanity.py` says STOP. **STOP** too if `contact_scan.py` lists any
+`SHOULD BE EMPTY` row, or any `review` row with a non-zero email, phone, street or PO
+box count. Contact-shaped strings in a public silver or gold column block the launch.
+`site location (expected)` rows do not block: those are the FCC-published site addresses.
+
+If it blocks, the fix is a #64 blanking PR: null the flagged column(s) in the shared
+silver/gold transform, the same way PR 44 blanks owner names, with a test that the
+pattern count is 0 afterwards. Then start again from step 1, with
+`release 2026-11-29 --force` in step 5. A `review` row that you check privately in
+DuckDB and find is not contact data (for example a business name with a number in it)
+does not block, but note the column on #64.
 
 ## 5. Write the release manifest (PR 81, #66)
 
@@ -178,7 +169,7 @@ finish and then fail at that check.
 Dry run. It lists every table, partition and dataset-default expiration on the three
 `fcc_wireless*` datasets and prints the `ALTER`s that clear them. `legacy` (dry run
 only) reads the `fcc_asr*` access lists and exits 1 if any is still public. Its
-`--execute`, which only writes a "SUPERSEDED" description, is left out: step 15
+`--execute`, which only writes a "SUPERSEDED" description, is left out: step 16
 deletes those datasets.
 
 ```bash
@@ -442,7 +433,37 @@ print('private:', i.private, 'sha:', i.sha, 'files:', len(i.siblings))"
 
 It should end `parity OK`, and print `private: True`.
 
-## 15. Delete the legacy `fcc_asr*` datasets
+## 15. Hugging Face: go public
+
+**STOP: needs DHK's yes,** and only after step 14 says `parity OK`. This makes
+`davehk/fcc-wireless-towers-and-links` readable by anyone. BigQuery gold and silver are
+already readable by `allAuthenticatedUsers`. From here on, the
+`snapshot-2026-11-29` tag is not moved again: a rebuild gets a new tag.
+
+```bash
+uvx --from huggingface_hub hf repos settings davehk/fcc-wireless-towers-and-links \
+  --repo-type dataset --public
+```
+
+Then check it the way a stranger would, with no token. This only reads:
+
+```bash
+export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+cd /home/dhk/src/ce-publish/experiments/001-spatial-density
+curl -s -o /dev/null -w "dataset page without a token: HTTP %{http_code}\n" \
+  https://huggingface.co/api/datasets/davehk/fcc-wireless-towers-and-links
+curl -sL https://huggingface.co/datasets/davehk/fcc-wireless-towers-and-links/resolve/snapshot-2026-11-29/release-manifest.json \
+  | sha256sum
+sha256sum "$D/release/2026-11-29/release-manifest.json"
+```
+
+The first line should say `HTTP 200`, and the two SHA-256 lines should match. #70
+(Hub viewer, Croissant and a BigQuery query from a second identity) comes right after.
+
+## 16. Delete the legacy `fcc_asr*` datasets (deferred, not part of the 2026-12-06 run)
+
+On 2026-12-06 DHK agreed to launch with steps 0 to 15 and leave this step for the
+next day. It is not needed for launch: the datasets are already private.
 
 DHK said yes to this on 2026-12-06 at 22:13Z. Run it only after step 14 says
 `parity OK`. Parity's legacy check passes whether these datasets are private or gone,
@@ -530,7 +551,7 @@ The last line should list `fcc_wireless`, `fcc_wireless_silver` and
 
 ## Not in this runbook
 
-These are separate yeses: making the Hugging Face repo public, and #70 (Hub viewer, Croissant, and a query from a second
-identity, right after going public).
+A separate yes: #70 (Hub viewer, Croissant, and a query from a second identity, right
+after going public).
 
 To see what ran: `/home/dhk/src/ce-publish/scripts/ce-run --tail 20`.
