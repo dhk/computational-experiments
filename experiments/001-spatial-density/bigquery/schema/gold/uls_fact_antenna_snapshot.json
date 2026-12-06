@@ -87,13 +87,19 @@
     "name": "latitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal latitude of the antenna's location."
+    "description": "Signed decimal latitude of the antenna's location. Null unless coordinate_status is valid."
   },
   {
     "name": "longitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal longitude of the antenna's location."
+    "description": "Signed decimal longitude of the antenna's location. Null unless coordinate_status is valid."
+  },
+  {
+    "name": "coordinate_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the location's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the antenna's location record is absent."
   },
   {
     "name": "antenna_type_code",
@@ -141,13 +147,19 @@
     "name": "height_to_tip",
     "type": "NUMERIC",
     "mode": "NULLABLE",
-    "description": "Height of the antenna's tip above ground"
+    "description": "Height of the antenna's tip above ground, in metres, as filed. See height_suspect."
   },
   {
     "name": "height_to_center_raat",
     "type": "NUMERIC",
     "mode": "NULLABLE",
-    "description": "Height of the antenna's centre of radiation above ground"
+    "description": "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. See height_suspect."
+  },
+  {
+    "name": "height_suspect",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True when height_to_tip (above ground) is negative or above 1,000 m, or height_to_center_raat (above average terrain) is below -1,000 m or above 6,194 m, the FCC's own filing range for that field in most services (ULS error code 4560); false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres. A check, not a verdict: the tip band is provisional and some services accept a centre down to -6,194 m."
   },
   {
     "name": "polarization_code",
@@ -172,6 +184,12 @@
     "type": "NUMERIC",
     "mode": "NULLABLE",
     "description": "Highest assigned frequency or band edge on the antenna"
+  },
+  {
+    "name": "frequency_range_valid",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "False when frequency_min_mhz or frequency_max_mhz is zero, negative or missing, or the minimum is above the maximum; true otherwise; null when no frequency was filed. The frequencies stay as filed. Zero is most likely not entered, but no FCC source documents it as a code."
   },
   {
     "name": "frequency_count",

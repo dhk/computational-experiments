@@ -69,7 +69,7 @@
     "name": "height_to_center_raat",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Height of the antenna's centre of radiation above ground"
+    "description": "As delivered, text. Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT."
   },
   {
     "name": "antenna_make",
