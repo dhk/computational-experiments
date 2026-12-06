@@ -225,6 +225,16 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
 .about-foot a { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
 .about-foot a:hover { color: var(--accent); }
 
+/* Walkthrough: a highlight cut out of a dimmed page, and a card beside it. No library. */
+.tour-spot { position: fixed; z-index: 30; border-radius: var(--radius); pointer-events: none;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgba(13,15,26,.45); transition: left .2s, top .2s, width .2s, height .2s; }
+.tour-spot.none { box-shadow: 0 0 0 200vmax rgba(13,15,26,.45); }
+.tour-card { position: fixed; z-index: 31; width: min(340px, calc(100vw - 16px)); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 16px 48px rgba(13,15,26,.2); padding: var(--sp4) var(--sp5); font-size: 14px; color: var(--text-muted); }
+.tour-card h2 { margin: var(--sp1) 0 var(--sp2); font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; color: var(--text); }
+.tour-card p { margin: 0 0 var(--sp4); }
+.tour-foot { display: flex; align-items: center; gap: var(--sp2); flex-wrap: wrap; }
+.tour-foot .grow { flex: 1; }
+
 @media (max-width: 760px) {
   body { height: auto; min-height: 100vh; overflow: auto; display: block; }
   .topbar { position: sticky; top: 0; height: var(--bar); }
@@ -239,6 +249,7 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
   .drawer { top: auto; height: 70%; width: 100%; border-left: 0; border-top: 1px solid var(--border); }
   label.row { min-height: 44px; }
   .disc { height: 44px; }
+  .tour-card .btn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -254,6 +265,7 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
   <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span class="brand-name">FCC Public Data</span><span class="brand-sub">towers and microwave links</span></a>
   <span class="snap" id="snap"></span>
   <nav class="topnav" aria-label="Site">
+    <button type="button" class="toplink" id="tourBtn">Tour</button>
     <button type="button" class="toplink" id="aboutBtn" aria-haspopup="dialog">About</button>
     <a class="toplink" href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Code ↗</a>
     <a class="toplink" href="https://www.dhk.io/">DHK ↗</a>
@@ -321,8 +333,8 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
       <h2><label for="colour">Colour by</label></h2>
       <select id="colour"><option value="rad">Transmitters</option><option value="type">Structure type</option><option value="height">Height</option></select>
       <h2><label for="bg">Background map</label></h2>
-      <select id="bg"><option value="">None</option><option value="streets">Streets, OpenStreetMap</option><option value="terrain">Terrain, USGS shaded relief</option></select>
-      <p class="hint" id="bgHint">Off by default. Choosing one loads map tiles from that provider.</p>
+      <select id="bg"><option value="">None</option><option value="streets" selected>Streets, OpenStreetMap</option><option value="terrain">Terrain, USGS shaded relief</option></select>
+      <p class="hint" id="bgHint">Streets is on by default. Tiles load from the provider credited on the map; choose None to load no tiles.</p>
     </div>
     </fieldset>
     <div class="pane" role="tabpanel" id="pane-data" aria-labelledby="tab-data" hidden>
@@ -351,7 +363,7 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
     <div id="status">Loading</div>
     <div class="legend" id="legend"><button type="button" class="legend-head" id="legendToggle" aria-expanded="true" aria-controls="legendBody">Legend</button><div id="legendBody" aria-live="polite"></div></div>
     <div class="drawer" id="card" role="dialog" aria-labelledby="cardTitle" hidden></div>
-    <div id="bgAttrib" hidden></div>
+    <div id="bgAttrib">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
   </section>
 </main>
 <dialog id="about" aria-labelledby="aboutTitle">
@@ -369,6 +381,7 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
     <h3>Method and code</h3>
     <p>Built by <a href="https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density">Experiment 001 ↗</a>, an open pipeline from the FCC's weekly files to a public BigQuery star schema. Data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>, code MIT. The Data tab lists where to query it.</p>
     <p>Address search by <a href="https://nominatim.org/">Nominatim</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL.</p>
+    <p>New here? <button type="button" class="linkbtn" id="aboutTour">Take the tour</button>, about a minute, of everything the map can do.</p>
     <p class="indep">Independent project, not affiliated with the FCC.</p>
     <div class="about-foot">
       <span>© <span id="year">2026</span> DHK Consulting</span>
@@ -396,9 +409,11 @@ const GREY = C.dim;
 // one a second, with attribution, and asks that the service can be switched: change it here.
 // https://operations.osmfoundation.org/policies/nominatim/
 const GEOCODER = 'https://nominatim.openstreetmap.org/search';
-// Optional background tiles, off by default so the page needs no tile server. Licences and usage
-// policies are compared in docs/basemaps.md. Both are raster XYZ tiles that deck.gl draws itself.
-// OpenStreetMap: https://operations.osmfoundation.org/policies/tiles/ (attribution on the map).
+// Background tiles. Streets (OpenStreetMap) is on by default; None loads no tiles at all. Licences and
+// usage policies are compared in docs/basemaps.md. Both are raster XYZ tiles that deck.gl draws itself.
+// OpenStreetMap: https://operations.osmfoundation.org/policies/tiles/ (attribution on the map, bottom
+// right, never behind a toggle; only the tiles in view are fetched; the page sets no Referrer-Policy,
+// so browsers send the Referer the policy asks for).
 // USGS The National Map is public domain: https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map
 const BASEMAPS = {
   streets: {url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19, desaturate: 0.85, opacity: 0.7,
@@ -407,6 +422,9 @@ const BASEMAPS = {
     maxZoom: 16, desaturate: 0, opacity: 0.55,
     attrib: 'Relief: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>, 3DEP, GMTED2010'},
 };
+const DEFAULT_BG = 'streets';
+// The address's bg value to a background key: absent means the default, "none" means no tiles.
+const bgFromParam = v => v === 'none' ? '' : (v && Object.hasOwn(BASEMAPS, v) ? v : DEFAULT_BG);
 const STATE_NAMES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',
   DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',
   IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',
@@ -1114,8 +1132,10 @@ const zoomTo = p => {
 };
 // Before towers.json arrives: the states and the overview's counts, which cover the default statuses.
 function overviewLayers() {
-  const out = [new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: true,
-    getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7})];
+  const bg = BASEMAPS[$('bg').value];
+  const out = bg ? [bgLayer($('bg').value, bg)] : [];
+  out.push(new deck.GeoJsonLayer({id: 'states', data: states, stroked: true, filled: !bg,
+    getFillColor: [...C.bg, 255], getLineColor: [...C.border, 255], lineWidthMinPixels: 0.7}));
   if (!OV) return out;
   const data = cluster(OV.n.length, j => OV.lon[j], j => OV.lat[j], j => OV.n[j], j => OV.rad[j]);
   out.push(new deck.ScatterplotLayer({id: 'ov-clusters', data, getPosition: d => d.p,
@@ -1285,8 +1305,9 @@ function setBackground() {
   const bg = BASEMAPS[$('bg').value];
   $('bgAttrib').innerHTML = bg ? bg.attrib : '';
   $('bgAttrib').hidden = !bg;
-  $('bgHint').textContent = bg ? 'Tiles load from the provider named on the map.' : 'Off by default. Choosing one loads map tiles from that provider.';
-  deckgl.setProps({layers: layers()});
+  $('bgHint').textContent = bg ? 'Tiles load from the provider credited on the map; choose None to load no tiles.'
+    : 'No background tiles are loaded.';
+  if (deckgl) deckgl.setProps({layers: layers()});
 }
 
 // --- The details drawer ---
@@ -1443,7 +1464,7 @@ function buildHash() {
   if ($('showSites').checked) p.set('sites', '1');
   if ($('wlen').value !== '5') p.set('wlen', $('wlen').value);
   if ($('colour').value !== defaultColour) p.set('colour', $('colour').value);
-  if ($('bg').value) p.set('bg', $('bg').value);
+  if ($('bg').value !== DEFAULT_BG) p.set('bg', $('bg').value || 'none');
   if ($('grid').value) { p.set('grid', $('grid').value); if ($('gridAll').checked) p.set('gridall', '1'); }
   if (selected >= 0) p.set('s', T.reg[selected]);
   return p.toString().replace(/%2C/g, ',').replace(/%2F/g, '/').replace(/%7C/g, '|');
@@ -1483,7 +1504,7 @@ function applyHash(p, hasView) {
   const wl = Math.round(+p.get('wlen'));
   if (p.has('wlen') && wl >= 1 && wl <= 40) { $('wlen').value = wl; $('wlenv').textContent = wl; }
   if (['rad', 'type', 'height'].includes(p.get('colour'))) $('colour').value = p.get('colour');
-  if (BASEMAPS[p.get('bg')]) { $('bg').value = p.get('bg'); setBackground(); }
+  $('bg').value = bgFromParam(p.get('bg')); setBackground();
   const gid = p.get('grid');
   if (gid && [...$('grid').options].some(o => o.value === gid)) {
     $('grid').value = gid; $('gridAll').checked = p.get('gridall') === '1'; loadGrids(); gridHint();
@@ -1539,9 +1560,112 @@ function setupChrome() {
   $('aboutClose').addEventListener('click', () => about.close());
   about.addEventListener('click', e => { if (e.target === about) about.close(); });  // a click on the backdrop
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !lassoOn && !about.open && !$('card').hidden) closeCard();
+    if (e.key === 'Escape' && !tourOn && !lassoOn && !about.open && !$('card').hidden) closeCard();
   });
   $('year').textContent = new Date().getFullYear();
+  $('tourBtn').addEventListener('click', e => openTour(e.currentTarget));
+  $('aboutTour').addEventListener('click', () => openTour($('tourBtn')));
+}
+
+// --- Walkthrough of every feature: opens itself once on a first visit, then from Tour or About ---
+// Each step names an element by id; steps whose element is not shown in this build or on this screen
+// (no density grids, the panel button on a phone) are left out. tab opens that panel tab first.
+const TOUR = [
+  {title: 'Welcome', text: 'Every structure on the FCC Antenna Structure Registration, with the licensed transmitters on each and the microwave paths between them. This tour shows everything the map can do, in about a minute.'},
+  {target: 'map', title: 'Zoom in for detail', text: 'Zoomed out, circles count the structures in each area; click one to zoom in. Closer in, each dot is a structure, and closer still the beams and microwave paths appear. Hover for a summary and click a dot for its details and FCC record.'},
+  {target: 'count', title: 'What you are looking at', text: 'This counts the structures that pass your filters. Each filter you set appears beside it as a chip; press its × to drop it.'},
+  {target: 'legend', title: 'Legend', text: 'What the colours and lines mean at this zoom. Press Legend to fold it away.'},
+  {target: 'panelToggle', title: 'More room for the map', text: 'Hide the panel to give the map the whole window. Press again to bring it back.'},
+  {tab: 'filters', target: 'addrForm', title: 'Near an address', text: 'Type a ZIP code or an address and a distance to keep only the structures within it.'},
+  {tab: 'filters', target: 'lassoBtn', title: 'Draw an area', text: 'Press Draw an area, then drag a loop on the map to keep only what is inside it.'},
+  {tab: 'filters', target: 'owner', title: 'Owner, status, type, height and state', text: 'Further down, narrow by owner name, licensed transmitters, status, structure type, height and state. Reset to defaults puts them all back.'},
+  {tab: 'layers', target: 'showWedges', up: 'label', title: 'Beams, paths and licence sites', text: 'Turn the beam wedges and microwave paths on or off, add licence sites that cite no registered structure, and set how long wedges are drawn. Wedges are nominal, not coverage.'},
+  {tab: 'layers', target: 'gridBox', title: 'Density grid', text: 'Shade the map by how many structures fall in each grid cell, with your own minimum and opacity.'},
+  {tab: 'layers', target: 'bg', title: 'Colour and background', text: 'Colour the structures by transmitters, type or height. The Streets background comes from OpenStreetMap; switch to USGS terrain, or to None to load no map tiles.'},
+  {tab: 'data', target: 'datasets', title: 'Get the data', text: 'The same build as BigQuery tables and Hugging Face files, with an example query to copy, and where the data comes from.'},
+  {target: 'aboutBtn', title: 'Share what you see', text: 'The address in your browser keeps your view, filters, layers and open structure, so copying it shares exactly this map. About explains the sources; Tour replays this walkthrough.'},
+];
+const TOUR_KEY = 'fcc-wireless-tour';
+// Where the card goes, given the highlighted box r (null for none), the card's size and the window's.
+// Phones: a strip at the bottom, or the top when the box sits low. Wider: beside the box, then below or
+// above it, then inside it near its top right (the map fills the window, so nothing fits beside it).
+function tourPlace(r, w, h, vw, vh, narrow) {
+  const m = 8, gap = 12, cx = x => clamp(x, m, Math.max(m, vw - w - m)), cy = y => clamp(y, m, Math.max(m, vh - h - m));
+  if (!r) return {left: cx((vw - w) / 2), top: cy((vh - h) / 2)};
+  if (narrow) return {left: m, top: r.top + r.height / 2 > vh / 2 ? m : cy(vh - h - m)};
+  const tries = [[r.right + gap, cy(r.top)], [r.left - gap - w, cy(r.top)], [cx(r.left), r.bottom + gap], [cx(r.left), r.top - gap - h]];
+  for (const [x, y] of tries) if (x >= m && x + w <= vw - m && y >= m && y + h <= vh - m) return {left: x, top: y};
+  return {left: cx(r.right - w - gap), top: cy(r.top + 4 * gap)};
+}
+function tourSeen() { try { return localStorage.getItem(TOUR_KEY) === 'done'; } catch { return false; } }
+function tourRemember() { try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* private mode: it may show again */ } }
+let tourOn = false;
+function openTour(opener) {
+  if (tourOn) return;
+  if ($('about').open) $('about').close();
+  if (lassoOn) setLasso(false);
+  const tab0 = document.querySelector('[role=tab][aria-selected=true]').id.slice(4);
+  const panelWasHidden = $('main').classList.contains('nopanel');
+  if (panelWasHidden) $('panelToggle').click();
+  const el = st => { const e = st.target && $(st.target); return e && st.up ? e.closest(st.up) || e : e; };
+  const shown = st => { if (!st.target) return true; if (st.tab) selectTab(st.tab); const e = el(st); return !!e && e.getClientRects().length > 0; };
+  const steps = TOUR.filter(shown);
+  selectTab(tab0);
+  const narrow = () => matchMedia('(max-width: 760px)').matches;
+  const spot = document.createElement('div'); spot.className = 'tour-spot none';
+  const card = document.createElement('div');
+  card.className = 'tour-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'tourTitle'); card.tabIndex = -1;
+  document.body.append(spot, card);
+  tourOn = true;
+  let k = 0, target = null;
+  const place = () => {
+    const r0 = target && target.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 4;
+    const r = r0 && {left: Math.max(0, r0.left - pad), top: Math.max(0, r0.top - pad),
+      right: Math.min(vw, r0.right + pad), bottom: Math.min(vh, r0.bottom + pad)};
+    if (r) { r.width = Math.max(0, r.right - r.left); r.height = Math.max(0, r.bottom - r.top); }
+    spot.classList.toggle('none', !r);
+    Object.assign(spot.style, r ? {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'}
+      : {left: '50%', top: '50%', width: '0px', height: '0px'});
+    const pos = tourPlace(r, card.offsetWidth, card.offsetHeight, vw, vh, narrow());
+    card.style.left = pos.left + 'px'; card.style.top = pos.top + 'px';
+  };
+  const show = i => {
+    k = i; const st = steps[k], last = k === steps.length - 1;
+    if (st.tab) selectTab(st.tab);
+    target = st.target ? el(st) : null;
+    if (target) target.scrollIntoView({block: narrow() ? 'center' : 'nearest', inline: 'nearest'});
+    card.innerHTML = `<span class="kicker">${k ? `${k} of ${steps.length - 1}` : 'Tour'}</span>
+      <h2 id="tourTitle">${esc(st.title)}</h2><p>${esc(st.text)}</p>
+      <div class="tour-foot">${k === 0
+        ? '<button type="button" class="btn primary" data-go="next">Show me around</button><button type="button" class="btn" data-go="end">Not now</button>'
+        : `${last ? '<span class="grow"></span>' : '<button type="button" class="linkbtn grow" data-go="end">Skip the tour</button>'}
+           <button type="button" class="btn" data-go="back">Back</button>
+           <button type="button" class="btn primary" data-go="${last ? 'end' : 'next'}">${last ? 'Done' : 'Next'}</button>`}</div>`;
+    place();
+    requestAnimationFrame(place);  // after the scroll settles
+    card.querySelector('.btn.primary').focus({preventScroll: true});
+  };
+  const end = () => {
+    tourOn = false; tourRemember();
+    spot.remove(); card.remove();
+    removeEventListener('resize', place); removeEventListener('scroll', place, true);
+    document.removeEventListener('keydown', key, true);
+    selectTab(tab0);
+    if (panelWasHidden) $('panelToggle').click();
+    (opener || $('main')).focus({preventScroll: true});
+  };
+  const go = what => what === 'next' ? show(Math.min(k + 1, steps.length - 1)) : what === 'back' ? show(Math.max(k - 1, 0)) : end();
+  card.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+  // Escape ends the tour and nothing else; the arrows step through it while the card has focus.
+  const key = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
+    else if (card.contains(document.activeElement) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault(); go(e.key === 'ArrowRight' ? 'next' : 'back');
+    }
+  };
+  document.addEventListener('keydown', key, true);
+  addEventListener('resize', place); addEventListener('scroll', place, true);
+  show(0);
 }
 
 // Snapshot, source and where to query: from overview.json first, towers.json if there is no overview.
@@ -1594,8 +1718,10 @@ function tooltip({index, layer, object}) {
 
 async function main() {
   setupChrome();
+  const firstLook = !location.hash;
   const hash = new URLSearchParams(location.hash.slice(1));
   const v0 = parseView(hash.get('map'));
+  $('bg').value = bgFromParam(hash.get('bg')); setBackground();  // before the first draw, so a shared "none" loads no tiles
   // First draw: the state outlines and the overview's counts, a few hundred KB. The structures load behind them.
   [OV, states] = await Promise.all([
     getJSON('overview.json', 'overview').catch(() => null),
@@ -1683,6 +1809,8 @@ async function main() {
   $('status').textContent = '';
   update();
   onView();
+  // A first visit to the plain address gets the tour's welcome; a shared link opens straight to what it shares.
+  if (firstLook && !tourSeen()) openTour($('tourBtn'));
 }
 
 main().catch(err => { $('status').className = 'err'; $('status').textContent = 'Could not load the data: ' + err.message + '. Reload to try again.'; });

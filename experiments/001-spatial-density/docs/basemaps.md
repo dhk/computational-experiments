@@ -42,16 +42,22 @@ AWS Terrain Tiles are heights, not a picture, so they would need a renderer of t
 ## How the toggle works
 
 `render/assets/index.html` has a `BASEMAPS` constant with one entry per source: URL template, highest zoom, opacity,
-desaturation and attribution. A **Background map** select under the filters offers None (the default), Streets and
-Terrain. Choosing one:
+desaturation and attribution. A **Background map** select on the Layers tab offers None, Streets and Terrain.
+**Streets is the default** (DHK, 2026-12-06; until then the default was None). With a background on, the page:
 
-- adds a deck.gl `TileLayer` under everything else, with a `BitmapLayer` per tile;
+- adds a deck.gl `TileLayer` under everything else, with a `BitmapLayer` per tile, from the first paint;
 - drops the fill from the states layer, keeping the outlines, so the tiles show through;
-- shows the source's attribution in a box at the bottom right of the map, as OpenStreetMap's policy asks [1].
+- shows the source's attribution in a box at the bottom right of the map from the first paint, as OpenStreetMap's
+  policy asks [1].
 
-With None selected the page makes no tile requests at all, so it still works as a tile-free static page, and no
-viewer's address is sent to a tile provider unless they choose a background. If tiles fail to load, the hint under
-the select says so and the map carries on without them. To swap or add a source, edit `BASEMAPS` and the select.
+The choice is kept in the address: no `bg` means Streets, `bg=terrain` means Terrain and `bg=none` means no tiles,
+so a shared link keeps what its sender saw. Links made before the default changed, with no `bg`, now open on Streets.
+
+With None selected the page makes no tile requests at all, so it still works as a tile-free static page. With the
+Streets default, every visitor's browser now asks `tile.openstreetmap.org` for the tiles in view, so the visitor's
+IP address and the page's address (as Referer) reach the OpenStreetMap Foundation; the page sets no Referrer-Policy,
+which the tile policy asks for [1]. If tiles fail to load, the hint under the select says so and the map carries on
+without them. To swap or add a source, edit `BASEMAPS` and the select; `DEFAULT_BG` names the default.
 
 ### Not yet checked
 

@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import shutil
 import subprocess
 from datetime import date
@@ -173,14 +174,46 @@ def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
     assert "CNAME" in tree and "index.html" in tree
 
 
-def test_background_map_is_off_by_default(tmp_path, gold):
+def test_background_map_defaults_to_streets_with_attribution(tmp_path, gold):
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     site.write_site(tmp_path / "site", towers, data.empty_beams())
     html = (tmp_path / "site" / "index.html").read_text()
-    # the first option is selected by default, and it must be None so the page loads no tiles until asked
-    assert '<select id="bg"><option value="">None</option>' in html
+    # DHK, 2026-12-06: Streets (OpenStreetMap) on by default; None stays available and loads no tiles
+    assert '<select id="bg"><option value="">None</option><option value="streets" selected>' in html
+    assert "const DEFAULT_BG = 'streets';" in html
     assert "tile.openstreetmap.org" in html and "USGSShadedReliefOnly" in html
-    assert '<div id="bgAttrib" hidden>' in html
+    # OSM's tile policy: attribution on the map from the first paint, not behind a toggle
+    assert '<div id="bgAttrib">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>' in html
+    # and no Referrer-Policy that would stop browsers sending the Referer the policy asks for
+    assert 'name="referrer"' not in html.lower() and "referrerpolicy" not in html.lower()
+
+
+def test_tour_steps_name_elements_on_the_page_and_reopen_from_the_page(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "site", towers, data.empty_beams())
+    html = (tmp_path / "site" / "index.html").read_text()
+    tour = html[html.index("const TOUR = ["):html.index("];", html.index("const TOUR = ["))]
+    targets = re.findall(r"target: '([\w-]+)'", tour)
+    tabs = set(re.findall(r"tab: '(\w+)'", tour))
+    assert len(targets) >= 10
+    missing = [t for t in targets if f'id="{t}"' not in html]
+    assert not missing, missing
+    assert tabs == {"filters", "layers", "data"}
+    assert all(f'id="tab-{t}"' in html for t in tabs)
+    # every panel tab and every layer control is covered
+    for t in ("addrForm", "lassoBtn", "owner", "showWedges", "gridBox", "bg", "datasets", "legend", "map"):
+        assert t in targets, t
+    # re-openable from the top bar and from About; remembered once dismissed; a shared link skips it
+    assert 'id="tourBtn"' in html and 'id="aboutTour"' in html
+    assert "localStorage.setItem(TOUR_KEY, 'done')" in html
+    assert "if (firstLook && !tourSeen()) openTour(" in html
+
+
+def test_tour_placement_and_background_default_in_node():
+    check = Path(__file__).parent / "js" / "tour_check.mjs"
+    run = subprocess.run(["node", str(check), str(site.ASSETS / "index.html")], capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "FAIL" not in run.stdout
 
 
 def test_beams_split_into_tiles_by_structure(tmp_path):
