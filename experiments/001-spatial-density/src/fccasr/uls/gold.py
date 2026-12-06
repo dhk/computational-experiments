@@ -40,6 +40,31 @@ SERVICE_GROUPS = {"micro": "Microwave", "cell": "Cellular (site-based)", "lmpriv
 # (licKey is that number). It shows the full record, licensee's name included.
 ULS_RECORD_URL = "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey="
 
+# Antenna azimuth codes from FCC Form 601 Schedule I, Supplementary Schedule 2,
+# item 15: "For omnidirectional antennas, enter '360'" and, for a directional
+# antenna without a fixed azimuth, "enter 999". The filed value stays in
+# ``azimuth``; ``azimuth_code`` and ``azimuth_deg`` decode it (DHK, issue #62):
+# 999 has no fixed direction; 360 is omnidirectional unless the beamwidth is a
+# real sector (above 0 and below 360), when it is due north (0). Anything else
+# outside 0 to under 360 is invalid. Only ``directional`` rows have a degree.
+AZIMUTH_TYPE = "decimal(4,1)"  # the FCC field's own type
+AZIMUTH_CODES = ("directional", "omnidirectional", "no_fixed_azimuth", "invalid", "missing")
+
+
+def azimuth_code_sql(az: str = "azimuth", bw: str = "beamwidth") -> str:
+    return (f"case when {az} is null then 'missing' "
+            f"when {az} = 999 then 'no_fixed_azimuth' "
+            f"when {az} = 360 and {bw} > 0 and {bw} < 360 then 'directional' "
+            f"when {az} = 360 then 'omnidirectional' "
+            f"when {az} >= 0 and {az} < 360 then 'directional' "
+            f"else 'invalid' end")
+
+
+def azimuth_deg_sql(az: str = "azimuth", bw: str = "beamwidth") -> str:
+    return (f"case when {az} = 360 and {bw} > 0 and {bw} < 360 then cast(0 as {AZIMUTH_TYPE}) "
+            f"when {az} >= 0 and {az} < 360 then {az} end")
+
+
 CONFIRMED_M = 150
 NEAR_M = 2000
 EARTH_RADIUS_M = 6371008.8
@@ -56,6 +81,11 @@ def _bearing(lat1, lon1, lat2, lon2) -> str:
         sin(radians({lon2} - {lon1})) * cos(radians({lat2})),
         cos(radians({lat1})) * sin(radians({lat2})) -
         sin(radians({lat1})) * cos(radians({lat2})) * cos(radians({lon2} - {lon1})))) + 360) % 360)"""
+
+
+def _bearing_deg(lat1, lon1, lat2, lon2) -> str:
+    """Bearing rounded to 0.1 degree, 0 to under 360: a hair west of north rounds to 0.0, not 360.0."""
+    return f"(round({_bearing(lat1, lon1, lat2, lon2)}, 1) % 360)"
 
 
 def _as_of(alias: str, key_on: str, snap: str = "s.snapshot_date") -> str:
@@ -182,7 +212,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
           "l.licence_sk as _licence_sk, l.service_group as _service_group, "
           "l.radio_service_code as _radio_service_code, l.license_status as _license_status",
           _as_of('l', 'l.unique_system_identifier = s.unique_system_identifier'))
-    con.sql("""
+    con.sql(f"""
         create temp table uls_fact_antenna_snapshot as
         select s.snapshot_date, cast(strftime(s.snapshot_date, '%Y%m%d') as integer) as snapshot_date_key,
                s.unique_system_identifier, s.call_sign, s._licence_sk as licence_sk,
@@ -191,7 +221,8 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                s._antenna_sk as antenna_sk, s._structure_sk as structure_sk,
                s._asr_registration_number as asr_registration_number, s._match_quality as match_quality,
                s._latitude as latitude, s._longitude as longitude,
-               s.antenna_type_code, s.azimuth, s.beamwidth, s.tilt, s.gain, s.height_to_tip,
+               s.antenna_type_code, s.azimuth, {azimuth_code_sql('s.azimuth', 's.beamwidth')} as azimuth_code,
+               {azimuth_deg_sql('s.azimuth', 's.beamwidth')} as azimuth_deg, s.beamwidth, s.tilt, s.gain, s.height_to_tip,
                s.height_to_center_raat, s.polarization_code, s.path_number,
                s.frequency_min_mhz, s.frequency_max_mhz, coalesce(s.frequency_count, 0) as frequency_count,
                greatest(s.maximum_erp, s.max_power_erp_w) as max_erp_w, s.max_eirp_dbm
@@ -244,7 +275,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                s._receiver_longitude as receiver_longitude,
                round({_haversine('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')} / 1000, 3)
                    as length_km,
-               round({_bearing('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')}, 1)
+               {_bearing_deg('s._transmit_latitude', 's._transmit_longitude', 's._receiver_latitude', 's._receiver_longitude')}
                    as bearing_deg,
                s._frequency_min_mhz as frequency_min_mhz, s._frequency_max_mhz as frequency_max_mhz
         from _pa s

@@ -170,7 +170,7 @@ def wedge(lat: float, lon: float, azimuth: float, beamwidth: float, length_km: f
 ANTENNA_SQL = """
 select case when a.structure_sk is not null then a.asr_registration_number end as registration_number,
        a.latitude, a.longitude,
-       cast(a.azimuth as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
+       cast(a.azimuth_deg as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
        cast(a.max_erp_w as float64) as erp, cast(a.frequency_min_mhz as float64) as f,
        a.service_group, a.radio_service_code, a.call_sign, a.unique_system_identifier as usi
 from {ant} a

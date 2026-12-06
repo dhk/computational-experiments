@@ -861,7 +861,9 @@ One row per licensed antenna per snapshot: pointing, gain, height, frequency ran
 | `latitude` | FLOAT64 | Signed decimal latitude of the antenna's location. |
 | `longitude` | FLOAT64 | Signed decimal longitude of the antenna's location. |
 | `antenna_type_code` | STRING | Antenna type code, as filed (for example transmit or receive). |
-| `azimuth` | NUMERIC | Direction the antenna points, in degrees clockwise from true north, as filed. |
+| `azimuth` | NUMERIC | Azimuth exactly as filed, in degrees clockwise from true north. FCC Form 601 Schedule I uses codes here: 360 for an omnidirectional antenna and 999 for a directional antenna without a fixed azimuth. Use azimuth_deg and azimuth_code for analysis. |
+| `azimuth_code` | STRING | How azimuth decodes, following FCC Form 601 Schedule I (Supplementary Schedule 2, item 15): directional (a direction in azimuth_deg), omnidirectional (360 filed with a beamwidth of 360, none or not between 0 and 360), no_fixed_azimuth (999 filed), invalid (any other value outside 0 to under 360) or missing (none filed). |
+| `azimuth_deg` | NUMERIC | Direction the antenna points, in degrees clockwise from true north, 0 to under 360. Set only when azimuth_code is directional. 360 filed with a beamwidth above 0 and below 360 is read as due north (0). |
 | `beamwidth` | NUMERIC | Horizontal beamwidth of the main lobe, in degrees, as filed. |
 | `tilt` | NUMERIC | Antenna tilt in degrees |
 | `gain` | NUMERIC | Antenna gain |
@@ -906,7 +908,7 @@ One row per microwave path per snapshot with both ends, length and bearing.
 | `receiver_latitude` | FLOAT64 | Latitude of the receiving end. |
 | `receiver_longitude` | FLOAT64 | Longitude of the receiving end. |
 | `length_km` | FLOAT64 | Great-circle length of the path |
-| `bearing_deg` | FLOAT64 | Initial bearing from the transmitting end to the receiving end |
+| `bearing_deg` | FLOAT64 | Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360). |
 | `frequency_min_mhz` | NUMERIC | Lowest assigned frequency on the transmitting antenna |
 | `frequency_max_mhz` | NUMERIC | Highest assigned frequency or band edge on the transmitting antenna |
 

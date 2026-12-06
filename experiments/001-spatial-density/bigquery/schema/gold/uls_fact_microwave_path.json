@@ -153,7 +153,7 @@
     "name": "bearing_deg",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Initial bearing from the transmitting end to the receiving end"
+    "description": "Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360)."
   },
   {
     "name": "frequency_min_mhz",
