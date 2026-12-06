@@ -94,8 +94,10 @@ def test_load_execute_runs_the_retention_check(monkeypatch, built):
     calls = []
     monkeypatch.setattr(bigquery, "run", lambda cmds, execute=False: None)
     monkeypatch.setattr(bigquery, "retention", lambda project, check=False, **k: calls.append(check) or 1)
+    # --no-release-check: this tests the retention check after a load; the #66 release gate,
+    # which runs before the load, has its own tests in test_release.py.
     with pytest.raises(SystemExit, match="expiration is set"):
-        cli.main(["--data", str(built), "bq-load", "2026-11-29", "--execute"])
+        cli.main(["--data", str(built), "bq-load", "2026-11-29", "--execute", "--no-release-check"])
     assert calls == [True]
     calls.clear()
     cli.main(["--data", str(built), "bq-load", "2026-11-29"])  # a dry run never reads BigQuery

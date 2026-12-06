@@ -40,9 +40,17 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 - `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
   (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
 - `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
+- Release manifest (#66): after `build` and `uls-build`, `fccasr --data "$D" release <date>` writes
+  `$D/release/<date>/release-manifest.json`. `bq-load` and `uls-bq-load --execute` refuse silver and gold
+  loads that don't match it; `release-stage <date> <stage>` checks the Hugging Face stage and copies the
+  manifest in; `release-mark` puts its hash in the dataset descriptions; `parity <date> --execute`
+  (read-only queries) must pass before either destination is called released. Reloading an older
+  snapshot with no manifest takes `--no-release-check`. Any rebuild means `release --force`,
+  then reload and restage.
 - Silver goes public only after DHK's row-count check. Hugging Face (gold only, repo
-  `davehk/fcc-wireless-towers-and-links`, CC BY 4.0): `uv run fccasr --data "$D" hf-stage
-  --out <empty folder> --repo davehk/fcc-wireless-towers-and-links` stages the files and card and
+  `davehk/fcc-wireless-towers-and-links`, CC BY 4.0) only after the rebuild checks pass and DHK says go:
+  `uv run fccasr --data "$D" hf-stage --out <empty folder> --repo davehk/fcc-wireless-towers-and-links
+  --manifest "$D/release/<date>/release-manifest.json"` stages the files, card and manifest and
   uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's.
 - Release prose lives in `bigquery/dataset.yml` and column text in `bigquery/columns.yml` and
   `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
