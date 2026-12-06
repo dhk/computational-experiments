@@ -20,3 +20,5 @@ f uls-ddl --apply $EXECUTE
 f uls-bq-load "$SNAPSHOT" --layers "$LAYERS" $EXECUTE
 f uls-describe --layers "$LAYERS" $EXECUTE
 if [[ "$LAYERS" == bronze ]]; then f views $EXECUTE; else f views --beams $EXECUTE; fi
+# Fail the release if any table, partition or dataset default would expire (issue #60).
+if [[ -n "$EXECUTE" ]]; then f retention --check; fi

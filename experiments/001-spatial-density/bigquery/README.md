@@ -38,6 +38,18 @@ If the datasets already exist, `uv run fccasr datasets --execute` sets their des
 
 Without billing on the project, BigQuery runs in sandbox mode and deletes tables after 60 days. The owner is switching billing on.
 
+### Nothing expires (issue #60)
+
+These datasets are the history, so no table, partition or dataset default expiration is set on them. Sandbox mode gave the old `fcc_asr*` datasets a 60-day default, their tables inherited it, and the rename copy carried it to `fcc_wireless*`. `datasets` now follows each `bq mk` or `bq update` with an `ALTER SCHEMA ... SET OPTIONS (default_partition_expiration_days = NULL, default_table_expiration_days = NULL)`. To find and clear any expiration on the tables:
+
+```
+uv run fccasr retention            # lists every expiration and prints the ALTERs that clear it
+uv run fccasr retention --execute  # runs them, then reads again and fails if any is left
+uv run fccasr retention --check    # reports only; exits 1 if any is set
+```
+
+It reads `INFORMATION_SCHEMA.TABLE_OPTIONS` and `SCHEMATA_OPTIONS` and sets each option to `NULL`, which [removes it](https://cloud.google.com/bigquery/docs/managing-partitioned-tables#set_the_partition_expiration). `bq-load --execute` and `publish-uls.sh --execute` run the check after loading (and after restoring descriptions) and exit 1 if anything would expire. Any future bronze retention policy is a separate, deliberate choice.
+
 ## 3. Create the tables
 
 ```
@@ -76,6 +88,17 @@ uv run fccasr bq-public --revoke --execute   # undoes them
 ```
 
 Each grants `roles/bigquery.dataViewer` on one dataset to `specialGroup:allAuthenticatedUsers`, using BigQuery's [data control language](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/data-control-language). Anyone signed in to a Google account can then query the tables, and their queries are billed to their own project; storage stays on this project. Bronze is never included. If the project sits under an organisation with the domain-restricted sharing policy, the grant will be refused until that policy allows it.
+
+## The old fcc_asr* datasets (issue #68)
+
+`fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` hold the pre-rename copy, which disagrees with the release (ULS licensee names not blanked, no coordinate or azimuth fixes). Public read was removed from them on 2026-12-06. To mark them superseded and check that none is readable by the public:
+
+```
+uv run fccasr legacy            # prints the bq update for each description, then checks access
+uv run fccasr legacy --execute  # sets the descriptions; exits 1 if any is still public
+```
+
+It changes no data and no access. Deleting them is the owner's separate decision.
 
 ## Licence
 

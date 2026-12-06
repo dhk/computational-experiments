@@ -46,3 +46,11 @@ def test_views_recreated_in_new_dataset():
         assert f"`p.fcc_wireless.{v}`" in sql
     assert "fcc_asr" not in sql
     assert mig.view_commands("p", "fcc_wireless", []) == []
+
+
+def test_compare_flags_a_copied_expiration():
+    meta = {"numRows": "10", "type": "TABLE", "schema": {"fields": []}}
+    copied = {**meta, "timePartitioning": {"type": "DAY", "field": "snapshot_date", "expirationMs": "5184000000"}}
+    assert "partitions after 60 days" in mig.compare(meta, copied)
+    assert "table expiration set" in mig.compare(meta, {**meta, "expirationTime": "1800000000000"})
+    assert mig.compare(meta, {**meta, "timePartitioning": {"type": "DAY", "field": "snapshot_date"}}) is None
