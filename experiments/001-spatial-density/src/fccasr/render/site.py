@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 from ..bigquery import DATASETS, DEFAULT_PROJECT
+from . import version as version_mod
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 # The page and everything it loads come from the site itself: no CDN or font service on first load.
@@ -157,8 +158,12 @@ def overview(towers: dict, index: dict, grids: dict | None = None) -> dict:
 
 
 def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
-               grids: dict | None = None, grid_cells: dict | None = None) -> list[Path]:
+               grids: dict | None = None, grid_cells: dict | None = None,
+               version: dict | None = None) -> list[Path]:
     """``canonical`` is the page's public address, for search engines; omit it for local use.
+
+    ``version`` holds the extra arguments of ``version.build`` (``data_root``, ``uls_snapshot``,
+    ``code``); ``version.json`` is written either way, from what the payloads carry.
 
     ``grids`` is the density grid layer from ``fccasr density`` (``grids.json``); without it the
     page offers no grid layer, and any grids.json left from an earlier render is removed.
@@ -193,6 +198,10 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
     written.append(bdir / "index.json")
     dump(out_dir / "overview.json", overview(towers, index, grids))
     written.append(out_dir / "overview.json")
+    (out_dir / "version.json").write_text(
+        json.dumps(version_mod.build(towers, beams, index=index, grids=grids, **(version or {})), indent=1) + "\n",
+        encoding="utf-8")
+    written.append(out_dir / "version.json")
     for key, tile in tiles.items():
         dump(bdir / "t" / f"{key}.json", tile)
         written.append(bdir / "t" / f"{key}.json")

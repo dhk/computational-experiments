@@ -220,6 +220,14 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
 .about-in h3 { margin: var(--sp3) 0 0; font: 400 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); }
 .about-in p { margin: 0; font-size: 15px; }
 .about-in .indep { font-size: 13px; color: var(--text-dim); border-top: 1px solid var(--border-light); padding-top: var(--sp3); margin-top: var(--sp2); }
+.vtag { background: none; border: 0; padding: 0; cursor: pointer; }
+.vtag:hover { color: var(--accent); }
+.fresh { margin: 0; font-size: 14px; padding: var(--sp2) var(--sp3); border-radius: var(--radius); border: 1px solid #9fd9cc; background: #e8f6f2; color: #0b5e4f; }
+.fresh.stale { border-color: #f0c2ad; background: #fdf1eb; color: #9a3a12; }
+dl.versions { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--sp1) var(--sp4); font-size: 14px; }
+dl.versions dt { font: 400 11px/22px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+dl.versions dd { margin: 0; }
+dl.versions code { font: 400 13px var(--font-mono); }
 .about-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp3); flex-wrap: wrap; font: 400 11px var(--font-mono); letter-spacing: 0.06em; color: var(--text-dim); }
 .about-foot nav { display: flex; gap: var(--sp4); flex-wrap: wrap; }
 .about-foot a { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -264,6 +272,7 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
   </button>
   <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span><span class="brand-name">FCC Public Data</span><span class="brand-sub">towers and microwave links</span></a>
   <span class="snap" id="snap"></span>
+  <button type="button" class="snap vtag" id="verTag" hidden aria-haspopup="dialog" title="Data and code versions"></button>
   <nav class="topnav" aria-label="Site">
     <button type="button" class="toplink" id="tourBtn">Tour</button>
     <button type="button" class="toplink" id="aboutBtn" aria-haspopup="dialog">About</button>
@@ -372,6 +381,10 @@ dialog#about::backdrop { background: rgba(13,15,26,.35); }
       <button type="button" class="btn small" id="aboutClose">Close</button></div>
     <h2 id="aboutTitle">FCC Public Data: towers and microwave links</h2>
     <p>Every structure on the FCC Antenna Structure Registration, filterable by owner, state, height, status and type, near an address or inside an area you draw. The licensed transmitters on each, from the FCC Universal Licensing System, are drawn as nominal beams, with the microwave paths between them.</p>
+    <h3>Data and code versions</h3>
+    <p class="fresh" id="fresh" hidden></p>
+    <dl class="versions" id="versions"><dt>Versions</dt><dd>Not listed in this build.</dd></dl>
+    <p id="aheadWrap" hidden><button type="button" class="linkbtn" id="aheadBtn">Check GitHub for newer code</button> <span class="hint" id="ahead"></span></p>
     <h3>Not coverage</h3>
     <p id="aboutNominal">Wedges are nominal, not coverage.</p>
     <h3>Source</h3>
@@ -443,6 +456,47 @@ const fccUrl = (base, usi) => (typeof base === 'string' && base.startsWith('http
   ? base + usi : null;
 const fccLink = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
 const callLink = (A, a) => fccLink(fccUrl(B.meta.uls_record_url, A.usi ? A.usi[a] : null), A.call[a]);
+// --- Versions (#33): version.json says which FCC snapshot and which commit drew this map ---
+const DAY_MS = 86400000;
+// How old the FCC data is, from its snapshot date to `now`, and whether that is past the build's threshold.
+function freshness(v, now) {
+  const snap = v && v.data && v.data.asr && v.data.asr.snapshot_date;
+  if (!snap) return null;
+  if (v.synthetic) return {days: null, stale: false, text: 'Synthetic sample, not FCC data.'};
+  const days = Math.max(0, Math.floor((now - Date.parse(snap + 'T00:00:00Z')) / DAY_MS));
+  const stale = days > (v.stale_after_days || 14);
+  return {days, stale, text: `FCC data from ${snap}, ${days === 0 ? 'today' : days === 1 ? '1 day old' : days + ' days old'}`
+    + (stale ? '. The FCC posts new files weekly, so this map is behind.' : '.')};
+}
+// The short tag beside the snapshot, e.g. "2026-11-29 · a1b2c3d".
+function versionTag(v) {
+  if (!v) return '';
+  if (v.synthetic) return 'synthetic sample';
+  const parts = [(v.data && v.data.asr && v.data.asr.snapshot_date) || 'undated'];
+  if (v.code && v.code.short) parts.push(v.code.short + (v.code.dirty ? '+dirty' : ''));
+  return parts.join(' · ');
+}
+// The About panel's rows as [label, html], every value escaped; links only to github.com.
+function versionRows(v) {
+  if (!v || !v.data) return [];
+  const d = v.data, rows = [], when = t => t ? esc(t.replace('T', ' ').replace(/\+00:00$|Z$/, ' UTC')) : 'not recorded';
+  const snapRow = (label, s) => s && rows.push([label, `<code>${esc(s.snapshot_date)}</code>, downloaded ${when(s.downloaded_at)}`]);
+  snapRow('ASR towers', d.asr);
+  snapRow('ULS licences', d.uls);
+  if (d.same_snapshot === false) rows.push(['Check', 'The ASR and ULS files are from different weeks, so some licences may not match their towers.']);
+  if (d.grid) rows.push(['Density grid', `computed on snapshot <code>${esc(d.grid.snapshot_date)}</code>`]);
+  const n = v.counts || {};
+  rows.push(['Counts', `${fmt(n.structures || 0)} structures, ${fmt(n.antennas || 0)} antennas, ${fmt(n.paths || 0)} microwave paths, ${fmt(n.sites || 0)} licence sites`]);
+  const c = v.code;
+  if (c && /^[0-9a-f]{40}$/.test(c.commit || '')) {
+    const url = 'https://github.com/dhk/computational-experiments/commit/' + c.commit;
+    rows.push(['Code', `<a href="${url}" target="_blank" rel="noopener noreferrer"><code>${esc(c.short)}</code> ↗</a>`
+      + (c.commit_date ? `, committed ${esc(c.commit_date.slice(0, 10))}` : '') + (c.branch ? ` on ${esc(c.branch)}` : '')
+      + (c.dirty ? ', <b>with uncommitted changes</b>' : '')]);
+  }
+  rows.push(['Rendered', when(v.rendered_at)]);
+  return rows;
+}
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const listOrCount = (arr, noun) => arr.length <= 3 ? arr.join(', ') : `${fmt(arr.length)} ${noun}`;
 const CLOSE_SVG = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
@@ -1557,6 +1611,7 @@ function setupChrome() {
   });
   const about = $('about');
   $('aboutBtn').addEventListener('click', () => about.showModal());
+  $('verTag').addEventListener('click', () => about.showModal());
   $('aboutClose').addEventListener('click', () => about.close());
   about.addEventListener('click', e => { if (e.target === about) about.close(); });  // a click on the backdrop
   document.addEventListener('keydown', e => {
@@ -1668,6 +1723,31 @@ function openTour(opener) {
   show(0);
 }
 
+// Fill the About panel from version.json; window.FCC_VERSION keeps it for other features (#36).
+function setVersion(v) {
+  window.FCC_VERSION = v;
+  const f = freshness(v, Date.now());
+  if (f) { $('fresh').textContent = f.text; $('fresh').classList.toggle('stale', f.stale); $('fresh').hidden = false; }
+  const rows = versionRows(v);
+  if (rows.length) $('versions').innerHTML = rows.map(([k, h]) => `<dt>${esc(k)}</dt><dd>${h}</dd>`).join('');
+  const t = versionTag(v);
+  if (t) { $('verTag').textContent = t; $('verTag').hidden = false; }
+  if (v.code && /^[0-9a-f]{40}$/.test(v.code.commit || '') && !v.synthetic) {
+    $('aheadWrap').hidden = false;
+    // Only on request: the page makes no third-party call until asked.
+    $('aheadBtn').onclick = async () => {
+      $('ahead').textContent = 'Checking';
+      try {
+        const r = await fetch('https://api.github.com/repos/dhk/computational-experiments/compare/' + v.code.commit + '...main');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const n = (await r.json()).ahead_by;
+        $('ahead').textContent = !Number.isInteger(n) ? 'GitHub did not say.'
+          : n === 0 ? 'This map is drawn from the latest code on main.' : `main is ${fmt(n)} commit${n === 1 ? '' : 's'} ahead of this map.`;
+      } catch (e) { $('ahead').textContent = 'Could not reach GitHub (' + e.message + ').'; }
+    };
+  }
+}
+
 // Snapshot, source and where to query: from overview.json first, towers.json if there is no overview.
 function setMeta(m, uls) {
   const date = m.snapshot_date ? new Date(m.snapshot_date + 'T00:00:00Z') : null;
@@ -1719,6 +1799,7 @@ function tooltip({index, layer, object}) {
 async function main() {
   setupChrome();
   const firstLook = !location.hash;
+  fetch('version.json').then(r => r.ok ? r.json() : null).then(v => v && setVersion(v)).catch(() => {});
   const hash = new URLSearchParams(location.hash.slice(1));
   const v0 = parseView(hash.get('map'));
   $('bg').value = bgFromParam(hash.get('bg')); setBackground();  // before the first draw, so a shared "none" loads no tiles

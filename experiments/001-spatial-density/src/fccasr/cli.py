@@ -187,11 +187,13 @@ def main(argv=None) -> None:
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
         grids, grid_cells = _grids_for(args, towers)
-        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells):
+        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells,
+                                 version=_version_args(args)):
             print(p)
         print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
               f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
         _print_left_out(beams)
+        _print_version(out)
         if args.serve:
             site.serve(out, args.serve)
     elif args.cmd == "publish":
@@ -289,6 +291,22 @@ def _print_left_out(beams: dict) -> None:
         print(f"not on an ASR structure, drawn as {m.get('sites', 0)} licence sites: {a} antennas, {p} microwave paths")
 
 
+def _version_args(args) -> dict:
+    """What ``version.json`` needs beyond the payloads: the data root (for the download manifests),
+    the ULS snapshot drawn, and the commit the map is rendered from."""
+    from .render import data as rdata
+    from .render import version
+    uls = rdata.uls_snapshot_from_parquet(args.data / "uls" / "gold") if args.source == "parquet" else None
+    return {"data_root": args.data, "uls_snapshot": uls, "code": version.code_info(HERE.parents[1], HERE)}
+
+
+def _print_version(site_dir: Path) -> None:
+    from .render import version
+    p = Path(site_dir) / "version.json"
+    if p.exists():
+        print("\n".join(version.lines(json.loads(p.read_text()))))
+
+
 def _render_data(args) -> tuple[dict, dict]:
     """The towers and beams payloads for ``render`` and ``publish``."""
     from .render import data as rdata
@@ -328,13 +346,15 @@ def _publish(args) -> None:
     canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
     site_dir, pages_dir = args.data / "site", args.data / "pages"
     grids, grid_cells = _grids_for(args, towers)
-    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells)
+    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells,
+                    version=_version_args(args))
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")
     print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
           f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
     _print_left_out(beams)
+    _print_version(site_dir)
     errors, warnings = publish.check_sizes(files)
     for w in warnings:
         print("warning:", w)
