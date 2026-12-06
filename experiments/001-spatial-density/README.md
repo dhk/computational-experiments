@@ -105,6 +105,21 @@ uv run fccasr render --serve              # the map, now with beams
 
 For dashboards, `fccasr views` creates `fcc_wireless.v_tower_map` in BigQuery: one row per structure at the latest snapshot with a `position` GEOGRAPHY, readable structure type and the filter fields, shaped for Data Studio's Google Maps chart (up to 1 million latitude/longitude bubbles, or 1 million GEOGRAPHY vertices per layer, per [Google's reference](https://docs.cloud.google.com/looker/docs/studio/google-maps-reference)). `fccasr views --beams` adds `v_beam_wedge` and `v_microwave_path`.
 
+## Releases: one manifest, two destinations in lock step
+
+Each snapshot is published from one `release-manifest.json` (issue #66), written after both builds:
+
+```
+uv run fccasr --data <data> release <snapshot>                # data/release/<snapshot>/release-manifest.json
+uv run fccasr --data <data> bq-load <snapshot> --execute      # refuses unless silver and gold match it
+uv run fccasr --data <data> uls-bq-load <snapshot> --execute  # same
+uv run fccasr --data <data> release-mark <snapshot> --execute # its SHA-256 in the gold and silver dataset descriptions
+uv run fccasr --data <data> release-stage <snapshot> <stage>  # checks the Hugging Face stage, adds the manifest to it
+uv run fccasr --data <data> parity <snapshot> --expect-public --execute  # BigQuery and the Hub; non-zero on any difference
+```
+
+The manifest records the FCC archives (name, SHA-256, download time), the commit that built the data, and for every silver and gold table its file SHA-256, row count, schema, snapshot range and a row fingerprint that DuckDB and BigQuery compute the same way. Gold tables with no rows are left off the Hub, with the reason, and stay in BigQuery. `parity` also fails on any partition expiration, on public bronze or legacy `fcc_asr*` datasets, and, with `--expect-public`, on private gold or silver. The manifest ships at the top of the Hugging Face repo, so anyone can check a download against it.
+
 ## Access and licence
 
 Bronze stays private because it holds owners' contact details. Silver and gold are published in BigQuery under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), crediting the FCC as the source; details in [`bigquery/README.md`](bigquery/README.md#licence). The code is [MIT](LICENSE).

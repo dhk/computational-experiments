@@ -56,6 +56,8 @@ def main(argv=None) -> None:
     l.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     l.add_argument("--layers", default="bronze,silver,gold")
     l.add_argument("--execute", action="store_true")
+    l.add_argument("--no-release-check", action="store_true",
+                   help="reload an older snapshot that has no release manifest (the current release is checked by parity)")
 
     ds = sub.add_parser("datasets", help="print (or with --execute run) bq commands that set each "
                         "dataset's description and licence note; --create makes the datasets")
@@ -163,6 +165,41 @@ def main(argv=None) -> None:
     ul.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     ul.add_argument("--layers", default="bronze,silver,gold")
     ul.add_argument("--execute", action="store_true")
+    ul.add_argument("--no-release-check", action="store_true",
+                    help="reload an older snapshot that has no release manifest (the current release is checked by parity)")
+
+    # Release manifest and parity (#66): one manifest per snapshot holds BigQuery and Hugging Face in lock step.
+    rl = sub.add_parser("release", help="write <data>/release/<snapshot>/release-manifest.json from the local "
+                        "silver and gold files (after build and uls-build)")
+    rl.add_argument("snapshot_date", type=date.fromisoformat, help="the ASR snapshot; names the release")
+    rl.add_argument("--uls-snapshot", type=date.fromisoformat, help="default: the same date")
+    rl.add_argument("--transform-commit", help="commit the data was built from, when the build reports "
+                    "predate #66 and did not record it")
+    rl.add_argument("--force", action="store_true", help="replace an existing manifest that differs")
+
+    rs = sub.add_parser("release-stage", help="check a staged Hugging Face folder against the release "
+                        "manifest and copy the manifest into it; refuses on any difference")
+    rs.add_argument("snapshot_date", type=date.fromisoformat)
+    rs.add_argument("stage", type=Path, help="the folder hf-stage wrote")
+
+    rm = sub.add_parser("release-mark", help="print (or with --execute run) the bq updates that put the "
+                        "release manifest's SHA-256 in the gold and silver dataset descriptions")
+    rm.add_argument("snapshot_date", type=date.fromisoformat)
+    rm.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rm.add_argument("--execute", action="store_true")
+
+    py = sub.add_parser("parity", help="compare the local files, Hugging Face and (with --execute) BigQuery "
+                        "with the release manifest; exits non-zero on any difference")
+    py.add_argument("snapshot_date", type=date.fromisoformat)
+    py.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    py.add_argument("--hf-repo", default="davehk/fcc-wireless-towers-and-links")
+    py.add_argument("--hf-revision", default="main", help="branch or tag, e.g. snapshot-2026-11-29")
+    py.add_argument("--no-bigquery", action="store_true")
+    py.add_argument("--no-hf", action="store_true")
+    py.add_argument("--expect-public", action="store_true",
+                    help="also require gold and silver to be readable by allAuthenticatedUsers")
+    py.add_argument("--execute", action="store_true",
+                    help="run the BigQuery queries (read-only; they scan every silver and gold column)")
 
     hf = sub.add_parser("hf-stage", help="copy the gold Parquet files and write the Hugging Face dataset card "
                         "into an empty folder (uploads nothing)")
@@ -197,9 +234,10 @@ def main(argv=None) -> None:
         bigquery.run(bigquery.describe_commands(args.project, tuple(args.layers.split(","))),
                      execute=args.execute)
     elif args.cmd == "bq-load":
-        cmds = bigquery.load_commands(args.data, args.snapshot_date, args.project,
-                                      tuple(args.layers.split(",")))
-        bigquery.run(cmds, execute=args.execute)
+        layers = tuple(args.layers.split(","))
+        _release_gate(args, "asr", layers)
+        bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project, layers),
+                     execute=args.execute)
         _check_retention(args)
     elif args.cmd == "retention":
         raise SystemExit(bigquery.retention(args.project, execute=args.execute, check=args.check))
@@ -235,6 +273,8 @@ def main(argv=None) -> None:
         bigquery.run(export.bq_commands(d / "grid_cells.parquet", args.project, args.dataset), execute=args.execute)
     elif args.cmd.startswith("uls-"):
         _uls(args)
+    elif args.cmd.startswith("release") or args.cmd == "parity":
+        _release(args)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
     elif args.cmd == "hf-stage":
@@ -279,8 +319,10 @@ def _uls(args) -> None:
     elif args.cmd == "uls-describe":
         bigquery.run(uls_bq.describe_commands(args.project, tuple(args.layers.split(","))), execute=args.execute)
     elif args.cmd == "uls-bq-load":
-        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project,
-                                          tuple(args.layers.split(","))), execute=args.execute)
+        layers = tuple(args.layers.split(","))
+        _release_gate(args, "uls", layers)
+        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project, layers),
+                     execute=args.execute)
         # The retention check runs at the end of publish-uls.sh, after uls-describe, so a
         # failed check never leaves a replaced table without its descriptions.
 
@@ -289,6 +331,57 @@ def _check_retention(args) -> None:
     """After a real ASR load (descriptions already restored), fail if anything would expire (#60)."""
     if args.execute and bigquery.retention(args.project, check=True):
         raise SystemExit("load done, but an expiration is set: run `fccasr retention` and clear it")
+
+
+def _release_gate(args, family: str, layers: tuple) -> None:
+    """A load of public layers runs only when the files match the release manifest (#66)."""
+    from . import release
+    if args.no_release_check:
+        print("release check: skipped (--no-release-check)")
+        return
+    try:
+        print(release.require_loadable(args.data, family, args.snapshot_date, layers, hashes=args.execute))
+    except release.ReleaseError as exc:
+        if args.execute:
+            raise SystemExit(f"not loading: {exc}") from None
+        print(f"release check: would refuse with --execute: {exc}")
+
+
+def _release(args) -> None:
+    from . import release
+    snap = args.snapshot_date.isoformat()
+    try:
+        if args.cmd == "release":
+            m = release.build_manifest(args.data, snap, args.uls_snapshot.isoformat() if args.uls_snapshot else None,
+                                       transform_commit=args.transform_commit, code=release.build_code())
+            p = release.write_manifest(args.data, m, force=args.force)
+            manifest, sha = release.read_manifest(args.data, snap)
+            print(p)
+            print("\n".join(release.summary(manifest, sha)))
+        elif args.cmd == "release-stage":
+            dest, sha = release.stage(args.stage, args.data, snap)
+            print(f"{args.stage} matches release {snap}; wrote {dest} (sha256 {sha})")
+        elif args.cmd == "release-mark":
+            _, sha = release.read_manifest(args.data, snap)
+            bigquery.run(release.mark_commands(snap, sha, args.project), execute=args.execute)
+        elif args.cmd == "parity":
+            run_bq = args.execute and not args.no_bigquery
+            if not args.no_bigquery and not args.execute:
+                print("BigQuery: not checked; add --execute to run its read-only queries (one per dataset for "
+                      "columns, options and fingerprints, plus bq show for access)")
+            problems, report = release.parity(
+                args.data, snap, project=args.project, expect_public=args.expect_public,
+                bq_client=release.BQ(args.project) if run_bq else None,
+                hub=None if args.no_hf else release.Hub(),
+                hf_repo=args.hf_repo, hf_revision=args.hf_revision)
+            print("\n".join(report))
+            for p in problems:
+                print("  " + p)
+            if problems:
+                raise SystemExit(f"parity failed: {len(problems)} problem(s)")
+            print("parity OK")
+    except (release.ReleaseError, RuntimeError) as exc:  # RuntimeError: a bq command failed
+        raise SystemExit(str(exc)) from None
 
 
 if __name__ == "__main__":
