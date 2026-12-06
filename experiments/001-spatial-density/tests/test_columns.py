@@ -91,6 +91,6 @@ def test_describe_commands_update_every_table_once():
     cmds = bigquery.describe_commands()
     targets = [c[-1] for c in cmds]
     assert len(targets) == len(set(targets))
-    assert "computational-experiments:fcc_towers_bronze.reg_ra" in targets
-    assert "computational-experiments:fcc_towers.dim_owner" in targets
+    assert "computational-experiments:fcc_wireless_bronze.reg_ra" in targets
+    assert "computational-experiments:fcc_wireless.dim_owner" in targets
     assert all(c[2] == "update" and Path(c[-2].removeprefix("--schema=")).exists() for c in cmds)

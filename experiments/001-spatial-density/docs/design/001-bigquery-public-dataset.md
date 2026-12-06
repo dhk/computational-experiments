@@ -76,7 +76,7 @@ FCC zips ──acquire──▶ raw/ + manifest.json
                             dim_date, fact_registration_snapshot,
                             fact_registration_change
                          │
-                    BigQuery: fcc_towers_bronze, fcc_towers_silver, fcc_towers (gold)
+                    BigQuery: fcc_wireless_bronze, fcc_wireless_silver, fcc_wireless (gold)
 ```
 
 **Bronze.** One table per FCC record type (RA, EN, CO, RE, SC, HS, RS, EC, AT, DE, DP, DR), and per family where a type appears in both registrations and applications. Every field is kept as the original text, plus lineage columns: snapshot date, source family, source file SHA-256 and line number, and an `_extra_fields` column that preserves any trailing fields the FCC adds after the published DDL. Partitioned by snapshot date. Nothing is dropped or corrected here, so any later fix can be replayed.
@@ -95,7 +95,7 @@ Each SCD2 row has `valid_from`, `valid_to` (exclusive, null while current), `is_
 - `dim_structure` (current attributes, SCD1), `dim_owner` (SCD2), `dim_status` (SCD2, code description folded in), `dim_date`.
 - FAA determinations stay in silver for now; gold links them through `faa_study_number` on `dim_structure` when a use appears.
 
-**Where it runs.** DuckDB builds all three layers from local files; `bigquery/` holds generated DDL and a load command that defaults to a dry run, targeting project `computational-experiments` with datasets `fcc_towers_bronze`, `fcc_towers_silver` and `fcc_towers` (gold; named `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` until December 2026, when ULS joined them). The implementation is in #3. No script creates datasets or grants access.
+**Where it runs.** DuckDB builds all three layers from local files; `bigquery/` holds generated DDL and a load command that defaults to a dry run, targeting project `computational-experiments` with datasets `fcc_wireless_bronze`, `fcc_wireless_silver` and `fcc_wireless` (gold; named `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` until December 2026, when ULS joined them). The implementation is in #3. No script creates datasets or grants access.
 
 ## 4. Backfilling SCD2 history
 
@@ -140,7 +140,7 @@ The FCC itself publishes these: Form 854 records "are publicly available and rou
 
 1. **Acquire** a weekly `r_tower.zip`, `a_tower.zip` and `d_tower.zip`; record URL, retrieval time, HTTP `Last-Modified`, size and SHA-256 in `manifest.json`.
 2. **Bronze, silver, gold** are rebuilt deterministically from the raw zips for one snapshot date; SCD2 merges are append-only and refuse snapshots older than the latest one already merged.
-3. **Load** to BigQuery with batch load jobs: datasets `fcc_towers_bronze`, `fcc_towers_silver` and `fcc_towers` (gold; named `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` until December 2026, when ULS joined them) in `US`, partitioned by snapshot date where it applies.
+3. **Load** to BigQuery with batch load jobs: datasets `fcc_wireless_bronze`, `fcc_wireless_silver` and `fcc_wireless` (gold; named `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr` until December 2026, when ULS joined them) in `US`, partitioned by snapshot date where it applies.
 4. **No scheduled refresh yet.** The experiment needs one frozen corpus; a schedule adds CI credentials for no experimental benefit.
 5. **Archive** the raw zips used for results on Zenodo ([size limits](https://support.zenodo.org/help/en-gb/1-upload-deposit/80-what-are-the-size-limitations-of-zenodo)).
 

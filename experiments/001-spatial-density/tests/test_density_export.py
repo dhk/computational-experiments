@@ -125,9 +125,9 @@ def test_write_and_bq_commands(small, tmp_path):
         info["grid_cells.parquet"]["rows"]
     assert export.latest_dir(tmp_path / "density").name == "2026-11-29"
     cmds = export.bq_commands(tmp_path / "x.parquet", "proj")
-    assert cmds[0][-2:] == ["proj:fcc_towers.exp001_grid_cells", str(tmp_path / "x.parquet")]
+    assert cmds[0][-2:] == ["proj:fcc_wireless.exp001_grid_cells", str(tmp_path / "x.parquet")]
     assert "--replace" in cmds[0] and "--parquet_enable_list_inference" in cmds[0]
-    assert "st_geogfromtext(boundary_wkt" in cmds[2][-1] and "`proj.fcc_towers.v_grid_cells`" in cmds[2][-1]
+    assert "st_geogfromtext(boundary_wkt" in cmds[2][-1] and "`proj.fcc_wireless.v_grid_cells`" in cmds[2][-1]
 
 
 def test_latest_dir_without_output(tmp_path):

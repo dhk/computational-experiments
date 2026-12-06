@@ -1,7 +1,7 @@
 """Pull the current tower corpus out of gold and pack it for the browser.
 
 One SQL statement serves both engines: DuckDB over the local gold Parquet, and
-BigQuery over the published ``fcc_towers`` dataset. Only gold columns are used,
+BigQuery over the published ``fcc_wireless`` dataset. Only gold columns are used,
 so nothing from bronze (owners' contact details) can reach a rendered page.
 """
 

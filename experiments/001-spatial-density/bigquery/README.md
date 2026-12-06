@@ -4,9 +4,9 @@ Project `computational-experiments`, location `US`, three datasets:
 
 | Dataset | Layer | Access | Contents |
 |---|---|---|---|
-| `fcc_towers_bronze` | bronze | private | every FCC record type and field as text, including owners' contact details, partitioned by `snapshot_date` |
-| `fcc_towers_silver` | silver | public, CC BY 4.0 | typed tables, `registration`, `rejects`, `owner_history_scd2`, `status_history_scd2`, without contact details |
-| `fcc_towers` | gold | public, CC BY 4.0 | `fact_registration_snapshot`, `fact_registration_change`, `dim_structure`, `dim_owner`, `dim_status`, `dim_date` |
+| `fcc_wireless_bronze` | bronze | private | every FCC record type and field as text, including owners' contact details, partitioned by `snapshot_date` |
+| `fcc_wireless_silver` | silver | public, CC BY 4.0 | typed tables, `registration`, `rejects`, `owner_history_scd2`, `status_history_scd2`, without contact details |
+| `fcc_wireless` | gold | public, CC BY 4.0 | `fact_registration_snapshot`, `fact_registration_change`, `dim_structure`, `dim_owner`, `dim_status`, `dim_date` |
 
 ULS tables share these datasets, prefixed `uls_`. Until December 2026 the datasets were named `fcc_asr_bronze`, `fcc_asr_silver` and `fcc_asr`, for ASR alone. BigQuery cannot rename a dataset, so `migrations/2026-12-06-rename-datasets.py` copies every table to the new names and recreates the map views there (dry run by default, `--execute` to run, `--check` to compare old and new). It only reads the old datasets. `migrations/2026-12-05-rename-field-count.sql` ran before the rename and names the old datasets.
 

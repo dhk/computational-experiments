@@ -33,7 +33,7 @@ LOCATION = "US"
 # ASR and ULS share these three datasets (ULS tables are prefixed uls_). They were
 # fcc_asr_bronze, fcc_asr_silver and fcc_asr until December 2026; see
 # bigquery/migrations/2026-12-06-rename-datasets.py for the one-off copy.
-DATASETS = {"bronze": "fcc_towers_bronze", "silver": "fcc_towers_silver", "gold": "fcc_towers"}
+DATASETS = {"bronze": "fcc_wireless_bronze", "silver": "fcc_wireless_silver", "gold": "fcc_wireless"}
 GOLD_DATASET = DATASETS["gold"]
 LEGACY_DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
 PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private

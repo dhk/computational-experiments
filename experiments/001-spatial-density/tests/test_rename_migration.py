@@ -13,9 +13,9 @@ spec.loader.exec_module(mig)
 
 
 def test_names():
-    assert bigquery.DATASETS == {"bronze": "fcc_towers_bronze", "silver": "fcc_towers_silver",
-                                 "gold": "fcc_towers"}
-    assert bigquery.GOLD_DATASET == "fcc_towers"
+    assert bigquery.DATASETS == {"bronze": "fcc_wireless_bronze", "silver": "fcc_wireless_silver",
+                                 "gold": "fcc_wireless"}
+    assert bigquery.GOLD_DATASET == "fcc_wireless"
     assert set(bigquery.LEGACY_DATASETS) == set(bigquery.DATASETS)
     assert not set(bigquery.LEGACY_DATASETS.values()) & set(bigquery.DATASETS.values())
 
@@ -26,8 +26,8 @@ def test_split_and_copy_command():
             {"tableReference": {"tableId": "uls_fact_microwave_path"}, "type": "TABLE"}]
     tables, views = mig.split_objects(objs)
     assert tables == ["dim_owner", "uls_fact_microwave_path"] and views == ["v_beam_wedge"]
-    cmd = mig.copy_command("p", "fcc_asr", "fcc_towers", "dim_owner")
-    assert cmd[-3:] == ["-f", "p:fcc_asr.dim_owner", "p:fcc_towers.dim_owner"] and "cp" in cmd
+    cmd = mig.copy_command("p", "fcc_asr", "fcc_wireless", "dim_owner")
+    assert cmd[-3:] == ["-f", "p:fcc_asr.dim_owner", "p:fcc_wireless.dim_owner"] and "cp" in cmd
 
 
 def test_compare():
@@ -39,10 +39,10 @@ def test_compare():
 
 
 def test_views_recreated_in_new_dataset():
-    cmds = mig.view_commands("p", "fcc_towers", ["v_beam_wedge", "v_grid_cells", "v_microwave_path", "v_tower_map"])
+    cmds = mig.view_commands("p", "fcc_wireless", ["v_beam_wedge", "v_grid_cells", "v_microwave_path", "v_tower_map"])
     sql = " ".join(c[-1] for c in cmds)
     assert len(cmds) == 4 and "load" not in [w for c in cmds for w in c]
     for v in ("v_tower_map", "v_beam_wedge", "v_microwave_path", "v_grid_cells"):
-        assert f"`p.fcc_towers.{v}`" in sql
+        assert f"`p.fcc_wireless.{v}`" in sql
     assert "fcc_asr" not in sql
-    assert mig.view_commands("p", "fcc_towers", []) == []
+    assert mig.view_commands("p", "fcc_wireless", []) == []
