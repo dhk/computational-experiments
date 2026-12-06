@@ -222,8 +222,8 @@ def test_licences_link_to_their_fcc_record(root, sql):
 
 
 def test_beam_views():
-    cmds = views.view_commands("p", "fcc_asr", beams=True)
-    assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1
+    cmds = views.view_commands("p", "fcc_towers", beams=True)
+    assert len(cmds) == 3 and len(views.view_commands("p", "fcc_towers")) == 1
     wedge = views.beam_wedge_view_sql("p")
     assert "v_beam_wedge" in wedge and "st_makepolygon" in wedge and "license_status = 'A'" in wedge
     # BigQuery has no radians() or degrees().
@@ -252,7 +252,7 @@ def test_every_derived_and_gold_column_is_described_and_private_fields_marked():
         for t, schema in tables.items():
             assert uls_bq.table_ddl("computational-experiments", layer, t, schema) in sql, (layer, t)
     gold_sql = (EXP / "bigquery" / "ddl" / "uls_gold.sql").read_text()
-    assert set(re.findall(r"fcc_asr\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
+    assert set(re.findall(r"fcc_towers\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
     assert not re.search(r"`(email|phone|street_address|sex|convicted)`", (EXP / "bigquery/ddl/uls_silver.sql").read_text())
 
 

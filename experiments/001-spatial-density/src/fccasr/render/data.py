@@ -1,7 +1,7 @@
 """Pull the current tower corpus out of gold and pack it for the browser.
 
 One SQL statement serves both engines: DuckDB over the local gold Parquet, and
-BigQuery over the published ``fcc_asr`` dataset. Only gold columns are used,
+BigQuery over the published ``fcc_towers`` dataset. Only gold columns are used,
 so nothing from bronze (owners' contact details) can reach a rendered page.
 """
 
@@ -16,6 +16,7 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
+from ..bigquery import GOLD_DATASET
 from ..gold import ASR_RECORD_URL
 from ..schema import STRUCTURE_GROUPS, structure_group, structure_type_label
 from ..uls.gold import ULS_RECORD_URL
@@ -72,13 +73,13 @@ def towers_from_parquet(gold_root: Path, snapshot_date: date | None = None) -> p
     return con.sql(sql.replace("float64", "double")).to_arrow_table()
 
 
-def bigquery_tower_sql(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None) -> str:
+def bigquery_tower_sql(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None) -> str:
     q = lambda t: f"`{project}.{dataset}.{t}`"  # noqa: E731
     return _sql(q("fact_registration_snapshot"), q("dim_structure"), q("dim_owner"), q("dim_status"),
                 snapshot_date)
 
 
-def towers_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None,
+def towers_from_bigquery(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None,
                          billing_project: str | None = None) -> pa.Table:
     """Run the tower query with the ``bq`` CLI (already authenticated on the machine)."""
     sql = bigquery_tower_sql(project, dataset, snapshot_date)
@@ -206,7 +207,7 @@ def beams_from_parquet(uls_gold_root: Path, snapshot_date: date | None = None) -
             con.sql(_beam_sql(PATH_SQL, path, ant, snapshot_date).replace("float64", "double")).to_arrow_table())
 
 
-def beams_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None,
+def beams_from_bigquery(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None,
                         bq: str = "bq") -> tuple[pa.Table, pa.Table]:
     ant, path = f"`{project}.{dataset}.uls_fact_antenna_snapshot`", f"`{project}.{dataset}.uls_fact_microwave_path`"
     out = []

@@ -24,8 +24,8 @@ def test_load_commands_replace_one_partition_and_never_create_or_grant(built):
     all_cmds = bigquery.load_commands(built, date(2026, 11, 29))
     cmds = [c for c in all_cmds if c[3] == "load"]
     targets = [c[-2] for c in cmds]
-    assert "computational-experiments:fcc_asr_bronze.reg_ra$20261129" in targets
-    assert "computational-experiments:fcc_asr.fact_registration_snapshot" in targets
+    assert "computational-experiments:fcc_towers_bronze.reg_ra$20261129" in targets
+    assert "computational-experiments:fcc_towers.fact_registration_snapshot" in targets
     assert all(c[3] == "load" and "--replace" in c for c in cmds)
     # Whole-table replacements are each followed by a bq update restoring descriptions.
     updates = [c for c in all_cmds if c[3] != "load"]
@@ -40,9 +40,9 @@ def test_public_access_covers_silver_and_gold_only():
     cmds = bigquery.public_access_commands()
     sql = [c[-1] for c in cmds]
     assert sql == [
-        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_asr_silver` '
+        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_towers_silver` '
         'TO "specialGroup:allAuthenticatedUsers"',
-        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_asr` '
+        'GRANT `roles/bigquery.dataViewer` ON SCHEMA `computational-experiments.fcc_towers` '
         'TO "specialGroup:allAuthenticatedUsers"',
     ]
     assert not any("bronze" in " ".join(c) for c in cmds)

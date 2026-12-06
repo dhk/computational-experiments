@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 
-from ..bigquery import LOCATION
+from ..bigquery import GOLD_DATASET, LOCATION
 from ..schema import STRUCTURE_TYPES
 from .data import NOMINAL_NOTE, bigquery_tower_sql
 
@@ -38,7 +38,7 @@ def structure_type_case(column: str = "structure_type") -> str:
             f"              when {column} is null then 'Unknown' else 'Other' end\n  end")
 
 
-def tower_map_view_sql(project: str, dataset: str = "fcc_asr") -> str:
+def tower_map_view_sql(project: str, dataset: str = GOLD_DATASET) -> str:
     inner = bigquery_tower_sql(project, dataset).strip().rstrip(";")
     inner = inner.replace("order by f.registration_number", "")
     return f"""create or replace view `{project}.{dataset}.v_tower_map`
@@ -54,7 +54,7 @@ from (
 """
 
 
-def beam_wedge_view_sql(project: str, dataset: str = "fcc_asr", km: float = WEDGE_KM,
+def beam_wedge_view_sql(project: str, dataset: str = GOLD_DATASET, km: float = WEDGE_KM,
                         steps: int = WEDGE_STEPS) -> str:
     desc = (f"Nominal beam wedges, {km:g} km radius, one per active licensed antenna at the latest ULS snapshot. "
             + NOMINAL_NOTE + " Source: FCC Universal Licensing System. CC BY 4.0.").replace('"', "'")
@@ -95,7 +95,7 @@ from a join arc using (snapshot_date, unique_system_identifier, location_number,
 """
 
 
-def microwave_path_view_sql(project: str, dataset: str = "fcc_asr") -> str:
+def microwave_path_view_sql(project: str, dataset: str = GOLD_DATASET) -> str:
     desc = ("Active microwave paths at the latest ULS snapshot, one line from transmitter to receiver. "
             "Source: FCC Universal Licensing System. CC BY 4.0.")
     return f"""create or replace view `{project}.{dataset}.v_microwave_path`
@@ -111,7 +111,7 @@ where p.snapshot_date = (select max(snapshot_date) from `{project}.{dataset}.uls
 """
 
 
-def view_commands(project: str, dataset: str = "fcc_asr", beams: bool = False) -> list[list[str]]:
+def view_commands(project: str, dataset: str = GOLD_DATASET, beams: bool = False) -> list[list[str]]:
     """The tower map view, plus the wedge and path views once the ULS gold tables are loaded."""
     sqls = [tower_map_view_sql(project, dataset)]
     if beams:

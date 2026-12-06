@@ -115,11 +115,11 @@ def test_write_site(tmp_path, gold):
 
 
 def test_tower_map_view_sql():
-    sql = views.tower_map_view_sql("proj", "fcc_asr")
-    assert "create or replace view `proj.fcc_asr.v_tower_map`" in sql
+    sql = views.tower_map_view_sql("proj", "fcc_towers")
+    assert "create or replace view `proj.fcc_towers.v_tower_map`" in sql
     assert "st_geogpoint(t.longitude, t.latitude)" in sql
-    assert "fcc_asr_bronze" not in sql and "bronze" not in sql.lower()
-    assert "(select max(snapshot_date) from `proj.fcc_asr.fact_registration_snapshot`)" in sql
+    assert "fcc_towers_bronze" not in sql and "bronze" not in sql.lower()
+    assert "(select max(snapshot_date) from `proj.fcc_towers.fact_registration_snapshot`)" in sql
     assert views.view_commands("proj")[0][:3] == ["bq", "--project_id=proj", "--location=US"]
 
 

@@ -2,7 +2,7 @@
 
 ULS tables go into the same three datasets as ASR, prefixed ``uls_``, so the
 structure link joins within a dataset and bronze's privacy is set in one place:
-``fcc_asr_bronze`` (private), ``fcc_asr_silver`` and ``fcc_asr`` (gold).
+``fcc_towers_bronze`` (private), ``fcc_towers_silver`` and ``fcc_towers`` (gold).
 Output: ``bigquery/ddl/uls_<layer>.sql``, ``bigquery/schema/<layer>/uls_*.json``
 and ``docs/uls-data-dictionary.md``.
 """
