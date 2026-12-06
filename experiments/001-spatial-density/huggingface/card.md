@@ -1,6 +1,6 @@
 ---
 license: cc-by-4.0
-pretty_name: FCC antenna structures and licensed antennas (gold)
+pretty_name: "FCC Public Data: towers and microwave links (gold)"
 language:
 - en
 tags:
@@ -16,12 +16,14 @@ configs:
 {{configs}}
 ---
 
-# FCC antenna structures and licensed antennas (gold)
+# FCC Public Data: towers and microwave links (gold)
 
 A star schema of every registered antenna structure in the United States, its owner and status history, and the licensed antennas and microwave paths on those structures. It is built from two public FCC sources, typed and joined, with history kept as slowly changing dimensions.
 
 - **ASR snapshot:** {{asr_snapshot}}
 - **ULS snapshot:** {{uls_snapshot}}
+- **Map:** [fcc-wireless.dhk.io](https://fcc-wireless.dhk.io/)
+- **BigQuery:** `computational-experiments.fcc_wireless`
 - **Code and full pipeline:** [github.com/dhk/computational-experiments](https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density), Experiment 001
 
 ## Sources
@@ -37,7 +39,7 @@ Both are U.S. Government works in the public domain. This dataset's licence cove
 |---|---|---|---|
 {{tables}}
 
-Every column is described in the data dictionaries: [ASR](https://github.com/dhk/computational-experiments/blob/main/experiments/001-spatial-density/docs/data-dictionary.md) and [ULS](https://github.com/dhk/computational-experiments/blob/main/experiments/001-spatial-density/docs/uls-data-dictionary.md). The same tables are in BigQuery as `computational-experiments.fcc_asr`.
+Every column is described in the data dictionaries: [ASR](https://github.com/dhk/computational-experiments/blob/main/experiments/001-spatial-density/docs/data-dictionary.md) and [ULS](https://github.com/dhk/computational-experiments/blob/main/experiments/001-spatial-density/docs/uls-data-dictionary.md). The same tables are in BigQuery as `computational-experiments.fcc_wireless`.
 
 ## Owner and licensee names
 
