@@ -74,7 +74,7 @@ def main(argv=None) -> None:
     rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
                     help="gold Parquet under --data (default), the BigQuery gold dataset, or synthetic data")
     rn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    rn.add_argument("--dataset", default="fcc_asr")
+    rn.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     rn.add_argument("--out", type=Path, help="default: <data>/site")
     rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
                     help="serve the folder over HTTP afterwards (default port 8001)")
@@ -84,14 +84,14 @@ def main(argv=None) -> None:
     pb.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
     pb.add_argument("--source", choices=("parquet", "bigquery"), default="parquet")
     pb.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    pb.add_argument("--dataset", default="fcc_asr")
-    pb.add_argument("--domain", default="fccasr.dhk.io",
-                    help="custom domain for the Pages site, written to CNAME (default fccasr.dhk.io); '' for none")
+    pb.add_argument("--dataset", default=bigquery.GOLD_DATASET)
+    pb.add_argument("--domain", default="fcc-wireless.dhk.io",
+                    help="custom domain for the Pages site, written to CNAME (default fcc-wireless.dhk.io); '' for none")
     pb.add_argument("--execute", action="store_true", help="push to gh-pages; without it, build and print only")
 
     vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
     vw.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    vw.add_argument("--dataset", default="fcc_asr")
+    vw.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     vw.add_argument("--beams", action="store_true",
                     help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
     vw.add_argument("--execute", action="store_true")
@@ -102,7 +102,7 @@ def main(argv=None) -> None:
                     help="gold Parquet under --data (default), BigQuery, or a towers.json from render/publish")
     dn.add_argument("--pack", type=Path, help="towers.json path, with --source pack")
     dn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    dn.add_argument("--dataset", default="fcc_asr")
+    dn.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     dn.add_argument("--snapshot-date", type=date.fromisoformat)
     dn.add_argument("--out", type=Path, help="results folder (default: results/<snapshot-date>)")
     dn.add_argument("--seed", type=int, default=1)
@@ -118,7 +118,7 @@ def main(argv=None) -> None:
                         "cells written by `density` and create the v_grid_cells view")
     dq.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest density output")
     dq.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    dq.add_argument("--dataset", default="fcc_asr")
+    dq.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     dq.add_argument("--execute", action="store_true")
 
     # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.

@@ -115,11 +115,11 @@ def test_write_site(tmp_path, gold):
 
 
 def test_tower_map_view_sql():
-    sql = views.tower_map_view_sql("proj", "fcc_asr")
-    assert "create or replace view `proj.fcc_asr.v_tower_map`" in sql
+    sql = views.tower_map_view_sql("proj", "fcc_wireless")
+    assert "create or replace view `proj.fcc_wireless.v_tower_map`" in sql
     assert "st_geogpoint(t.longitude, t.latitude)" in sql
-    assert "fcc_asr_bronze" not in sql and "bronze" not in sql.lower()
-    assert "(select max(snapshot_date) from `proj.fcc_asr.fact_registration_snapshot`)" in sql
+    assert "fcc_wireless_bronze" not in sql and "bronze" not in sql.lower()
+    assert "(select max(snapshot_date) from `proj.fcc_wireless.fact_registration_snapshot`)" in sql
     assert views.view_commands("proj")[0][:3] == ["bq", "--project_id=proj", "--location=US"]
 
 
@@ -128,9 +128,9 @@ def test_write_site_canonical_and_no_build_line(tmp_path, gold):
     site.write_site(tmp_path / "a", towers, data.empty_beams())
     plain = (tmp_path / "a" / "index.html").read_text()
     assert "<!--canonical-->" not in plain and 'rel="canonical"' not in plain
-    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fccasr.dhk.io/")
+    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fcc-wireless.dhk.io/")
     page = (tmp_path / "b" / "index.html").read_text()
-    assert '<link rel="canonical" href="https://fccasr.dhk.io/">' in page
+    assert '<link rel="canonical" href="https://fcc-wireless.dhk.io/">' in page
     assert "generated_at" not in page and "m.source" not in page  # the build line is gone
     assert "https://www.dhk.io/" in page  # footer back to dhk.io
 
@@ -141,10 +141,10 @@ def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
     from fccasr.render import publish
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     site.write_site(tmp_path / "site", towers, data.empty_beams())
-    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fccasr.dhk.io")
+    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fcc-wireless.dhk.io")
     names = {n for n, _ in files}
     assert {"index.html", "towers.json", "CNAME", ".nojekyll"} <= names
-    assert (tmp_path / "pages" / "CNAME").read_text() == "fccasr.dhk.io\n"
+    assert (tmp_path / "pages" / "CNAME").read_text() == "fcc-wireless.dhk.io\n"
     assert publish.check_sizes(files) == ([], [])
     assert publish.check_sizes([("big.json", 101 * 1024 * 1024)])[0]
 

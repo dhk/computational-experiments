@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from ..bigquery import GOLD_DATASET
+
 METRES_PER_MILE = 1609.344
 SOURCE_CRS = "EPSG:4269"   # NAD83 geographic
 PLANE_CRS = "EPSG:5070"    # NAD83 / Conus Albers, equal area, metres
@@ -124,7 +126,7 @@ def rows_from_pack(path: Path) -> tuple[list[dict], str | None]:
 
 
 def load(source: str, *, data_root: Path | None = None, pack: Path | None = None,
-         project_id: str | None = None, dataset: str = "fcc_asr", snapshot_date=None) -> Corpus:
+         project_id: str | None = None, dataset: str = GOLD_DATASET, snapshot_date=None) -> Corpus:
     """Load the corpus from gold Parquet, BigQuery, or a rendered ``towers.json``."""
     if source == "pack":
         rows, snap = rows_from_pack(pack)

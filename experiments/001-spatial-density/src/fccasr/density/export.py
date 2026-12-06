@@ -26,6 +26,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from ..bigquery import GOLD_DATASET
 from . import corpus as corpus_mod
 from . import evaluate, h3cells, windows
 
@@ -260,7 +261,7 @@ TABLE_DESCRIPTION = ("Experiment 001 grid overlays: every occupied cell of the o
                      "US only. Source: FCC Antenna Structure Registration. CC BY 4.0.")
 
 
-def bq_commands(parquet: Path, project: str, dataset: str = "fcc_asr") -> list[list[str]]:
+def bq_commands(parquet: Path, project: str, dataset: str = GOLD_DATASET) -> list[list[str]]:
     """Load ``grid_cells.parquet`` (replacing the table) and create a view with a GEOGRAPHY outline."""
     from ..bigquery import LOCATION
     table = f"{project}:{dataset}.{TABLE}"

@@ -30,21 +30,28 @@ DICTIONARY = EXPERIMENT_DIR / "docs" / "data-dictionary.md"
 
 DEFAULT_PROJECT = "computational-experiments"
 LOCATION = "US"
-DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
+# ASR and ULS share these three datasets (ULS tables are prefixed uls_). They were
+# fcc_asr_bronze, fcc_asr_silver and fcc_asr until December 2026; see
+# bigquery/migrations/2026-12-06-rename-datasets.py for the one-off copy.
+DATASETS = {"bronze": "fcc_wireless_bronze", "silver": "fcc_wireless_silver", "gold": "fcc_wireless"}
+GOLD_DATASET = DATASETS["gold"]
+LEGACY_DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
 PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private
 PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; queries bill the reader
 PUBLIC_ROLE = "roles/bigquery.dataViewer"
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal "
-          "Communications Commission Antenna Structure Registration public access files")
+          "Communications Commission Antenna Structure Registration and Universal Licensing System "
+          "public access files")
 _PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. The FCC source data is a "
                 "U.S. Government work in the public domain; the licence covers this derived dataset.")
 DATASET_DESCRIPTIONS = {
-    "bronze": ("FCC ASR raw files, every record type and field as delivered (bronze). Private: "
-               "includes owners' contact details, which are not published."),
-    "silver": "FCC ASR typed tables and SCD Type 2 ownership and status history (silver), "
-              "without owners' contact details." + _PUBLIC_NOTE,
-    "gold": "FCC ASR star schema (gold), without owners' contact details." + _PUBLIC_NOTE,
+    "bronze": ("FCC ASR and ULS raw files, every record type and field as delivered (bronze). Private: "
+               "includes owners' and licensees' contact details, which are not published."),
+    "silver": "FCC ASR and ULS typed tables (ULS tables prefixed uls_) and SCD Type 2 ownership and "
+              "status history (silver), without contact details." + _PUBLIC_NOTE,
+    "gold": "FCC towers and microwave links: ASR and ULS star schema (gold, ULS tables prefixed uls_), "
+            "without contact details." + _PUBLIC_NOTE,
 }
 SILVER_PER_SNAPSHOT = [t for t, _, _ in all_tables()] + ["registration", "rejects"]
 SILVER_CUMULATIVE = ["owner_history_scd2", "status_history_scd2"]
