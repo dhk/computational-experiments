@@ -1,6 +1,7 @@
 from datetime import date
 
 from fccasr.render import data as rdata
+from fccasr.silver import PERSON_NAME_FIELDS
 
 
 def test_fact_snapshot_resolves_dimensions_as_of_each_date(q):
@@ -52,6 +53,20 @@ def test_owner_names_withheld_for_individuals_and_missing_types(q, built):
     owners = {r["registration_number"]: r["owner"]
               for r in rdata.towers_from_parquet(built / "gold").to_pylist()}
     assert owners == {"1000001": "EXAMPLE TOWERS INC", "1000002": "Name withheld", "1000004": "Name withheld"}
+
+
+def test_no_person_names_in_any_silver_or_gold_file(q, built):
+    files = [f for layer in ("silver", "gold") for f in (built / layer).rglob("*.parquet")]
+    checked = set()
+    for f in files:  # ULS silver is under uls/, so these are all ASR files
+        cols = {r[0] for r in q(f"select column_name from (describe select * from '{f}')")}
+        for c in cols & set(PERSON_NAME_FIELDS):
+            assert q(f"select count(*) from '{f}' where {c} is not null") == [(0,)], (f, c)
+            checked.add(c)
+        if {"entity_name", "entity_type_code"} <= cols:
+            assert q(f"""select count(*) from '{f}' where entity_name is not null
+                         and (entity_type_code is null or entity_type_code = 'I')""") == [(0,)], f
+    assert {"first_name", "last_name", "signature_last_name"} <= checked
 
 
 def test_structures_link_to_their_fcc_record(q, built):

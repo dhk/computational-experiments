@@ -105,25 +105,25 @@
     "name": "signature_first_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "First name of the person who signed the filing. FCC data element: \"Signature First Name\"."
+    "description": "First name of the person who signed the filing. Withheld (null) in silver and gold. FCC data element: \"Signature First Name\"."
   },
   {
     "name": "signature_middle_initial",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Middle initial of the person who signed the filing. FCC data element: \"Signature Middle Initial\"."
+    "description": "Middle initial of the person who signed the filing. Withheld (null) in silver and gold. FCC data element: \"Signature Middle Initial\"."
   },
   {
     "name": "signature_last_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Last name of the person who signed the filing. FCC data element: \"Signature Last Name\"."
+    "description": "Last name of the person who signed the filing. Withheld (null) in silver and gold. FCC data element: \"Signature Last Name\"."
   },
   {
     "name": "signature_suffix",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name suffix of the person who signed the filing, such as Jr. FCC data element: \"Signature Suffix\"."
+    "description": "Name suffix of the person who signed the filing, such as Jr. Withheld (null) in silver and gold. FCC data element: \"Signature Suffix\"."
   },
   {
     "name": "signature_title",
@@ -261,25 +261,25 @@
     "name": "signature_last_or",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Last name of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Last Name\"."
+    "description": "Last name of the assignor who signed, on an ownership change. Withheld (null) in silver and gold. FCC data element: \"Assignor Signature Last Name\"."
   },
   {
     "name": "signature_first_or",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "First name of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature First Name\"."
+    "description": "First name of the assignor who signed, on an ownership change. Withheld (null) in silver and gold. FCC data element: \"Assignor Signature First Name\"."
   },
   {
     "name": "signature_mi_or",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Middle initial of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Middle Initial\"."
+    "description": "Middle initial of the assignor who signed, on an ownership change. Withheld (null) in silver and gold. FCC data element: \"Assignor Signature Middle Initial\"."
   },
   {
     "name": "signature_suffix_or",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name suffix of the assignor who signed, on an ownership change. FCC data element: \"Assignor Signature Suffix\"."
+    "description": "Name suffix of the assignor who signed, on an ownership change. Withheld (null) in silver and gold. FCC data element: \"Assignor Signature Suffix\"."
   },
   {
     "name": "title_signed_or",
