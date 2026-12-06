@@ -79,7 +79,7 @@ record_types:
   EN:
     entity_type: {description: "Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."}
     licensee_id: {description: ULS licensee identifier, as filed.}
-    entity_name: {description: "Name of the entity. In silver and gold, null when the licensee is an individual (applicant type I)."}
+    entity_name: {description: "Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given."}
     first_name: {description: First name of an individual entity., private: true}
     mi: {description: Middle initial of an individual entity., private: true}
     last_name: {description: Last name of an individual entity., private: true}
@@ -94,7 +94,7 @@ record_types:
     city: {description: City of the entity's address.}
     state: {description: State of the entity's address.}
     frn: {description: FCC Registration Number of the entity.}
-    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name of individuals."}
+    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given."}
     applicant_type_other: {description: Applicant type described in words when the code is other.}
     sgin: {description: SGIN code, as filed.}
     lic_category_code: {description: Licence category code, as filed.}
@@ -224,7 +224,7 @@ tables:
   uls_licence_history_scd2: &licence
     uls_licence_sk: {description: Surrogate key of one version of a licence.}
     licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
-    licensee_name: {description: "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."}
+    licensee_name: {description: "Licensee's entity name. Null when the applicant type is Individual (I) or not given: those names stay in private bronze, and uls_record_url links to the FCC's public record."}
     licensee_frn: {description: FCC Registration Number of the licensee.}
     uls_record_url: {description: "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."}
     licensee_applicant_type_code: {description: "Licensee's applicant type, as filed; I is an individual."}

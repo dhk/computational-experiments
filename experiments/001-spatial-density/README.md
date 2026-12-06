@@ -86,7 +86,7 @@ Beam data comes from the FCC's ULS licence files (next section). Without them a 
 The FCC's Universal Licensing System says what transmits from each structure: its antennas' bearings and beamwidths, frequencies and microwave paths. The licence pipeline runs alongside the ASR one, under `data/uls/`, and links each licensed site to an ASR structure by the registration number the licence cites, checked against distance.
 
 - **Bronze:** record types HD, EN, LO, AN, FR, PA and EM from the micro, cell, private and commercial land mobile and paging complete files, every field as text with lineage. Layouts are generated from the FCC's own table definitions (edition 2026-07-07), cited in `src/fccasr/uls/layouts.py`.
-- **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Individuals' names and every contact detail, and the HD demographic and qualification answers, stay only in bronze.
+- **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Licensee names where the applicant type is Individual or not given, every contact detail, and the HD demographic and qualification answers, stay only in bronze.
 - **Gold:** `uls_dim_licence`, `uls_bridge_structure_location` (with match quality and distance), `uls_fact_antenna_snapshot` and `uls_fact_microwave_path`.
 
 Build ASR first, because the licence gold reads ASR gold:

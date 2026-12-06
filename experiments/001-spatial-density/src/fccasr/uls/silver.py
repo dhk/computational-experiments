@@ -46,6 +46,15 @@ BRONZE_ONLY = {
 CONTACT_ENTITY_PREFIX = "C"
 INDIVIDUAL_APPLICANT = "I"
 
+
+def licensee_name_withheld(col: str = "applicant_type_code") -> str:
+    """True where a licensee's name is withheld: applicant type Individual or not given.
+
+    Same rule as ASR owners (silver.owner_name_withheld). Decided by DHK on 2026-12-06.
+    """
+    return (f"(nullif(upper(trim({col})), '') is null "
+            f"or upper(trim({col})) = '{INDIVIDUAL_APPLICANT}')")
+
 LICENCE = scd2.SCD2Spec(
     name="uls_licence",
     key=("unique_system_identifier",),
@@ -147,7 +156,7 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                    f"{ASR_NUMBER} as asr_registration_number, "
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql})")
         if rt == "EN":
-            sql = (f"select * replace (case when applicant_type_code = '{INDIVIDUAL_APPLICANT}' then null "
+            sql = (f"select * replace (case when {licensee_name_withheld()} then null "
                    f"else entity_name end as entity_name) from ({sql}) "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
         out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
