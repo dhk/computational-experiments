@@ -62,7 +62,7 @@ uv run fccasr views                             # print the Data Studio view DDL
 
 ### Publishing
 
-The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fccasr.dhk.io](https://fccasr.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
+The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fcc-wireless.dhk.io](https://fcc-wireless.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
 
 ```
 uv run fccasr publish             # render with real data, build data/pages/, check GitHub's size limits, print the push
@@ -71,7 +71,7 @@ uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single com
 
 `publish` refuses synthetic data and any file over GitHub's 100 MB limit. Each publish replaces `gh-pages` with one fresh commit, so map data never accumulates in history.
 
-One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
+One-time setup, in this order so the certificate can be issued: add a DNS record `fcc-wireless CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fcc-wireless.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)). The map was at `fccasr.dhk.io` until December 2026, before it was shared; that address has no redirect, and its DNS record should be removed once the new one serves, so the name can't be claimed by another Pages site.
 
 `render` writes `data/site/`: `index.html`, `towers.json`, a US states outline, and the licence data as `beams/index.json` (per-structure antenna and path counts) plus one file per 1° tile under `beams/t/`. Zoomed out, the page draws structure counts per area; from zoom 7 it draws each structure, and from zoom 8 it fetches only the tiles in view and draws their beams and microwave paths. Licences whose location cites no ASR structure (rooftops, short poles: most of them) are grouped by filed position into licence sites under `beams/s/`; the page draws them as a layer of their own, off by default, counted per area zoomed out and as rings with their beams from zoom 8. The structure filters do not apply to them, since the licence records hold no owner, type or height for the structure. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
 

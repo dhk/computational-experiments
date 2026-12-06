@@ -128,9 +128,9 @@ def test_write_site_canonical_and_no_build_line(tmp_path, gold):
     site.write_site(tmp_path / "a", towers, data.empty_beams())
     plain = (tmp_path / "a" / "index.html").read_text()
     assert "<!--canonical-->" not in plain and 'rel="canonical"' not in plain
-    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fccasr.dhk.io/")
+    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fcc-wireless.dhk.io/")
     page = (tmp_path / "b" / "index.html").read_text()
-    assert '<link rel="canonical" href="https://fccasr.dhk.io/">' in page
+    assert '<link rel="canonical" href="https://fcc-wireless.dhk.io/">' in page
     assert "generated_at" not in page and "m.source" not in page  # the build line is gone
     assert "https://www.dhk.io/" in page  # footer back to dhk.io
 
@@ -141,10 +141,10 @@ def test_publish_builds_pages_and_pushes_one_commit(tmp_path, gold):
     from fccasr.render import publish
     towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
     site.write_site(tmp_path / "site", towers, data.empty_beams())
-    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fccasr.dhk.io")
+    files = publish.build_pages(tmp_path / "site", tmp_path / "pages", "fcc-wireless.dhk.io")
     names = {n for n, _ in files}
     assert {"index.html", "towers.json", "CNAME", ".nojekyll"} <= names
-    assert (tmp_path / "pages" / "CNAME").read_text() == "fccasr.dhk.io\n"
+    assert (tmp_path / "pages" / "CNAME").read_text() == "fcc-wireless.dhk.io\n"
     assert publish.check_sizes(files) == ([], [])
     assert publish.check_sizes([("big.json", 101 * 1024 * 1024)])[0]
 

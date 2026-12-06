@@ -85,8 +85,8 @@ def main(argv=None) -> None:
     pb.add_argument("--source", choices=("parquet", "bigquery"), default="parquet")
     pb.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     pb.add_argument("--dataset", default=bigquery.GOLD_DATASET)
-    pb.add_argument("--domain", default="fccasr.dhk.io",
-                    help="custom domain for the Pages site, written to CNAME (default fccasr.dhk.io); '' for none")
+    pb.add_argument("--domain", default="fcc-wireless.dhk.io",
+                    help="custom domain for the Pages site, written to CNAME (default fcc-wireless.dhk.io); '' for none")
     pb.add_argument("--execute", action="store_true", help="push to gh-pages; without it, build and print only")
 
     vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
