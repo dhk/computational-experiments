@@ -5,7 +5,7 @@ merged. Each block is meant to be pasted whole into a terminal. Each block start
 by setting `D` and changing to the experiment folder, so it works on its own too.
 
 **`STOP`** marks a step that needs DHK's yes before it runs: every `--execute`, the
-Hugging Face upload and the tag move. Everything before a STOP only reads, builds
+Hugging Face upload, the tag move and the legacy delete. Everything before a STOP only reads, builds
 locally or prints what it would do.
 
 **`PLACEHOLDER`** marks a step that a still-open PR adds. When that PR merges, its
@@ -23,7 +23,7 @@ These must be merged into `main` first (state when this was written):
 | #62 | decoded azimuth columns | PR 75, merged (14ca175) |
 | #63 | guard the BigQuery map views | PR 77, open (2b8d1e6) |
 | #65, #67 | Hugging Face stager and card on main | PR 76, draft |
-| #60, #68 | clear partition expiry on `fcc_wireless*`; mark `fcc_asr*` superseded | PR 78, open (5fcd34c) |
+| #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, open (5fcd34c) |
 | #61, #69 | null out-of-range ULS coordinates; anomaly flags | PR 79, open (4d414ac) |
 | #66 | release manifest and parity gate | not yet open |
 | #64 | contact-shaped strings: blank confirmed fields, after the private review in step 4 | not yet open |
@@ -120,15 +120,17 @@ blanked before launch. That is #64's blanking PR, then this runbook from step 1.
 **PLACEHOLDER (#66):** the release manifest is written here, from the rebuilt files,
 once #66 lands.
 
-## 5. BigQuery: clear expirations and mark the legacy datasets (PR 78)
+## 5. BigQuery: clear expirations and check the legacy datasets are private (PR 78)
 
 This has to run **before** any BigQuery load. After PR 78, `bq-load --execute` and
 `publish-uls.sh --execute` end with `retention --check`. A load run first would
 finish and then fail at that check.
 
 Dry run. It lists every table, partition and dataset-default expiration on the three
-`fcc_wireless*` datasets and prints the `ALTER`s that clear them. Then it prints the
-description updates that mark `fcc_asr*` superseded, and reads their access lists:
+`fcc_wireless*` datasets and prints the `ALTER`s that clear them. `legacy` (dry run
+only) reads the `fcc_asr*` access lists and exits 1 if any is still public. Its
+`--execute`, which only writes a "SUPERSEDED" description, is left out: step 13
+deletes those datasets.
 
 ```bash
 export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
@@ -137,17 +139,16 @@ uv run fccasr --data "$D" retention
 uv run fccasr --data "$D" legacy
 ```
 
+Public read was removed from `fcc_asr` and `fcc_asr_silver` at 21:16Z, so `legacy`
+should pass.
+
 **STOP: needs DHK's yes.** This clears the expirations, then reads again and fails
-if any is left. It sets a "SUPERSEDED, do not use" description on `fcc_asr`,
-`fcc_asr_silver` and `fcc_asr_bronze`. It changes no data and no access, and deletes
-nothing. `legacy` exits 1 if any old dataset is still publicly readable. Public read
-was removed from `fcc_asr` and `fcc_asr_silver` at 21:16Z, so it should pass.
+if any is left. It changes no rows.
 
 ```bash
 export D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 cd /home/dhk/src/ce-publish/experiments/001-spatial-density
-uv run fccasr --data "$D" retention --execute \
-&& uv run fccasr --data "$D" legacy --execute
+uv run fccasr --data "$D" retention --execute
 ```
 
 Then check the 2026-11-29 partitions are still there. This only reads:
@@ -348,10 +349,94 @@ Every table should say `ok`, and `private: True`.
 **PLACEHOLDER (#66):** once the parity gate lands, it replaces this step and step 7's
 check, and gates the publish and upload steps.
 
+## 13. Delete the legacy `fcc_asr*` datasets
+
+DHK said yes to this on 2026-12-06 at 22:13Z. Run it only after step 12 says every
+table is `ok`.
+
+**Can it be undone?** Yes, for a limited time. Google says
+[you can restore a deleted dataset](https://docs.cloud.google.com/bigquery/docs/restore-deleted-datasets)
+"within your time travel window" with `UNDROP SCHEMA`. That window
+[is seven days by default](https://docs.cloud.google.com/bigquery/docs/time-travel)
+and can be set between two and seven. After the window there are seven more days
+of fail-safe, but only Cloud Customer Care can open that. After those, the data is
+gone. Three catches, from the same pages:
+- Only the most recent dataset with a given ID can be restored. Creating a new
+  `fcc_asr` would make the old one unrecoverable.
+- Authorized views and routines need re-authorizing after a restore.
+- A restored dataset can't be deleted again for seven days.
+
+To restore one within the window:
+
+```bash
+bq --project_id=computational-experiments query --use_legacy_sql=false \
+  "UNDROP SCHEMA fcc_asr OPTIONS (location = 'US')"
+```
+
+### Pre-check (read-only)
+
+1. Each old dataset's time travel window. A result of `default` means 168 hours
+   (seven days).
+2. Every table and view in the old datasets, with row counts, beside its
+   counterpart in the new dataset. Row counts are expected to differ, because the
+   new datasets were just reloaded with the launch fixes. What matters is that no
+   row says `MISSING IN NEW`.
+3. Any view outside the old datasets whose SQL mentions `fcc_asr`. This should
+   return no rows.
+
+```bash
+for ds in fcc_asr fcc_asr_silver fcc_asr_bronze; do
+  echo "$ds time travel hours: $(bq --format=json show computational-experiments:$ds | jq -r '.maxTimeTravelHours // "default"')"
+done
+
+bq --project_id=computational-experiments query --use_legacy_sql=false --format=pretty --max_rows=1000 '
+with old as (
+  select "fcc_asr" as old_ds, "fcc_wireless" as new_ds, table_id, type, row_count
+    from `computational-experiments.fcc_asr.__TABLES__`
+  union all select "fcc_asr_silver", "fcc_wireless_silver", table_id, type, row_count
+    from `computational-experiments.fcc_asr_silver.__TABLES__`
+  union all select "fcc_asr_bronze", "fcc_wireless_bronze", table_id, type, row_count
+    from `computational-experiments.fcc_asr_bronze.__TABLES__`),
+new as (
+  select "fcc_wireless" as ds, table_id, row_count from `computational-experiments.fcc_wireless.__TABLES__`
+  union all select "fcc_wireless_silver", table_id, row_count from `computational-experiments.fcc_wireless_silver.__TABLES__`
+  union all select "fcc_wireless_bronze", table_id, row_count from `computational-experiments.fcc_wireless_bronze.__TABLES__`)
+select o.old_ds, o.table_id, if(o.type = 2, "view", "table") as kind,
+       o.row_count as old_rows, n.row_count as new_rows,
+       if(n.table_id is null, "MISSING IN NEW", "ok") as status
+from old o left join new n on n.ds = o.new_ds and n.table_id = o.table_id
+order by status, o.old_ds, o.table_id'
+
+bq --project_id=computational-experiments query --use_legacy_sql=false --format=pretty '
+select table_schema, table_name
+from `computational-experiments.region-us.INFORMATION_SCHEMA.VIEWS`
+where table_schema not like "fcc_asr%" and view_definition like "%fcc_asr%"'
+```
+
+`__TABLES__` shows `row_count` 0 for views, so read `kind` beside it. The last query
+covers every dataset in the project's US region. It can't see a Looker Studio report
+or a saved query that names `fcc_asr` directly. If any exists, it breaks when the
+datasets go.
+
+### Delete
+
+**STOP: needs DHK's yes,** and every row in the pre-check `ok`. This deletes the three
+old datasets and every table and view in them. It can be undone only as described
+above.
+
+```bash
+bq rm -r -f -d computational-experiments:fcc_asr
+bq rm -r -f -d computational-experiments:fcc_asr_silver
+bq rm -r -f -d computational-experiments:fcc_asr_bronze
+bq ls --project_id=computational-experiments
+```
+
+The last line should list `fcc_wireless`, `fcc_wireless_silver` and
+`fcc_wireless_bronze`, and no `fcc_asr*`.
+
 ## Not in this runbook
 
-These are separate yeses: making the Hugging Face repo public, deleting the legacy
-`fcc_asr*` datasets, and #70 (Hub viewer, Croissant, and a query from a second
+These are separate yeses: making the Hugging Face repo public, and #70 (Hub viewer, Croissant, and a query from a second
 identity, right after going public).
 
 To see what ran: `/home/dhk/src/ce-publish/scripts/ce-run --tail 20`.
