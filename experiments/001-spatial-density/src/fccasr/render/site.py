@@ -20,7 +20,7 @@ TILE_DEG = 1  # beams are split into TILE_DEG x TILE_DEG degree tiles, keyed by 
 OVERVIEW_DEG = 0.5  # cell size of overview.json, the counts the page draws before towers.json arrives
 # The statuses the page shows by default; the overview counts only these, so it matches the first view.
 DEFAULT_STATUSES = ("Constructed", "Granted")
-HF_GOLD = "dhk/fcc-wireless-gold"  # planned Hugging Face copy of gold; not uploaded yet
+HF_REPO = "davehk/fcc-wireless-towers-and-links"  # planned Hugging Face copy of gold; not uploaded yet
 
 
 def _bq_console(dataset: str) -> str:
@@ -35,7 +35,7 @@ DATASET_POINTERS = (
      "url": _bq_console(DATASETS["gold"]), "status": "public"},
     {"kind": "BigQuery", "label": "Silver: cleaned history, one row per version",
      "id": f"{DEFAULT_PROJECT}.{DATASETS['silver']}", "url": _bq_console(DATASETS["silver"]), "status": "public"},
-    {"kind": "Hugging Face", "label": "Gold as Parquet files", "id": HF_GOLD, "url": None, "status": "pending"},
+    {"kind": "Hugging Face", "label": "Towers and links as Parquet files", "id": HF_REPO, "url": None, "status": "pending"},
 )
 EXAMPLE_SQL = (f"select structure_type_label, count(*) as structures\n"
                f"from `{DEFAULT_PROJECT}.{DATASETS['gold']}.v_tower_map`\n"

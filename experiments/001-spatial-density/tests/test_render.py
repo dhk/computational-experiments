@@ -255,6 +255,8 @@ def test_overview_counts_default_statuses_and_lists_public_datasets():
     ids = {d["id"]: d for d in ov["meta"]["datasets"]}
     assert ids["computational-experiments.fcc_wireless"]["status"] == "public"
     assert ids["computational-experiments.fcc_wireless_silver"]["status"] == "public"
-    assert ids["dhk/fcc-wireless-gold"]["status"] == "pending" and ids["dhk/fcc-wireless-gold"]["url"] is None
+    hf = ids[site.HF_REPO]
+    assert site.HF_REPO == "davehk/fcc-wireless-towers-and-links"
+    assert hf["status"] == "pending" and hf["url"] is None
     assert not any("bronze" in d["id"] or "bronze" in (d["url"] or "") for d in ov["meta"]["datasets"])
     assert "fcc_wireless.v_tower_map" in ov["meta"]["example_sql"]
