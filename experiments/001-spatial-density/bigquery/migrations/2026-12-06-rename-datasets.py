@@ -18,6 +18,10 @@ The old datasets are only read, never changed or deleted. Run from the experimen
 
 Create the new datasets first with ``fccasr datasets --create --execute``. Do not run
 ``fccasr ddl --apply`` on them before copying: the copy brings the tables.
+
+A copy also brings each table's partition expiration, and the old datasets had a 60-day
+one (issue #60). After any copy, run ``uv run fccasr retention --execute``; ``--check``
+here reports a copied table that still expires.
 """
 
 from __future__ import annotations
@@ -100,7 +104,19 @@ def compare(old_meta: dict, new_meta: dict | None) -> str | None:
     described = lambda m: sum(1 for f in (m.get("schema") or {}).get("fields", []) if f.get("description"))
     if described(old_meta) != described(new_meta):
         problems.append(f"described columns {described(old_meta)} vs {described(new_meta)}")
+    if expires := expiry(new_meta):
+        problems.append(f"new table expires ({expires}): run `fccasr retention --execute`")
     return "; ".join(problems) or None
+
+
+def expiry(meta: dict) -> str | None:
+    """The partition or table expiration a ``bq show`` result carries, if any."""
+    found = []
+    if ms := (meta.get("timePartitioning") or {}).get("expirationMs"):
+        found.append(f"partitions after {int(ms) // 86_400_000} days")
+    if meta.get("expirationTime"):
+        found.append("table expiration set")
+    return ", ".join(found) or None
 
 
 def check(project: str) -> int:
