@@ -52,10 +52,25 @@ This is a public interest dataset, and publishing people's names in bulk without
 
 Contact details (addresses, phone numbers, email addresses, personal name parts) are not in this dataset at all.
 
+## Antenna azimuth
+
+`uls_fact_antenna_snapshot.azimuth` is exactly what the licensee filed. The FCC uses two codes in that field: FCC Form 601 Schedule I (Supplementary Schedule 2, item 15) says "For omnidirectional antennas, enter '360'" and, for a directional antenna without a fixed azimuth, "enter 999". Two derived columns sit beside it:
+
+| `azimuth_code` | Filed `azimuth` | `azimuth_deg` |
+|---|---|---|
+| `directional` | 0 to under 360 | the same value |
+| `directional` | 360, with a beamwidth above 0 and below 360 | 0 (due north) |
+| `omnidirectional` | 360, with a beamwidth of 360, none, or outside that range | null |
+| `no_fixed_azimuth` | 999 | null |
+| `invalid` | any other value | null |
+| `missing` | none | null |
+
+Use `azimuth_deg` for direction and `azimuth_code` to filter. The map and the BigQuery wedge view draw only `directional` antennas. `uls_fact_microwave_path.bearing_deg` is computed from the two endpoints, rounded to 0.1 degree, and runs from 0 to under 360.
+
 ## Known gaps
 
 - About half of ASR owner rows have no entity type, so their names are withheld. Whether many of them are businesses filed without a type is being checked in [issue 45](https://github.com/dhk/computational-experiments/issues/45).
-- Antenna beams are nominal: azimuth and beamwidth as filed, not measured coverage.
+- Antenna beams are nominal: azimuth and beamwidth as filed, decoded as above, not measured coverage.
 - Coordinates are as filed, NAD83. Some licence locations cite no registered structure, and `uls_bridge_structure_location.match_quality` says how each one was matched.
 - These are the analysis tables (the "gold" layer in BigQuery). The typed source records and full histories may follow; the raw FCC files and the private bronze layer, which hold contact details, are not published.
 
