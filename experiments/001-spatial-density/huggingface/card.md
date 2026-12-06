@@ -1,6 +1,6 @@
 ---
 license: cc-by-4.0
-pretty_name: "FCC Public Data: towers and microwave links (gold)"
+pretty_name: "FCC Public Data: towers and microwave links"
 language:
 - en
 tags:
@@ -16,7 +16,7 @@ configs:
 {{configs}}
 ---
 
-# FCC Public Data: towers and microwave links (gold)
+# FCC Public Data: towers and microwave links
 
 A star schema of every registered antenna structure in the United States, its owner and status history, and the licensed antennas and microwave paths on those structures. It is built from two public FCC sources, typed and joined, with history kept as slowly changing dimensions.
 
@@ -46,7 +46,7 @@ Every column is described in the data dictionaries: [ASR](https://github.com/dhk
 Names are withheld where the filer may be a person:
 
 - **ASR owners:** `dim_owner.entity_name` is null where the owner's entity type is Individual or not given.
-- **ULS licensees:** `uls_dim_licence.licensee_name` is null where the applicant type is Individual.
+- **ULS licensees:** `uls_dim_licence.licensee_name` is null where the applicant type is Individual or not given.
 
 This is a public interest dataset, and publishing people's names in bulk without a real assessment does not serve that interest. Anyone who needs the name can follow the record link to the FCC's own public record: `dim_structure.asr_record_url` for a structure and `uls_dim_licence.uls_record_url` for a licence.
 
@@ -57,7 +57,7 @@ Contact details (addresses, phone numbers, email addresses, personal name parts)
 - About half of ASR owner rows have no entity type, so their names are withheld. Whether many of them are businesses filed without a type is being checked in [issue 45](https://github.com/dhk/computational-experiments/issues/45).
 - Antenna beams are nominal: azimuth and beamwidth as filed, not measured coverage.
 - Coordinates are as filed, NAD83. Some licence locations cite no registered structure, and `uls_bridge_structure_location.match_quality` says how each one was matched.
-- Only gold is published here. A silver layer (typed source records and full histories) may follow; the raw FCC files and the private bronze layer, which hold contact details, are not published.
+- These are the analysis tables (the "gold" layer in BigQuery). The typed source records and full histories may follow; the raw FCC files and the private bronze layer, which hold contact details, are not published.
 
 ## Use
 

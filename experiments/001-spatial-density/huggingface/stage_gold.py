@@ -9,7 +9,7 @@ row counts read from the files. It uploads nothing.
 It refuses to stage, and says why, if gold could expose a person:
 * a column that holds contact details or personal name parts;
 * an owner name where the owner's entity type is Individual or not given;
-* a licensee name where the licensee's applicant type is Individual.
+* a licensee name where the licensee's applicant type is Individual or not given.
 """
 from __future__ import annotations
 
@@ -45,17 +45,11 @@ def privacy_problems(files: dict[str, Path]) -> list[str]:
         problems.append(f"dim_owner shows {n} names of owners whose entity type is Individual or not given")
     [(n,)] = con.sql(f"""select count(*) from read_parquet('{files["uls_dim_licence"]}')
                          where licensee_name is not null
-                           and upper(trim(licensee_applicant_type_code)) = 'I'""").fetchall()
+                           and (nullif(upper(trim(licensee_applicant_type_code)), '') is null
+                                or upper(trim(licensee_applicant_type_code)) = 'I')""").fetchall()
     if n:
-        problems.append(f"uls_dim_licence shows {n} names of individual licensees")
+        problems.append(f"uls_dim_licence shows {n} names of licensees whose applicant type is Individual or not given")
     return problems
-
-
-def uls_names_without_type(path: Path) -> int:
-    """Licensee names kept where the applicant type is missing (the ASR rule withholds those)."""
-    [(n,)] = duckdb.sql(f"""select count(*) from read_parquet('{path}') where licensee_name is not null
-                            and nullif(trim(licensee_applicant_type_code), '') is null""").fetchall()
-    return n
 
 
 def main() -> int:
@@ -96,7 +90,7 @@ def main() -> int:
 
     print(f"staged {len(rows)} tables, {total:,} rows, in {a.out}")
     print(f"ASR snapshot {asr_snap}, ULS snapshot {uls_snap}")
-    print(f"licensee names kept with no applicant type: {uls_names_without_type(files['uls_dim_licence']):,}")
+    print("names left: 0 (no owner or licensee name where the type is Individual or not given)")
     return 0
 
 
