@@ -21,7 +21,7 @@ As delivered, every field as text: FCC ULS AN licence records from every family 
 | `receive_zone_code` | STRING | As delivered, text. Receive zone code |
 | `antenna_type_code` | STRING | As delivered, text. Antenna type code, as filed (for example transmit or receive). |
 | `height_to_tip` | STRING | As delivered, text. Height of the antenna's tip above ground |
-| `height_to_center_raat` | STRING | As delivered, text. Height of the antenna's centre of radiation above ground |
+| `height_to_center_raat` | STRING | As delivered, text. Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. |
 | `antenna_make` | STRING | As delivered, text. Antenna manufacturer |
 | `antenna_model` | STRING | As delivered, text. Antenna model |
 | `tilt` | STRING | As delivered, text. Antenna tilt in degrees |
@@ -369,7 +369,7 @@ Typed: FCC ULS AN licence records from every family file, per snapshot (https://
 | `receive_zone_code` | STRING | Receive zone code |
 | `antenna_type_code` | STRING | Antenna type code, as filed (for example transmit or receive). |
 | `height_to_tip` | NUMERIC | Height of the antenna's tip above ground |
-| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation above ground |
+| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. |
 | `antenna_make` | STRING | Antenna manufacturer |
 | `antenna_model` | STRING | Antenna model |
 | `tilt` | NUMERIC | Antenna tilt in degrees |
@@ -417,7 +417,7 @@ ULS antenna history, SCD Type 2: azimuth, beamwidth, gain, tilt and heights.
 | `gain` | NUMERIC | Antenna gain |
 | `tilt` | NUMERIC | Antenna tilt in degrees |
 | `height_to_tip` | NUMERIC | Height of the antenna's tip above ground |
-| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation above ground |
+| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. |
 | `polarization_code` | STRING | Polarisation code |
 | `maximum_erp` | NUMERIC | Maximum effective radiated power for the antenna, as filed (watts). |
 | `path_number` | INT64 | Number of the microwave path within the licence. |
@@ -871,8 +871,8 @@ One row per licensed antenna per snapshot: pointing, gain, height, frequency ran
 | `tilt` | NUMERIC | Antenna tilt in degrees |
 | `gain` | NUMERIC | Antenna gain |
 | `height_to_tip` | NUMERIC | Height of the antenna's tip above ground, in metres, as filed. See height_suspect. |
-| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation, in metres, as filed. See height_suspect. |
-| `height_suspect` | BOOL | True when height_to_tip or height_to_center_raat is negative or above 1,000 m; false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres (FCC Form 601 asks for metric values). The 1,000 m band is provisional: a check, not a verdict. |
+| `height_to_center_raat` | NUMERIC | Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. See height_suspect. |
+| `height_suspect` | BOOL | True when height_to_tip (above ground) is negative or above 1,000 m, or height_to_center_raat (above average terrain) is below -1,000 m or above 6,194 m, the FCC's own filing range for that field in most services (ULS error code 4560); false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres. A check, not a verdict: the tip band is provisional and some services accept a centre down to -6,194 m. |
 | `polarization_code` | STRING | Polarisation code |
 | `path_number` | INT64 | Number of the microwave path within the licence. |
 | `frequency_min_mhz` | NUMERIC | Lowest assigned frequency on the antenna |

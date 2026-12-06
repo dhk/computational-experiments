@@ -151,7 +151,7 @@ record_types:
     receive_zone_code: {description: Receive zone code, as filed.}
     antenna_type_code: {description: "Antenna type code, as filed (for example transmit or receive)."}
     height_to_tip: {description: Height of the antenna's tip above ground, in metres, as filed.}
-    height_to_center_raat: {description: Height of the antenna's centre of radiation above ground, in metres, as filed.}
+    height_to_center_raat: {description: "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT."}
     antenna_make: {description: Antenna manufacturer, as filed.}
     antenna_model: {description: Antenna model, as filed.}
     tilt: {description: Antenna tilt in degrees, as filed.}
@@ -262,8 +262,8 @@ tables:
     frequency_count: {description: Number of frequency records on the antenna.}
     frequency_range_valid: {description: "False when frequency_min_mhz or frequency_max_mhz is zero, negative or missing, or the minimum is above the maximum; true otherwise; null when no frequency was filed. The frequencies stay as filed. Zero is most likely not entered, but no FCC source documents it as a code."}
     height_to_tip: {description: "Height of the antenna's tip above ground, in metres, as filed. See height_suspect."}
-    height_to_center_raat: {description: "Height of the antenna's centre of radiation, in metres, as filed. See height_suspect."}
-    height_suspect: {description: "True when height_to_tip or height_to_center_raat is negative or above 1,000 m; false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres (FCC Form 601 asks for metric values). The 1,000 m band is provisional: a check, not a verdict."}
+    height_to_center_raat: {description: "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. See height_suspect."}
+    height_suspect: {description: "True when height_to_tip (above ground) is negative or above 1,000 m, or height_to_center_raat (above average terrain) is below -1,000 m or above 6,194 m, the FCC's own filing range for that field in most services (ULS error code 4560); false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres. A check, not a verdict: the tip band is provisional and some services accept a centre down to -6,194 m."}
     max_erp_w: {description: "Highest effective radiated power filed for the antenna or its frequencies, in watts."}
     max_eirp_dbm: {description: Highest EIRP filed for the antenna's frequencies, as filed.}
     azimuth: {description: "Azimuth exactly as filed, in degrees clockwise from true north. FCC Form 601 Schedule I uses codes here: 360 for an omnidirectional antenna and 999 for a directional antenna without a fixed azimuth. Use azimuth_deg and azimuth_code for analysis."}

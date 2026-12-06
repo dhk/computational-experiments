@@ -371,8 +371,10 @@ def test_frequency_range_valid(lo, hi, valid):
 
 
 @pytest.mark.parametrize("tip, raat, suspect", [
-    (61.0, 50.0, False), (1000.0, None, False), (None, 0.0, False), (-0.1, 50.0, True),
-    (61.0, 1000.1, True), (None, -5.0, True), (None, None, None),
+    (61.0, 50.0, False), (1000.0, None, False), (None, 0.0, False), (-0.1, 50.0, True), (1000.1, None, True),
+    # The centre is above average terrain: a valley site is negative and a mountain site high.
+    (61.0, -5.0, False), (61.0, 1500.0, False), (None, -1000.0, False), (None, 6194.0, False),
+    (None, -1000.1, True), (61.0, 6194.1, True), (None, None, None),
 ])
 def test_height_suspect(tip, raat, suspect):
     from fccasr.uls.gold import height_suspect_sql
@@ -413,7 +415,7 @@ def _families_with_anomalies(snap):
                 sample.lo(*D, 2, (95, 0, 0.0), (97, 0, 0.0), asr="1000002"),   # latitude out of range
                 sample.lo(*D, 3, (39, 0, 0.0), (190, 0, 0.0))]                 # longitude out of range
     m["AN"] += [sample.an(*D, 1, 1, "90.0", "2.0", "38.0", height_to_tip="-5.0"),
-                sample.an(*D, 2, 1, "270.0", "2.0", "38.0").replace("|50.0|", "|1500.0|"),
+                sample.an(*D, 2, 1, "270.0", "2.0", "38.0").replace("|50.0|", "|7000.0|"),
                 sample.an(*D, 3, 1, "0.0", "2.0", "38.0")]
     m["FR"] += [sample.fr(*D, 1, 1, "0.00000000"),
                 sample.fr(*D, 2, 1, "6000.00000000", frequency_upper_band="5000.00000000"),
@@ -499,7 +501,7 @@ def test_antenna_flags_keep_the_filed_values(odd):
     one, two, three = rows
     assert one[1] == "valid" and float(one[2]) == -5.0 and one[4] is True
     assert float(one[5]) == 0 and one[7] is False
-    assert two[1] == "invalid_source" and float(two[3]) == 1500.0 and two[4] is True
+    assert two[1] == "invalid_source" and float(two[3]) == 7000.0 and two[4] is True
     assert (float(two[5]), float(two[6]), two[7]) == (6000.0, 5000.0, False)
     assert three[4] is False and three[7] is True
     [(no_freq,)] = odd(f"select frequency_range_valid from '$gold/uls_fact_antenna_snapshot.parquet' "

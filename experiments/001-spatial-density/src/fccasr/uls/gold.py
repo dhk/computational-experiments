@@ -76,12 +76,23 @@ def azimuth_deg_sql(az: str = "azimuth", bw: str = "beamwidth") -> str:
 # the filed values stay as they are and a flag says "check this row".
 # Frequencies: a range is not usable when either end is zero or negative (most
 # likely "not entered", though no FCC source says so) or the minimum is above the
-# maximum. Heights: Form 601 asks for metres; a negative height or one above
-# HEIGHT_SUSPECT_MAX_M is suspect. The band is provisional. Licence dates: a grant
-# later than the snapshot that first showed it, or an expiry or cancellation before
-# the grant. Cancellation during processing can make the last two legitimate.
-HEIGHT_SUSPECT_MAX_M = 1000
-HEIGHT_COLUMNS = ("height_to_tip", "height_to_center_raat")
+# maximum. Heights are in metres (Form 601 asks for metric values), each checked
+# against its own reference, so the bands differ:
+# * height_to_tip is above ground level (AGL). Negative or above 1,000 m is suspect
+#   (DHK's provisional band, issue #69).
+# * height_to_center_raat is the radiation centre above average terrain (AAT), not
+#   above ground: the FCC's ULS electronic-filing error list names the field
+#   "Height of center of radiation AAT" and, separately, "Height to tip of antenna
+#   AGL" (codes 4555, 4560: https://www.fcc.gov/sites/default/files/ebf_error_codes_20201001.pdf).
+#   Above average terrain a value can be negative (a valley site) or well above
+#   1,000 m (a mountain site), so the band is the FCC's own filing check for most
+#   services, -1,000 to +6,194 m (code 4560). Some services accept down to -6,194
+#   (code 4605), so this is still a check, not a verdict.
+# Licence dates: a grant later than the snapshot that first showed it, or an expiry
+# or cancellation before the grant. Cancellation during processing can make the
+# last two legitimate.
+HEIGHT_BANDS_M = {"height_to_tip": (0, 1000), "height_to_center_raat": (-1000, 6194)}
+HEIGHT_COLUMNS = tuple(HEIGHT_BANDS_M)
 
 
 def frequency_range_valid_sql(lo: str = "frequency_min_mhz", hi: str = "frequency_max_mhz") -> str:
@@ -91,10 +102,11 @@ def frequency_range_valid_sql(lo: str = "frequency_min_mhz", hi: str = "frequenc
             f"else true end")
 
 
-def height_suspect_sql(cols=HEIGHT_COLUMNS) -> str:
-    """True when any filed height is negative or above the band; null when none was filed."""
-    bad = " or ".join(f"{c} < 0 or {c} > {HEIGHT_SUSPECT_MAX_M}" for c in cols)
-    none = " and ".join(f"{c} is null" for c in cols)
+def height_suspect_sql(t: str = "") -> str:
+    """True when any filed height is outside its band (HEIGHT_BANDS_M); null when none was filed.
+    ``t`` is an optional table alias such as ``s.``."""
+    bad = " or ".join(f"{t}{c} < {lo} or {t}{c} > {hi}" for c, (lo, hi) in HEIGHT_BANDS_M.items())
+    none = " and ".join(f"{t}{c} is null" for c in HEIGHT_BANDS_M)
     return f"case when {none} then null when {bad} then true else false end"
 
 
@@ -275,7 +287,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                coalesce(s._coordinate_status, 'missing') as coordinate_status,
                s.antenna_type_code, s.azimuth, {azimuth_code_sql('s.azimuth', 's.beamwidth')} as azimuth_code,
                {azimuth_deg_sql('s.azimuth', 's.beamwidth')} as azimuth_deg, s.beamwidth, s.tilt, s.gain, s.height_to_tip,
-               s.height_to_center_raat, {height_suspect_sql(tuple('s.' + c for c in HEIGHT_COLUMNS))} as height_suspect,
+               s.height_to_center_raat, {height_suspect_sql('s.')} as height_suspect,
                s.polarization_code, s.path_number,
                s.frequency_min_mhz, s.frequency_max_mhz,
                {frequency_range_valid_sql('s.frequency_min_mhz', 's.frequency_max_mhz')} as frequency_range_valid,

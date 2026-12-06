@@ -33,7 +33,8 @@ q(f"""select 'antenna' t, frequency_range_valid, height_suspect, count(*) n
 q(f"""select count(*) filter (where frequency_min_mhz = 0) zero_min, count(*) filter (where frequency_max_mhz = 0) zero_max,
              count(*) filter (where frequency_min_mhz > frequency_max_mhz) min_above_max,
              count(*) filter (where height_to_tip < 0 or height_to_tip > 1000) tip_out,
-             count(*) filter (where height_to_center_raat < 0 or height_to_center_raat > 1000) raat_out
+             count(*) filter (where height_to_center_raat < 0 or height_to_center_raat > 1000) raat_outside_0_1000,
+             count(*) filter (where height_to_center_raat < -1000 or height_to_center_raat > 6194) raat_flagged
       from read_parquet('{G}/uls_fact_antenna_snapshot.parquet') where snapshot_date = '{snap}'""")
 q(f"""select licence_dates_inconsistent, count(*) n, count(*) filter (where is_current) current_versions
       from read_parquet('{G}/uls_dim_licence.parquet') group by all order by 1""")
@@ -41,6 +42,6 @@ q(f"""select count(*) filter (where grant_date > valid_from) grant_after_snapsho
              count(*) filter (where expired_date < grant_date) expired_before_grant,
              count(*) filter (where cancellation_date < grant_date) cancelled_before_grant
       from read_parquet('{G}/uls_dim_licence.parquet') where is_current""")
-for c in ("height_to_tip", "height_to_center_raat"):
+for c, lo, hi in (("height_to_tip", 0, 1000), ("height_to_center_raat", -1000, 6194)):
     q(f"""select {c}, count(*) n from read_parquet('{G}/uls_fact_antenna_snapshot.parquet')
-          where snapshot_date = '{snap}' and ({c} < 0 or {c} > 1000) group by 1 order by 2 desc limit 10""")
+          where snapshot_date = '{snap}' and ({c} < {lo} or {c} > {hi}) group by 1 order by 2 desc limit 10""")
