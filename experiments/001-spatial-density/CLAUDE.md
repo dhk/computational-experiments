@@ -57,6 +57,14 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
   `fccasr uls-ddl`.
 
+## Weekly Cloud Run job (draft, docs/design/001-cloud-run-pipeline.md)
+
+- `cloud/run-weekly.sh` runs the whole weekly release in the Cloud Run job `fcc-weekly`; state
+  lives in `gs://ce-fcc-data-backup/001/data/`. `cloud/setup.sh <step>` prints each GCP step and runs
+  it only with `--execute`, which is DHK's call every time.
+- One writer: lobster until go-live, the job after. After go-live, copy the bucket down before any
+  manual work on lobster. The map stays a manual `fccasr publish` on lobster.
+
 ## Rules for this data
 
 - Owner names are blanked wherever `dim_owner.entity_type` is Individual or NULL
