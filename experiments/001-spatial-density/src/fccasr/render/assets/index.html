@@ -480,7 +480,9 @@ function versionTag(v) {
 function versionRows(v) {
   if (!v || !v.data) return [];
   const d = v.data, rows = [], when = t => t ? esc(t.replace('T', ' ').replace(/\+00:00$|Z$/, ' UTC')) : 'not recorded';
-  const snapRow = (label, s) => s && rows.push([label, `<code>${esc(s.snapshot_date)}</code>, downloaded ${when(s.downloaded_at)}`]);
+  // #74: a missing download time is left out; the snapshot date still says how current the data is.
+  const snapRow = (label, s) => s && rows.push([label, `<code>${esc(s.snapshot_date)}</code>`
+    + (s.downloaded_at ? `, downloaded ${when(s.downloaded_at)}` : '')]);
   snapRow('ASR towers', d.asr);
   snapRow('ULS licences', d.uls);
   if (d.same_snapshot === false) rows.push(['Check', 'The ASR and ULS files are from different weeks, so some licences may not match their towers.']);
