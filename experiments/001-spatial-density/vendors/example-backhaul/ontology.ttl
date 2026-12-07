@@ -1,0 +1,14 @@
+# The example vendor's vocabulary, in Turtle, to show that any format is accepted.
+@prefix ex:   <https://github.com/dhk/computational-experiments/vendors/example-backhaul#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+ex:Hop a rdfs:Class ;
+    rdfs:label "Backhaul hop" ;
+    skos:definition "A licensed microwave path with a registered structure at both ends." ;
+    rdfs:seeAlso ex:backhaul_hops .
+
+ex:CrossingHop rdfs:subClassOf ex:Hop ;
+    skos:definition "A hop whose two structures are in different states." .
+
+ex:backhaul_hops rdfs:label "view backhaul_hops" .

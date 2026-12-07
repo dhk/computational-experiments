@@ -1,0 +1,20 @@
+# A worked example of a vendor folder. Copy it to vendors/<your-name>/ and change
+# everything below; the guide is vendors/README.md.
+name: example-backhaul
+title: Microwave backhaul hops between registered structures
+maintainer: dhk
+description: >-
+  Treats a licensed microwave path with a registered structure at both ends as a
+  backhaul hop, and gives agents a small vocabulary for talking about hops.
+stage: gold            # gold, or silver to also read the public silver tables
+licence: CC-BY-4.0     # licence of the documents in this folder
+documents:             # any files, any format; copied byte for byte
+  - context.md
+  - ontology.ttl
+views:                 # optional; each file holds one select over the public tables
+  - name: backhaul_hops
+    sql: views/backhaul_hops.sql
+    description: One row per microwave path in the latest ULS snapshot with a registered structure at both ends.
+  - name: backhaul_hops_by_state
+    sql: views/backhaul_hops_by_state.sql
+    description: Backhaul hops per state of the transmitting structure, with their average length and how many cross a state line.
