@@ -121,7 +121,8 @@ done
 log "row counts against the previous release ${PREV:+($PREV)}"
 uv run python checks/rowcount_guard.py "$REL/release-manifest.json" ${PREV:+"$PREV"} --max-change "$MAX_ROW_CHANGE"
 
-log "BigQuery: expirations, datasets, tables, loads, descriptions, views"
+BQ_BEFORE="$(date -u +%FT%TZ)"  # undo point for time travel (design note, "Undoing a bad week")
+log "BigQuery: expirations, datasets, tables, loads, descriptions, views; undo point $BQ_BEFORE"
 f retention
 f datasets $EXECUTE
 f ddl --apply $EXECUTE
@@ -147,8 +148,8 @@ pub uvx --from huggingface_hub hf repos tag create "$HF_REPO" "snapshot-$ASR" --
   --revision main -m "FCC ASR snapshot $ASR and ULS snapshot $ULS, weekly release"
 if [[ -n "$EXECUTE" ]]; then
   f parity "$ASR" --expect-public --execute --hf-revision "snapshot-$ASR"
-  printf '{"asr": "%s", "uls": "%s", "manifest_sha256": "%s", "published_at": "%s", "by": "fcc-weekly %s"}\n' \
-    "$ASR" "$ULS" "$(sha256sum "$REL/release-manifest.json" | cut -d' ' -f1)" "$(date -u +%FT%TZ)" \
+  printf '{"asr": "%s", "uls": "%s", "manifest_sha256": "%s", "bigquery_before": "%s", "published_at": "%s", "by": "fcc-weekly %s"}\n' \
+    "$ASR" "$ULS" "$(sha256sum "$REL/release-manifest.json" | cut -d' ' -f1)" "$BQ_BEFORE" "$(date -u +%FT%TZ)" \
     "$(git -C "$EXP" rev-parse --short HEAD 2>/dev/null || echo '?')" >"$REL/published.json"
   log "published release $ASR; the map is not republished here (lobster: fccasr publish)"
 else

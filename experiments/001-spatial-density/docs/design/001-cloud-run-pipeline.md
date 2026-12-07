@@ -54,9 +54,43 @@ his row-count check. An unattended job cannot ask, so the stops become checks th
   already allows a record type to be absent from a week's FCC files.
 - Parity gates each destination as it does by hand.
 
-**Decision for DHK:** whether the job publishes on its own once these pass, which this design
-assumes, or stops after the BigQuery bronze load and waits for him. The second keeps his check and
-loses most of the point of a schedule.
+**Decided 2026-12-07 (DHK):** the job publishes on its own once these pass. Nobody looks at a week
+before it goes public, so the checks above are the only stop, and a mistake they miss is undone
+after the fact, as the next section says.
+
+## Undoing a bad week
+
+What can be undone, and for how long:
+
+| Destination | How | How long |
+|---|---|---|
+| BigQuery | Time travel: read a table as it was before the load (`FOR SYSTEM_TIME AS OF`), copy that version out with `bq cp 'dataset.table@<epoch ms>'`, check it, then put it back | The dataset's time travel window: 7 days by default, settable from 2 to 7. After that, 7 more days of fail-safe, recoverable only through Google Cloud Customer Care |
+| Hugging Face | Every upload is a commit and the history is kept; `snapshot-<date>` tags mark each week. Undo with a new commit that puts back the previous tag's files, and delete the bad week's tag | No limit |
+| State bucket | Object versioning keeps each overwritten file | 30 days (the bucket's lifecycle rule) |
+
+Sources: [BigQuery time travel and fail-safe](https://docs.cloud.google.com/bigquery/docs/time-travel),
+[accessing historical data](https://docs.cloud.google.com/bigquery/docs/access-historical-data),
+[Hugging Face uploads](https://huggingface.co/docs/huggingface_hub/guides/upload).
+
+Limits, so this is not oversold:
+
+- **Exposure is not undone.** Anyone who queried or downloaded the bad week keeps it. Rolling back
+  fixes wrong numbers; it is no remedy for personal data that got out. That is why the contact scan
+  stops the run before anything is loaded, rather than relying on a rollback.
+- **Whole tables only.** BigQuery restores an entire table, never one partition. For a per-snapshot
+  table the bad week is its own partition, so removing that week's partition is the simpler undo
+  (`bq rm 'dataset.table$YYYYMMDD'`, a delete, so DHK's yes first). Silver's cumulative tables and
+  gold are replaced whole each week and need the time-travel restore.
+- **A restore copy may drop partitioning and tags** (per Google's page), and replacing a table drops
+  column descriptions, so after putting a table back run `fccasr describe` and check
+  `fccasr parity`. The restore has not been rehearsed: do it once on a scratch table before relying
+  on it.
+- **Check each Monday's run that week.** A run left unchecked past the time travel window can only
+  come back through Customer Care. Confirm the three datasets' windows with the runbook's read-only
+  check (launch-runbook, "time travel hours"); `default` means 7 days.
+
+The job writes `bigquery_before` (the UTC time just before its first BigQuery write) into
+`release/<date>/published.json` and its log, so a restore knows which moment to go back to.
 
 ## What stays on lobster
 
