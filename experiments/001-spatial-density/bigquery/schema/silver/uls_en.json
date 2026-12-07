@@ -45,7 +45,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given."
+    "description": "Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box."
   },
   {
     "name": "city",

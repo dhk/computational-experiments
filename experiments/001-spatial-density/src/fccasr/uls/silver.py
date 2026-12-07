@@ -29,7 +29,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import duck, scd2
+from .. import contact, duck, scd2
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -47,13 +47,16 @@ CONTACT_ENTITY_PREFIX = "C"
 INDIVIDUAL_APPLICANT = "I"
 
 
-def licensee_name_withheld(col: str = "applicant_type_code") -> str:
-    """True where a licensee's name is withheld: applicant type Individual or not given.
+def licensee_name_withheld(col: str = "applicant_type_code", name: str = "entity_name") -> str:
+    """True where a licensee's name is withheld: applicant type Individual or not given, or a
+    name that contains an email address, a phone number or a PO box.
 
-    Same rule as ASR owners (silver.owner_name_withheld). Decided by DHK on 2026-12-06.
+    Same rule as ASR owners (silver.owner_name_withheld). Type rule decided by DHK on
+    2026-12-06, contact rule on 2026-12-07 (#64, contact.py).
     """
     return (f"(nullif(upper(trim({col})), '') is null "
-            f"or upper(trim({col})) = '{INDIVIDUAL_APPLICANT}')")
+            f"or upper(trim({col})) = '{INDIVIDUAL_APPLICANT}' "
+            f"or {contact.holds_contact(name)})")
 
 LICENCE = scd2.SCD2Spec(
     name="uls_licence",

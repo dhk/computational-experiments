@@ -11,8 +11,8 @@ to ``<out>/data/uls/``, then writes ``<out>/README.md``. It uploads nothing.
 * The card's prose comes from ``bigquery/dataset.yml`` and its column tables from
   ``columns.yml``/``uls_columns.yml``: the same text BigQuery shows (issue #67).
 * It refuses to stage, and says why, if gold could expose a person: a contact or
-  personal-name column, or an owner or licensee name where the type is Individual
-  or not given.
+  personal-name column, an owner or licensee name where the type is Individual
+  or not given, or one that holds an email address, a phone number or a PO box.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import duckdb
 import pyarrow.parquet as pq
 
 from . import columns as asr_columns
+from . import contact
 from . import release_text
 from .bigquery import DEFAULT_PROJECT, GOLD_DATASET, bq_type
 from .gold import GOLD_TABLES as ASR_GOLD
@@ -105,6 +106,10 @@ def privacy_problems(paths: dict[str, Path]) -> list[str]:
                                 or upper(trim(licensee_applicant_type_code)) = 'I')""")
     if n:
         problems.append(f"uls_dim_licence shows {n} names of licensees whose applicant type is Individual or not given")
+    for table, col in (("dim_owner", "entity_name"), ("uls_dim_licence", "licensee_name")):
+        [(n,)] = _q(con, f"select count(*) from read_parquet('{paths[table]}') where {contact.holds_contact(col)}")
+        if n:
+            problems.append(f"{table} shows {n} names that hold an email address, a phone number or a PO box")
     return problems
 
 

@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.dim_owner` (
   `owner_sk` STRING OPTIONS (description = "Surrogate key of one ownership version (a hash of registration number and valid_from)."),
   `registration_number` STRING OPTIONS (description = "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."),
   `unique_system_identifier` INT64 OPTIONS (description = "Unique System Identifier of the registration record that opened this version."),
-  `entity_name` STRING OPTIONS (description = "Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person; the FCC's own ASR record shows it."),
+  `entity_name` STRING OPTIONS (description = "Owner's name. Null when the entity type is Individual or not given, since such an owner may be a person, or when the name holds an email address, a phone number or a PO box; the FCC's own ASR record shows it."),
   `entity_type_code` STRING OPTIONS (description = "Kind of owner entity, as the owner reported it. Codes: O Consortium; C Corporation; D General partnership; G Government entity; I Individual; L Limited liability company; F Limited liability partnership; E Limited partnership; H Other; T Trust; U Unincorporated association."),
   `entity_type` STRING OPTIONS (description = "Meaning of entity_type_code, such as Corporation or Individual."),
   `entity_type_other` STRING OPTIONS (description = "Kind of entity in words, when the code is H (Other)."),

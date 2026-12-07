@@ -28,7 +28,7 @@ These are merged into `main` (squash merges, 2026-12-06):
 | #60, #68 | clear partition expiry on `fcc_wireless*`; check `fcc_asr*` is private | PR 78, 3e7488e |
 | #66 | release manifest and parity gate | PR 81, e1e6cc5 |
 | this runbook | `checks/sanity.py`, `checks/contact_scan.py` | PR 80 |
-| #64 | contact-shaped strings: blank confirmed fields, after the private review in step 4 | not yet open |
+| #64 | blank owner and licensee names that hold an email, a phone number or a PO box | this PR |
 
 They were merged in the order 77, 79, 76, 78, 81, 80. PR 81 was rebased once on
 `main` after PR 76 and PR 78, and two keep-both conflicts were resolved in it:
@@ -110,7 +110,8 @@ invalid end, and compares gold `invalid_source` counts with the rejects. The aud
 found 1 latitude and 4 longitudes out of range, and 1 path built on them.
 
 `sanity.py` exits non-zero and ends with `STOP` unless all of these are 0:
-`names_left` (ASR and ULS), `missing_links` (ASR and ULS), `bearing_ge_360`, and
+`names_left` (ASR and ULS), `contact_names_left` (ASR and ULS, #64), `missing_links`
+(ASR and ULS), `bearing_ge_360`, and
 `bad_coordinates` (ASR, ULS antennas, ULS paths). It also prints the snapshot
 dates, every gold table's row count, the azimuth split by `azimuth_code`, and the
 rejects counts. For comparison, the last run (commit f06b22e) reported
@@ -125,9 +126,16 @@ publishes as the site's location). Look at any `review` or `SHOULD BE EMPTY` row
 privately in DuckDB, not in a chat or an issue.
 
 **STOP** if `sanity.py` says STOP. **STOP** too if `contact_scan.py` lists any
-`SHOULD BE EMPTY` row, or any `review` row with a non-zero email, phone, street or PO
-box count. Contact-shaped strings in a public silver or gold column block the launch.
+`SHOULD BE EMPTY` row, or any `review` row with a non-zero email, phone or PO box
+count. Contact-shaped strings in a public silver or gold column block the launch.
 `site location (expected)` rows do not block: those are the FCC-published site addresses.
+
+Street-shaped hits in the owner and licensee name columns (`entity_name` in silver
+and in `dim_owner`, `licensee_name` in `uls_dim_licence`) do not block. DHK decided on 2026-12-07 to withhold names that hold an email, a phone
+number or a PO box, and to leave street-like business names as they are (#64). Since
+the pipeline uses the same email, phone and PO box patterns as the scan, those counts
+are 0 in the name columns after a rebuild. A street hit in any other column still
+blocks.
 
 If it blocks, the fix is a #64 blanking PR: null the flagged column(s) in the shared
 silver/gold transform, the same way PR 44 blanks owner names, with a test that the

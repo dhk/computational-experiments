@@ -108,7 +108,8 @@ def test_licensee_name_withheld_for_individuals_and_missing_types():
     con = duckdb.connect()
     cases = {"I": True, "i": True, " I ": True, None: True, "": True, "  ": True, "C": False, "P": False}
     for code, withheld in cases.items():
-        got = con.execute(f"select {silver.licensee_name_withheld('t')} from (select ?::varchar as t)", [code]).fetchone()[0]
+        got = con.execute(f"select {silver.licensee_name_withheld('t', 'n')} "
+                          f"from (select ?::varchar as t, 'EXAMPLE MICROWAVE LLC' as n)", [code]).fetchone()[0]
         assert got is withheld, code
 
 

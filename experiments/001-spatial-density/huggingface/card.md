@@ -83,7 +83,7 @@ limit 20;
 
 {{section:privacy}}
 
-In this release, {{asr_names_withheld}} ASR owner rows and {{uls_names_withheld}} ULS licence rows have the name withheld, and no name remains on any of them.
+In this release, {{asr_names_withheld}} ASR owner rows and {{uls_names_withheld}} ULS licence rows have the name withheld because the type is Individual or not given, and no name remains on any of them. Names that hold an email address, a phone number or a PO box are withheld too.
 
 ## {{heading:azimuth}}
 

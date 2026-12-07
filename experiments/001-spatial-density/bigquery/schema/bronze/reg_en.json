@@ -57,7 +57,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given. FCC data element: \"Entity Name\"."
+    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given, or when the name holds an email address, a phone number or a PO box. FCC data element: \"Entity Name\"."
   },
   {
     "name": "first_name",

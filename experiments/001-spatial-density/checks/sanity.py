@@ -7,6 +7,8 @@ check that must be zero is not:
 
 * names_left: owner or licensee names where the type is Individual or not given
   (DHK's rule, PR 44 and PR 53). Same predicates as huggingface/stage_gold.py.
+* contact_names_left: owner or licensee names that hold an email, a phone number or
+  a PO box (#64, fccasr/contact.py).
 * missing_links: rows with no FCC record link (asr_record_url, uls_record_url).
 * bearing_ge_360: microwave path bearings of 360 or more (#62 keeps them in [0, 360)).
 * bad_coordinates: gold latitudes outside [-90, 90] or longitudes outside [-180, 180]
@@ -22,6 +24,8 @@ import sys
 from pathlib import Path
 
 import duckdb
+
+from fccasr import contact
 
 ASR_GOLD = ("dim_date", "dim_structure", "dim_owner", "dim_status",
             "fact_registration_snapshot", "fact_registration_change")
@@ -51,6 +55,10 @@ def main() -> int:
         "names_left uls (uls_dim_licence)": """select count(*) from uls_dim_licence where licensee_name is not null
             and (nullif(upper(trim(licensee_applicant_type_code)), '') is null
                  or upper(trim(licensee_applicant_type_code)) = 'I')""",
+        "contact_names_left asr (dim_owner)":
+            f"select count(*) from dim_owner where {contact.holds_contact('entity_name')}",
+        "contact_names_left uls (uls_dim_licence)":
+            f"select count(*) from uls_dim_licence where {contact.holds_contact('licensee_name')}",
         "missing_links asr (dim_structure)": "select count(*) from dim_structure where asr_record_url is null",
         "missing_links uls (uls_dim_licence)": "select count(*) from uls_dim_licence where uls_record_url is null",
         "bearing_ge_360 (uls_fact_microwave_path)":
