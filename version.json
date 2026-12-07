@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "rendered_at": "2026-12-07T20:39:23+00:00",
+ "synthetic": false,
+ "stale_after_days": 14,
+ "data": {
+  "asr": {
+   "snapshot_date": "2026-11-29",
+   "source": "ASR gold Parquet",
+   "downloaded_at": null
+  },
+  "uls": {
+   "snapshot_date": "2026-11-29",
+   "source": "ULS gold Parquet",
+   "downloaded_at": "2026-12-05T03:03:31+00:00"
+  },
+  "grid": {
+   "snapshot_date": "2026-11-29"
+  },
+  "same_snapshot": true
+ },
+ "counts": {
+  "structures": 160759,
+  "antennas": 259790,
+  "paths": 150690,
+  "sites": 601649
+ },
+ "code": {
+  "commit": "adbeddda9c684d69bf5c32af29b4dc25fcee5593",
+  "short": "adbeddd",
+  "commit_date": "2026-12-07T16:10:10+00:00",
+  "branch": null,
+  "dirty": false,
+  "url": "https://github.com/dhk/computational-experiments/commit/adbeddda9c684d69bf5c32af29b4dc25fcee5593"
+ }
+}
