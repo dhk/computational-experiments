@@ -87,7 +87,7 @@
     "name": "licensee_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Licensee's entity name. Null when the applicant type is Individual (I) or not given: those names stay in private bronze, and uls_record_url links to the FCC's public record."
+    "description": "Licensee's entity name. Null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box: those names stay in private bronze, and uls_record_url links to the FCC's public record."
   },
   {
     "name": "licensee_frn",

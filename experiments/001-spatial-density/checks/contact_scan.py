@@ -27,18 +27,19 @@ from pathlib import Path
 import duckdb
 import pyarrow.parquet as pq
 
+from fccasr import contact
+
 # RE2 patterns (DuckDB's regexp engine). Each is meant to over-count: a hit is a
 # row to review privately, not proof of a contact detail.
+# The email, phone and PO box patterns are the ones the pipeline uses to withhold a
+# published name (fccasr/contact.py), so after a rebuild they count 0 in name columns.
 PATTERNS = {
-    "email": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}",
-    # A North American number with separators, or a phone word followed by digits.
-    # Bare 10-digit runs are left out on purpose: FRNs and file numbers are 10 digits.
-    "phone": r"(\(\s*[2-9]\d{2}\s*\)\s*|\b[2-9]\d{2}[\s.-])[2-9]\d{2}[\s.-]\d{4}\b"
-             r"|(?i:\b(tel|phone|ph|fax|cell|mobile)\b)[\s:.#]*\+?\d",
+    "email": contact.EMAIL,
+    "phone": contact.PHONE,
     "street": r"(?i)\b\d{1,6}\s+([NSEW]\.?\s+)?[A-Za-z0-9'.-]+(\s+[A-Za-z0-9'.-]+){0,3}\s+"
               r"(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|way|pl|place|"
               r"hwy|highway|pkwy|parkway|ter|terrace|cir|circle|sq|square|trl|trail)\b",
-    "po_box": r"(?i)\bp\.?\s*o\.?\s*box\b|\bpost\s+office\s+box\b",
+    "po_box": contact.PO_BOX,
 }
 SITE_ADDRESS_COLUMNS = {"structure_street_address", "location_address"}
 SHOULD_BE_EMPTY = {"first_name", "mi", "middle_initial", "last_name", "suffix",

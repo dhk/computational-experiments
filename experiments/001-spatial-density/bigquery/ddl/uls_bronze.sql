@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless_bronze.uls_en
   `call_sign` STRING OPTIONS (description = "As delivered, text. Call sign of the licence."),
   `entity_type` STRING OPTIONS (description = "As delivered, text. Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."),
   `licensee_id` STRING OPTIONS (description = "As delivered, text. ULS licensee identifier"),
-  `entity_name` STRING OPTIONS (description = "As delivered, text. Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given."),
+  `entity_name` STRING OPTIONS (description = "As delivered, text. Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box."),
   `first_name` STRING OPTIONS (description = "As delivered, text. First name of an individual entity. Kept only in this private bronze dataset."),
   `mi` STRING OPTIONS (description = "As delivered, text. Middle initial of an individual entity. Kept only in this private bronze dataset."),
   `last_name` STRING OPTIONS (description = "As delivered, text. Last name of an individual entity. Kept only in this private bronze dataset."),
