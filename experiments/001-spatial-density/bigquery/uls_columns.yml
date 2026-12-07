@@ -90,12 +90,12 @@ record_types:
     street_address: {description: Street address of the entity., private: true}
     zip_code: {description: ZIP code of the entity's address., private: true}
     po_box: {description: PO box of the entity's address., private: true}
-    attention_line: {description: "Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true."}
-    name_withheld: {description: "True where this licensee's name and attention line are withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type in this snapshot. Rule decided by DHK on 2026-12-06."}
+    attention_line: {description: "Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true, or where the attention line itself holds an email address, a phone number or a PO box (#64)."}
+    name_withheld: {description: "True where this licensee's name and attention line are withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type in this snapshot; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07."}
     city: {description: City of the entity's address.}
     state: {description: State of the entity's address.}
     frn: {description: FCC Registration Number of the entity.}
-    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business (name_withheld)."}
+    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business; and whenever the name holds an email address, a phone number or a PO box (name_withheld)."}
     applicant_type_other: {description: Applicant type described in words when the code is other.}
     sgin: {description: SGIN code, as filed.}
     lic_category_code: {description: Licence category code, as filed.}
@@ -226,7 +226,7 @@ tables:
     uls_licence_sk: {description: Surrogate key of one version of a licence.}
     licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
     licensee_name: {description: "Licensee's entity name. Null where licensee_name_withheld is true: those names stay in private bronze, and uls_record_url links to the FCC's public record."}
-    licensee_name_withheld: {description: "True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type. Rule decided by DHK on 2026-12-06."}
+    licensee_name_withheld: {description: "True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07."}
     licensee_frn: {description: FCC Registration Number of the licensee.}
     licence_dates_inconsistent: {description: "True when this version's dates need checking: grant_date later than valid_from (the snapshot that first showed it), expired_date before grant_date, or cancellation_date before grant_date. The dates stay as filed. A check, not a verdict: a licence cancelled or lapsing during processing can legitimately show expiry or cancellation before grant."}
     uls_record_url: {description: "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."}

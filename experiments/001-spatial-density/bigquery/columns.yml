@@ -285,9 +285,9 @@ columns:
     description: Two-letter state code of the contact's mailing address.
   attention:
     fcc_name: Attention
-    description: Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true.
+    description: Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true, or where the attention line itself holds an email address, a phone number or a PO box (#64).
   name_withheld:
-    description: "True where this record's name and attention line are withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in this snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06."
+    description: "True where this record's name and attention line are withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in this snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-05, 2026-12-06 and 2026-12-07."
   frn:
     fcc_name: FRN
     description: FCC Registration Number of the contact, the FCC's ten-digit identifier for anyone doing business with it.
@@ -645,9 +645,9 @@ tables:
     frn:
       description: FCC Registration Number of the owner.
     entity_name:
-      description: "Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures. The FCC's own ASR record shows it."
+      description: "Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures; or the name holds an email address, a phone number or a PO box. The FCC's own ASR record shows it."
     name_withheld:
-      description: "True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06."
+      description: "True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-05, 2026-12-06 and 2026-12-07."
   status_history_scd2:
     unique_system_identifier:
       description: Unique System Identifier of the registration record that opened this version.
@@ -665,9 +665,9 @@ tables:
       description: Kind of owner entity, as the owner reported it.
       codes: entity_type
     entity_name:
-      description: "Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures. The FCC's own ASR record shows it."
+      description: "Owner's name. Null where name_withheld is true: the entity type is Individual or not given, so the owner may be a person, and the same filer neither files as a business nor holds 10 or more structures; or the name holds an email address, a phone number or a PO box. The FCC's own ASR record shows it."
     name_withheld:
-      description: "True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type. Rule decided by DHK on 2026-12-05 and 2026-12-06."
+      description: "True where the owner's name is withheld: the entity type is Individual or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) neither files under another entity type in that snapshot's current registrations nor holds 10 or more of them as owner under an Individual or missing type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-05, 2026-12-06 and 2026-12-07."
     city:
       description: City of the owner's mailing address.
     state:

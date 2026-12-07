@@ -10,6 +10,7 @@ from pathlib import Path
 from .acquire import read_manifest
 from .bronze import Suppressions, build_bronze
 from .gold import build_gold
+from .release import build_code
 from .silver import build_silver
 
 
@@ -33,6 +34,7 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
     }
     if gold:
         report["gold"] = build_gold(p["silver"], p["gold"])
+    report["code"] = build_code()  # the transform commit, for the release manifest (#66)
     p["reports"].mkdir(parents=True, exist_ok=True)
     (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     return report

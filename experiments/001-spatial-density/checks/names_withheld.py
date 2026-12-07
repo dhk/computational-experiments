@@ -7,10 +7,12 @@ reg_en/app_en; ULS uls/gold/uls_dim_licence and uls/silver/uls_en, newest snapsh
 and prints counts only. Every printed value goes through ``emit``, which takes
 numbers only, so no name, FRN or attention text can reach the terminal.
 
-The rule (DHK, 2026-12-05 and 2026-12-06; code in ``fccasr.withhold``): a name is
-withheld where the type is Individual or not given, unless the same filer files as a
-business, or (ASR only) holds 10 or more current structures. The attention line is
-published only where the name is. The pipeline records the outcome in
+The rule (DHK, 2026-12-05, 2026-12-06 and 2026-12-07; code in ``fccasr.withhold``):
+a name is withheld where the type is Individual or not given, unless the same filer
+files as a business, or (ASR only) holds 10 or more current structures. A name or an
+attention line that holds an email, a phone number or a PO box is withheld whoever
+filed it (#64, ``fccasr.contact``). The attention line is published only where the
+name is. The pipeline records the outcome in
 ``name_withheld`` (``licensee_name_withheld`` in uls_dim_licence).
 
 Lines that must be 0 end in ``(must be 0)``; the exit code is 1 if any is not.
@@ -22,6 +24,8 @@ import sys
 from pathlib import Path
 
 import duckdb
+
+from fccasr.contact import holds_contact
 
 TYPE_WITHHELD = "(nullif(upper(trim({c})), '') is null or upper(trim({c})) = 'I')"
 FAILURES: list[str] = []
@@ -46,12 +50,13 @@ def newest(table_dir: Path) -> Path | None:
 
 def dim_counts(con, path: Path, name: str, flag: str, type_col: str) -> None:
     t = TYPE_WITHHELD.format(c=type_col)
-    rows, cur, withheld, left, missing, wrong, by_rule, by_rule_nameless = con.sql(f"""
+    rows, cur, withheld, left, missing, by_contact, contact_left, by_rule, by_rule_nameless = con.sql(f"""
         select count(*), count(*) filter (where is_current),
                count(*) filter (where is_current and {flag}),
                count(*) filter (where {flag} and {name} is not null),
                count(*) filter (where {flag} is null and {name} is not null),
-               count(*) filter (where {flag} and not {t}),
+               count(*) filter (where is_current and {flag} and not {t}),
+               count(*) filter (where coalesce({holds_contact(name)}, false)),
                count(*) filter (where is_current and {t} and not {flag}),
                count(*) filter (where is_current and {t} and not {flag} and {name} is null)
         from read_parquet('{path}')
@@ -61,20 +66,23 @@ def dim_counts(con, path: Path, name: str, flag: str, type_col: str) -> None:
     emit("current rows with name withheld", withheld)
     emit("current rows, Individual or missing type, name published by the business or holdings rule", by_rule)
     emit("  of those, no entity name filed (nothing to show)", by_rule_nameless)
+    emit("current rows with a business type withheld for contact text in the name", by_contact)
     emit("names left on withheld rows, any version", left, True)
     emit("rows with a name but no withheld flag", missing, True)
-    emit("withheld rows whose type is a business type", wrong, True)
+    emit("published names holding an email, phone number or PO box", contact_left, True)
 
 
 def en_counts(con, path: Path, attention: str, type_col: str) -> None:
     t = TYPE_WITHHELD.format(c=type_col)
-    rows, withheld, att_pub, names_left, att_left, missing, wrong = con.sql(f"""
+    rows, withheld, att_pub, names_left, att_left, missing, by_contact, contact_left = con.sql(f"""
         select count(*), count(*) filter (where name_withheld),
                count(*) filter (where not name_withheld and {attention} is not null),
                count(*) filter (where name_withheld and entity_name is not null),
                count(*) filter (where name_withheld and {attention} is not null),
                count(*) filter (where name_withheld is null),
-               count(*) filter (where name_withheld and not {t})
+               count(*) filter (where name_withheld and not {t}),
+               count(*) filter (where coalesce({holds_contact('entity_name')}, false)
+                                   or coalesce({holds_contact(attention)}, false))
         from read_parquet('{path}')
     """).fetchone()
     emit("rows", rows)
@@ -82,8 +90,9 @@ def en_counts(con, path: Path, attention: str, type_col: str) -> None:
     emit("rows with attention published (name published)", att_pub)
     emit("names left on withheld rows", names_left, True)
     emit("attention lines left on withheld rows", att_left, True)
+    emit("rows with a business type withheld for contact text in the name", by_contact)
     emit("rows with no withheld flag", missing, True)
-    emit("withheld rows whose type is a business type", wrong, True)
+    emit("published names or attention lines holding an email, phone number or PO box", contact_left, True)
 
 
 def main(argv: list[str] | None = None) -> int:

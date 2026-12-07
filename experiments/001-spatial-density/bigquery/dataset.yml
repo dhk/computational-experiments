@@ -68,7 +68,8 @@ sections:
       `name_withheld` is true, and `uls_dim_licence.licensee_name` is null where
       `licensee_name_withheld` is true. A name is withheld when the entity or applicant type is
       Individual or not given, unless the same filer (same FRN, or the same name when there is no
-      FRN) also files as a business, or, for ASR, holds 10 or more current registrations. An
+      FRN) also files as a business, or, for ASR, holds 10 or more current registrations. Either name is also
+      withheld where the filer put an email address, a phone number or a PO box in it. An
       attention line is published only where its name is. This is a public interest dataset,
       and publishing people's names in bulk without a real assessment does not serve that interest.
       Anyone who needs a name can follow the record link to the FCC's own public record:

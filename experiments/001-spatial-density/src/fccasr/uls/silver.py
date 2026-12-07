@@ -31,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import duck, scd2, withhold
+from .. import contact, duck, scd2, withhold
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -51,13 +51,17 @@ CONTACT_ENTITY_PREFIX = "C"
 INDIVIDUAL_APPLICANT = "I"
 
 
-def licensee_name_withheld(col: str = "applicant_type_code") -> str:
-    """True where the applicant type is Individual or not given.
+def licensee_name_withheld(col: str = "applicant_type_code", name: str = "entity_name") -> str:
+    """True where a licensee's name is withheld before the published-filer exception:
+    applicant type Individual or not given, or a name that contains an email address, a
+    phone number or a PO box.
 
-    Such a name is withheld unless the same filer also files under a business type
-    (``publish_licensee_keys``). Decided by DHK on 2026-12-06.
+    Same rule as ASR owners (silver.owner_name_withheld). Type rule decided by DHK on
+    2026-12-06, contact rule on 2026-12-07 (#64, contact.py). A type-withheld name is still
+    published when the same filer also files under a business type (``publish_licensee_keys``).
     """
-    return withhold.type_withheld(col)
+    return (f"({withhold.type_withheld(col)} "
+            f"or {contact.holds_contact(name)})")
 
 
 def publish_licensee_keys(con: duckdb.DuckDBPyConnection, bronze_root: Path, snap: date) -> None:
@@ -76,7 +80,7 @@ def publish_licensee_keys(con: duckdb.DuckDBPyConnection, bronze_root: Path, sna
         select distinct {key} as filer_key, '{withhold.REASON_BUSINESS_TYPE}' as reason
         from read_parquet('{src_dir}/*.parquet', union_by_name = true) en
         where trim(en.entity_type) = 'L' and en._source_field_count <= {len(LAYOUTS["EN"])}
-          and not {licensee_name_withheld('en.applicant_type_code')}
+          and not {withhold.type_withheld('en.applicant_type_code')}
     """)
 
 LICENCE = scd2.SCD2Spec(
@@ -203,8 +207,11 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                                                      f"|| ':' || raw_{tname}._line_number")
             sql = sql.replace(", _source_family as source_family", f", {key} as _filer_key, "
                               "_source_family as source_family", 1)
-            w = withhold.withheld("t.applicant_type_code", "t._filer_key")
-            blanked = ", ".join(f"case when {w} then null else {c} end as {c}" for c in WITHHELD_WITH_NAME)
+            w = withhold.withheld("t.applicant_type_code", "t._filer_key", "t.entity_name")
+            blanked = ", ".join(
+                f"case when {w} or coalesce({contact.holds_contact('t.' + c)}, false) then null else {c} end as {c}"
+                if c != "entity_name" else f"case when {w} then null else {c} end as {c}"
+                for c in WITHHELD_WITH_NAME)  # an attention line holding contact text is withheld too (#64)
             sql = (f"select * exclude (_filer_key, source_family, snapshot_date, _line_number, _extra_fields) "
                    f"replace ({blanked}), {w} as name_withheld, "
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql}) t "

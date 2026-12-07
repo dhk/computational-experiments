@@ -16,6 +16,8 @@ person-name parts still exist; silver keeps only the result, ``name_withheld``.
 """
 from __future__ import annotations
 
+from . import contact
+
 PUBLISH_MIN_STRUCTURES = 10
 INDIVIDUAL = "I"
 PERSON_PARTS = ("first_name", "mi", "last_name", "suffix")
@@ -53,9 +55,12 @@ def filer_key(alias: str, fallback: str) -> str:
             f"else 'U:' || cast({fallback} as varchar) end")
 
 
-def withheld(type_col: str, key_col: str, published: str = "published_filer_keys") -> str:
-    """True where the name is withheld: type Individual or not given, and not a published filer."""
-    return f"({type_withheld(type_col)} and {key_col} not in (select filer_key from {published}))"
+def withheld(type_col: str, key_col: str, name_col: str, published: str = "published_filer_keys") -> str:
+    """True where the name is withheld: type Individual or not given and not a published
+    filer, or a name that holds an email address, a phone number or a PO box (#64), whoever
+    filed it. Never null."""
+    return (f"(({type_withheld(type_col)} and {key_col} not in (select filer_key from {published})) "
+            f"or coalesce({contact.holds_contact(name_col)}, false))")
 
 
 def empty_published(con) -> None:

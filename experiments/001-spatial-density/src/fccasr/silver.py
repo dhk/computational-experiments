@@ -24,7 +24,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import scd2, withhold
+from . import contact, scd2, withhold
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
@@ -64,6 +64,8 @@ STATUS = scd2.SCD2Spec(
 # the map), unless the same filer also files as a business or holds at least
 # withhold.PUBLISH_MIN_STRUCTURES structures. The entity type, FRN, city and state stay.
 # Decided by DHK on 2026-12-05 and 2026-12-06; the rule lives in fccasr.withhold.
+# A name that contains an email, a phone number or a PO box is withheld whatever the
+# filer (#64, decided by DHK on 2026-12-07): see contact.py.
 OWNER_NAME_FIELDS = ("entity_name", "first_name", "mi", "last_name", "suffix")
 # Fields that name a person (a contact, a signer, someone in an FAA determination). They are
 # null in every silver table, whatever the entity type, and stay only in private bronze.
@@ -176,8 +178,11 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         if rt == "EN":  # an individual's name, or one that may be, is also filed as entity_name
             key = withhold.filer_key(f"raw_{tname}", f"'{tname}:' || raw_{tname}._line_number")
             sql = sql.replace(", snapshot_date, _line_number", f", {key} as _filer_key, snapshot_date, _line_number", 1)
-            w = withhold.withheld("t.entity_type_code", "t._filer_key")
-            blanked = ", ".join(f"case when {w} then null else {c} end as {c}" for c in WITHHELD_WITH_NAME)
+            w = withhold.withheld("t.entity_type_code", "t._filer_key", "t.entity_name")
+            blanked = ", ".join(
+                f"case when {w} or coalesce({contact.holds_contact('t.' + c)}, false) then null else {c} end as {c}"
+                if c != "entity_name" else f"case when {w} then null else {c} end as {c}"
+                for c in WITHHELD_WITH_NAME)  # an attention line holding contact text is withheld too (#64)
             sql = (f"select * exclude (_filer_key, snapshot_date, _line_number, _extra_fields) replace ({blanked}), "
                    f"{w} as name_withheld, snapshot_date, _line_number, _extra_fields from ({sql}) t")
         if rt in ("CO", "DE"):
@@ -262,8 +267,11 @@ def build_registration(con: duckdb.DuckDBPyConnection, silver_root: Path, snap: 
 
 
 def owner_name_withheld(alias: str) -> str:
-    """True where the entity type is Individual or not given (withheld unless a published filer)."""
-    return withhold.type_withheld(f"{alias}.entity_type_code")
+    """True where the owner's name is withheld before the published-filer exception: entity
+    type Individual or not given, or a name that contains an email address, a phone number
+    or a PO box (#64, contact.py). Silver applies the exception (withhold.withheld)."""
+    return (f"({withhold.type_withheld(f'{alias}.entity_type_code')} "
+            f"or {contact.holds_contact(f'{alias}.entity_name')})")
 
 
 def _owner_cols(alias: str) -> str:

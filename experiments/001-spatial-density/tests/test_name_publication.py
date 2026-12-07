@@ -34,7 +34,8 @@ check = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check)
 
 WITHHELD_VALUES = ["NINEFOLD", "PRIVATEPERSON", "ARCHIVED ANNE", "SECRETFIRST", "SECRETLAST",
-                   "ATTN NINEFOLD", "ATTN ANNE", "ATTN SECRETFIRST", "ORVILLE", "MANYLICENCES"]
+                   "ATTN NINEFOLD", "ATTN ANNE", "ATTN SECRETFIRST", "ORVILLE", "MANYLICENCES",
+                   "PHONEY", "555-0123", "PO BOX 77", "SPARKY", "INFO@SPARKY"]
 PUBLISHED = {"RANCHO SECRETO": "ATTN RANCHO DESK", "SAMEFRN PARTNER": "ATTN SAMEFRN DESK",
              "NAMEMATCH CO": None}
 
@@ -64,6 +65,8 @@ def _asr_extra(snapshot):
     reg("NAMEMATCH CO", "I", "")
     reg("Namematch, Co.", "C", "")
     reg("", "I", "0000000999", "ATTN SECRETFIRST", first_name="SECRETFIRST", last_name="SECRETLAST")
+    reg("PHONEY TOWERS LLC 415-555-0123", "L", "0000000444")  # a business, but contact text (#64)
+    reg("ATTNBOX CORP", "C", "0000000333", "ATTN PO BOX 77")  # name published, attention withheld
     return out
 
 
@@ -74,8 +77,9 @@ def _uls_extra():
                   attention_line="ATTN GLIMMER DESK"),
                 e(6002, "WQZZ002", "L", "GLIMMER HOLDINGS INC", applicant="C", frn="0000000666",
                   attention_line="ATTN OPS DESK"),
-                e(6015, "WQZZ015", "L", "NAMEKEY RADIO", applicant="", frn="")]
-    micro_hd.append(h(6015, "WQZZ015", "MG"))
+                e(6015, "WQZZ015", "L", "NAMEKEY RADIO", applicant="", frn=""),
+                e(6020, "WQZZ020", "L", "SPARKY RADIO info@sparky.example", applicant="C", frn="0000000222")]
+    micro_hd += [h(6015, "WQZZ015", "MG"), h(6020, "WQZZ020", "MG")]
     for k in range(12):
         usi, call = 6100 + k, f"WQYY{k:03d}"
         micro_hd.append(h(usi, call, "MG"))
@@ -208,3 +212,14 @@ def test_emit_refuses_text():
 def test_dataset_text_states_the_threshold():
     text = (Path(__file__).resolve().parents[1] / "bigquery" / "dataset.yml").read_text()
     assert f"{withhold.PUBLISH_MIN_STRUCTURES} or more current registrations" in " ".join(text.split())
+
+
+def test_contact_text_withholds_a_business_name_and_an_attention_line(root):
+    con = duckdb.connect()
+    assert con.sql(f"""select entity_name, name_withheld from '{root}/gold/dim_owner.parquet'
+                       where frn = '0000000444' and is_current""").fetchall() == [(None, True)]
+    en = max(root.glob("silver/reg_en/*/data.parquet"))
+    assert con.sql(f"""select attention, name_withheld from '{en}'
+                       where entity_name = 'ATTNBOX CORP'""").fetchall() == [(None, False)]
+    assert con.sql(f"""select licensee_name, licensee_name_withheld from '{root}/uls/gold/uls_dim_licence.parquet'
+                       where unique_system_identifier = 6020""").fetchall() == [(None, True)]
