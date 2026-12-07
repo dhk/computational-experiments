@@ -284,6 +284,9 @@ def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = Fal
 
 
 def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> list[list[str]]:
+    """``bq mk`` (create) or ``bq update`` (description), each followed by an ``ALTER SCHEMA``
+    that clears the dataset's default table and partition expiration, so no table made in it
+    later inherits one (Experiment 001's issue #60)."""
     cmds = []
     for layer, ds in DATASETS.items():
         desc = DATASET_DESCRIPTIONS[layer]
@@ -291,7 +294,102 @@ def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> li
             cmds.append(["bq", f"--location={LOCATION}", "mk", "--dataset", "--description", desc, f"{project}:{ds}"])
         else:
             cmds.append(["bq", "update", "--description", desc, f"{project}:{ds}"])
+        cmds.append(_query_command(project, _clear_schema_sql(project, ds, DATASET_EXPIRY_OPTIONS)))
     return cmds
+
+
+# -- retention: nothing in these datasets expires (Experiment 001, issue #60) ------------------
+# A dataset made while the project was in BigQuery's sandbox gets 60-day defaults, and its
+# tables and partitions inherit them. These datasets are the history, so nothing may expire.
+TABLE_EXPIRY_OPTIONS = ("partition_expiration_days", "expiration_timestamp")
+DATASET_EXPIRY_OPTIONS = ("default_partition_expiration_days", "default_table_expiration_days")
+
+
+def _query_command(project: str, sql: str) -> list[str]:
+    return ["bq", f"--project_id={project}", f"--location={LOCATION}", "query", "--use_legacy_sql=false", sql]
+
+
+def _clear_schema_sql(project: str, dataset: str, options) -> str:
+    sets = ", ".join(f"{o} = NULL" for o in options)
+    return f"ALTER SCHEMA `{project}.{dataset}` SET OPTIONS ({sets})"
+
+
+def expiry_query(project: str = DEFAULT_PROJECT, datasets=None) -> str:
+    """One read-only query listing every expiration on the datasets or their tables.
+
+    ``INFORMATION_SCHEMA.TABLE_OPTIONS`` per dataset, and ``SCHEMATA_OPTIONS`` for the
+    dataset defaults (a dataset row has an empty ``table_name``).
+    """
+    datasets = list(datasets or DATASETS.values())
+    tbl = ", ".join(f"'{o}'" for o in TABLE_EXPIRY_OPTIONS)
+    dso = ", ".join(f"'{o}'" for o in DATASET_EXPIRY_OPTIONS)
+    names = ", ".join(f"'{d}'" for d in datasets)
+    parts = [f"SELECT table_schema AS dataset, table_name, option_name, option_value "
+             f"FROM `{project}.{d}.INFORMATION_SCHEMA.TABLE_OPTIONS` WHERE option_name IN ({tbl})"
+             for d in datasets]
+    parts.append(f"SELECT schema_name AS dataset, '' AS table_name, option_name, option_value "
+                 f"FROM `{project}.region-{LOCATION.lower()}.INFORMATION_SCHEMA.SCHEMATA_OPTIONS` "
+                 f"WHERE schema_name IN ({names}) AND option_name IN ({dso})")
+    return "\nUNION ALL\n".join(parts) + "\nORDER BY dataset, table_name, option_name"
+
+
+def clear_expiry_sql(project: str, rows: list[dict]) -> list[str]:
+    """``ALTER ... SET OPTIONS (... = NULL)`` for each table or dataset that has an expiration."""
+    by_target: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        key = (r["dataset"], r.get("table_name") or "")
+        if r["option_name"] not in by_target.setdefault(key, []):
+            by_target[key].append(r["option_name"])
+    out = []
+    for (ds, table), opts in sorted(by_target.items()):
+        if table:
+            out.append(f"ALTER TABLE `{project}.{ds}.{table}` SET OPTIONS ("
+                       + ", ".join(f"{o} = NULL" for o in opts) + ")")
+        else:
+            out.append(_clear_schema_sql(project, ds, opts))
+    return out
+
+
+def bq_query_json(project: str, sql: str) -> list[dict]:
+    """Run one read-only query and return its rows. Needs the bq CLI and access to the project."""
+    cmd = ["bq", f"--project_id={project}", f"--location={LOCATION}", "--format=json", "query",
+           "--use_legacy_sql=false", "--max_rows=100000", sql]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    return json.loads(out or "[]") or []
+
+
+def retention(project: str = DEFAULT_PROJECT, execute: bool = False, check: bool = False,
+              query=bq_query_json, runner=subprocess.run) -> int:
+    """Report, and with ``execute`` clear, every expiration on the three datasets and their tables.
+
+    Returns 0 when nothing expires, or on a dry run; 1 when something still expires.
+    ``check`` only reports, and fails if anything is set.
+    """
+    datasets = list(DATASETS.values())
+    rows = query(project, expiry_query(project, datasets))
+    if not rows:
+        print(f"retention ok: no table, partition or default expiration on {', '.join(datasets)}")
+        return 0
+    for r in rows:
+        where = f"{r['dataset']}.{r['table_name']}" if r.get("table_name") else f"{r['dataset']} (dataset default)"
+        print(f"EXPIRES: {where}: {r['option_name']} = {r['option_value']}")
+    if check:
+        print(f"{len(rows)} expiration(s) set; clear them with `ndcx retention --execute`")
+        return 1
+    stmts = clear_expiry_sql(project, rows)
+    for sql in stmts:
+        print(shlex.join(_query_command(project, sql)))
+        if execute:
+            runner(_query_command(project, sql), check=True)
+    if not execute:
+        print(f"dry run: {len(stmts)} statement(s) printed, nothing changed; add --execute to run them")
+        return 0
+    left = query(project, expiry_query(project, datasets))
+    if left:
+        print(f"still set after clearing: {left}")
+        return 1
+    print(f"retention ok: cleared {len(stmts)}; nothing in {', '.join(datasets)} expires")
+    return 0
 
 
 def public_access_commands(project: str = DEFAULT_PROJECT, revoke: bool = False) -> list[list[str]]:
@@ -406,3 +504,147 @@ def run(cmds: list[list[str]], execute: bool = False) -> None:
         print(shlex.join(cmd))
         if execute:
             subprocess.run(cmd, check=True)
+
+
+# -- public-readiness check: run before bq-public grants anything ------------------------------
+# One read-only pass that answers "is what's in BigQuery the build we checked, and is it safe
+# to open?": row counts match the local build, no CPT code in a public table, bronze is not
+# public, nothing expires, and every table matches the repo's definition.
+
+PUBLIC_ACCESS_ENTRIES = {("specialGroup", "allAuthenticatedUsers"), ("specialGroup", "allUsers"),
+                         ("iamMember", "allUsers"), ("iamMember", "allAuthenticatedUsers")}
+
+
+def local_counts(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> dict[str, int | None]:
+    """Rows per table in the local build, as loaded by ``bq-load`` for this snapshot.
+
+    Per-snapshot tables count that snapshot's partition (0 when the source was absent);
+    cumulative and gold tables count the whole file (None when it is missing).
+    """
+    data_root, snap = Path(data_root), snapshot_date.isoformat()
+    out: dict[str, int | None] = {}
+
+    def rows(path: Path):
+        return pq.ParquetFile(path).metadata.num_rows if path.exists() else None
+
+    if "bronze" in layers:
+        for s in SOURCES:
+            out[f"{DATASETS['bronze']}.{s.table}"] = rows(data_root / "bronze" / s.table / snap / "data.parquet") or 0
+    if "silver" in layers:
+        for t in SILVER_PER_SNAPSHOT:
+            out[f"{DATASETS['silver']}.{t}"] = rows(data_root / "silver" / t / snap / "data.parquet") or 0
+        for t in SILVER_CUMULATIVE:
+            out[f"{DATASETS['silver']}.{t}"] = rows(data_root / "silver" / f"{t}.parquet")
+    if "gold" in layers:
+        for t in GOLD_TABLES:
+            out[f"{DATASETS['gold']}.{t}"] = rows(data_root / "gold" / f"{t}.parquet")
+    return out
+
+
+def _per_snapshot(name: str) -> bool:
+    ds, table = name.split(".", 1)
+    return ds == DATASETS["bronze"] or (ds == DATASETS["silver"] and table in SILVER_PER_SNAPSHOT)
+
+
+def count_query(project: str, names, snapshot_date: date) -> str:
+    snap = snapshot_date.isoformat()
+    parts = []
+    for name in sorted(names):
+        where = f" WHERE snapshot_date = DATE '{snap}'" if _per_snapshot(name) else ""
+        parts.append(f"SELECT '{name}' AS table_name, COUNT(*) AS row_count FROM `{project}.{name}`{where}")
+    return "\nUNION ALL\n".join(parts)
+
+
+def cpt_query(project: str = DEFAULT_PROJECT, definitions=None) -> str:
+    """Count CPT-shaped codes in every public table, and CPT rejects that show their value.
+
+    Columns come from the repo's definitions: ``hcpcs_code`` holds one code, ``hcpcs_codes``
+    (``ndc_wide``) a '; '-separated list.
+    """
+    from .silver import CPT_SHAPED
+
+    defs = definitions or load_definitions(Path(__file__).resolve().parents[2] / "bigquery" / "schemas")
+    one = CPT_SHAPED
+    listed = "(^|; )" + CPT_SHAPED.strip("^$") + "(;|$)"
+    parts = []
+    for layer in PUBLIC_LAYERS:
+        for table, d in sorted(defs[layer].items()):
+            names = {f["name"] for f in d["fields"]}
+            src = f"`{project}.{DATASETS[layer]}.{table}`"
+            if "hcpcs_code" in names:
+                parts.append(f"SELECT '{DATASETS[layer]}.{table}' AS table_name, COUNTIF(REGEXP_CONTAINS("
+                             f"hcpcs_code, r'{one}')) AS cpt_rows FROM {src}")
+            if "hcpcs_codes" in names:
+                parts.append(f"SELECT '{DATASETS[layer]}.{table}' AS table_name, COUNTIF(REGEXP_CONTAINS("
+                             f"hcpcs_codes, r'{listed}')) AS cpt_rows FROM {src}")
+            if table == "rejects":
+                parts.append(f"SELECT '{DATASETS[layer]}.{table}' AS table_name, COUNTIF(reason = 'cpt_withheld' "
+                             f"AND value IS NOT NULL) AS cpt_rows FROM {src}")
+    return "\nUNION ALL\n".join(parts)
+
+
+def _bq_dataset_access(project: str, dataset: str) -> list[dict]:
+    r = subprocess.run(["bq", f"--project_id={project}", "show", "--format=json", f"{project}:{dataset}"],
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout).get("access", [])
+
+
+def public_entries(access: list[dict]) -> list[dict]:
+    """Entries of a dataset's access list that let anyone read it."""
+    return [e for e in access or [] if any(e.get(k) == v for k, v in PUBLIC_ACCESS_ENTRIES)]
+
+
+def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT, *,
+                 query=bq_query_json, show=_bq_show, access=_bq_dataset_access, schema_dir: Path | None = None,
+                 out=print) -> list[str]:
+    """Every reason silver and gold are not ready to be made public. Reads only; an empty list means ready."""
+    schema_dir = Path(schema_dir) if schema_dir else Path(__file__).resolve().parents[2] / "bigquery" / "schemas"
+    defs = load_definitions(schema_dir)
+    problems: list[str] = []
+
+    want = local_counts(data_root, snapshot_date)
+    missing = [n for n, v in want.items() if v is None]
+    problems += [f"local build has no {n}: build {snapshot_date} before checking" for n in missing]
+    live = {r["table_name"]: int(r["row_count"])
+            for r in query(project, count_query(project, [n for n in want if want[n] is not None], snapshot_date))}
+    matched = 0
+    for name, n in sorted(want.items()):
+        if n is None:
+            continue
+        if live.get(name) != n:
+            problems.append(f"row count {name}: local {n:,}, BigQuery {live.get(name, 'missing')}")
+        else:
+            matched += 1
+    out(f"row counts: {matched} of {len(want)} tables match the local build for {snapshot_date}")
+
+    cpt = [r for r in query(project, cpt_query(project, defs)) if int(r["cpt_rows"])]
+    problems += [f"CPT: {r['table_name']} has {int(r['cpt_rows']):,} CPT-shaped code(s)" for r in cpt]
+    out("CPT: none in silver or gold" if not cpt else f"CPT: found in {len(cpt)} table(s)")
+
+    bronze_public = public_entries(access(project, DATASETS["bronze"]))
+    if bronze_public:
+        problems.append(f"{DATASETS['bronze']} is readable by the public: {bronze_public}")
+    for layer in PUBLIC_LAYERS:
+        state = "already public" if public_entries(access(project, DATASETS[layer])) else "private"
+        out(f"access: {DATASETS[layer]} {state}")
+    out(f"access: {DATASETS['bronze']} {'PUBLIC' if bronze_public else 'private'}")
+
+    expiring = query(project, expiry_query(project))
+    problems += [f"expires: {r['dataset']}.{r.get('table_name') or '(dataset default)'} "
+                 f"{r['option_name']} = {r['option_value']}" for r in expiring]
+    out("retention: nothing expires" if not expiring else f"retention: {len(expiring)} expiration(s) set")
+
+    drift = []
+    for layer, tables in defs.items():
+        for table, d in tables.items():
+            delta = table_delta(d, show(project, DATASETS[layer], table))
+            if delta:
+                drift.append(f"definition {DATASETS[layer]}.{table}: {sorted(delta)}")
+    problems += drift
+    out("definitions: every table matches the repo" if not drift else f"definitions: {len(drift)} table(s) differ; run bq-sync")
+
+    out("READY: silver and gold can be made public" if not problems
+        else f"NOT READY: {len(problems)} problem(s)")
+    for p in problems:
+        out(f"  - {p}")
+    return problems
