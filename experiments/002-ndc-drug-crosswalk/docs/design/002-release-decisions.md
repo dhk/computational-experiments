@@ -21,7 +21,7 @@ Changing a line here is allowed, but it is a scheduled change with a rebuild, no
 | Silver | public (`ndc_silver`) | no | no |
 | Gold | public (`ndc`) | yes | reads gold |
 
-Public read in BigQuery is `roles/bigquery.dataViewer` for `specialGroup:allAuthenticatedUsers`, as for Experiment 001. Readers' queries bill their own project.
+Public read in BigQuery is `roles/bigquery.dataViewer` for `specialGroup:allAuthenticatedUsers` and for `allUsers` (anyone), matching the live Experiment 001 datasets. The owner chose anyone on 2026-12-08. `ndcx bq-public` grants the signed-in entry; `allUsers` is added by hand, as it was for Experiment 001. Readers' queries bill their own project.
 
 ## What is withheld
 

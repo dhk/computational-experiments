@@ -160,16 +160,18 @@ clear it; running them is DHK's call.
 
 ## Phase 6: public read (gate D)
 
-Show DHK the `bq-check` result and the grant dry run, and ask who should read silver and gold.
-The FCC datasets are readable by signed-in Google accounts and also by anyone (`allUsers`),
-which was added by hand on 2026-12-07; `ndcx bq-public` grants signed-in accounts only.
+Show DHK the `bq-check` result and the grant dry run, and ask for his yes to the grant.
+DHK decided on 2026-12-08 that silver and gold are readable by anyone, like the FCC datasets:
+signed-in Google accounts (`allAuthenticatedUsers`) and `allUsers`. `ndcx bq-public` grants
+signed-in accounts only, so `allUsers` is added by hand as below. The audience is decided;
+the grant itself still waits for DHK's yes in this session.
 
 ```bash
 uv run ndcx --data "$D" bq-public                                   # dry run
 uv run ndcx --data "$D" bq-public --execute --snapshot "$SNAP"      # only on DHK's yes
 ```
 
-`--execute` re-runs `bq-check` and refuses on any problem. If DHK says to match FCC, also add
+`--execute` re-runs `bq-check` and refuses on any problem. In the same step, also add
 `allUsers` as a reader on `ndc_silver` and `ndc` the way you did for FCC: back up each access
 list first (`bq show --format=prettyjson computational-experiments:ndc > <backup file>`), then
 add the entry. Never touch `ndc_bronze`. Once a snapshot is public, later snapshots load into the
