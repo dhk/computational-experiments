@@ -35,7 +35,8 @@ def _show_matching(project, dataset, table):
     layer = {v: k for k, v in bigquery.DATASETS.items()}[dataset]
     if table in bigquery.CURRENT_VIEWS:
         return {"description": bigquery.view_description(table),
-                "view": {"query": bigquery.view_query(project, table)}}
+                "view": {"query": bigquery.view_query(project, table)},
+                "schema": {"fields": bigquery.view_columns(table)}}
     want = defs[layer][table]
     return {"description": want["description"], "schema": {"fields": [dict(f) for f in want["fields"]]}}
 

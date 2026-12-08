@@ -89,7 +89,8 @@ def test_sync_reads_bigquery_and_prints_only_the_differences(capsys):
 
 
 def _view(project, view):
-    return {"description": bigquery.view_description(view), "view": {"query": bigquery.view_query(project, view)}}
+    return {"description": bigquery.view_description(view), "view": {"query": bigquery.view_query(project, view)},
+            "schema": {"fields": bigquery.view_columns(view)}}
 
 
 def test_checked_in_view_ddl_matches():
@@ -101,6 +102,17 @@ def test_every_scd2_gold_table_has_a_current_view():
     scd2 = {t for t, d in gold.items() if "is_current" in {f["name"] for f in d["fields"]}}
     assert set(bigquery.CURRENT_VIEWS.values()) == scd2 | {"fact_package_snapshot"}
     assert not set(bigquery.CURRENT_VIEWS) & set(gold)
+
+
+def test_views_describe_every_column_and_notice_a_lost_description():
+    for view in bigquery.CURRENT_VIEWS:
+        cols = bigquery.view_columns(view)
+        assert cols and all(c["description"] for c in cols), view
+        assert "*" not in bigquery.view_query("p", view)
+    live = _view(bigquery.DEFAULT_PROJECT, "dim_package_current")
+    assert bigquery.view_delta(bigquery.DEFAULT_PROJECT, "dim_package_current", live) == {}
+    live["schema"]["fields"][0] = {"name": "package_sk"}
+    assert bigquery.view_delta(bigquery.DEFAULT_PROJECT, "dim_package_current", live) == {"describe": ["package_sk"]}
 
 
 def test_sync_creates_missing_views_and_never_replaces_a_table(capsys):
