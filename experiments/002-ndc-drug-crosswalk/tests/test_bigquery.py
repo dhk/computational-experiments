@@ -68,6 +68,8 @@ def test_sync_reads_bigquery_and_prints_only_the_differences(capsys):
 
     def show(project, dataset, table):
         layer = {v: k for k, v in bigquery.DATASETS.items()}[dataset]
+        if table in bigquery.CURRENT_VIEWS:
+            return _view(project, table)
         want = defs[layer][table]
         if table == "dim_date":
             return None  # missing: created from the DDL
@@ -84,6 +86,43 @@ def test_sync_reads_bigquery_and_prints_only_the_differences(capsys):
     assert "update computational-experiments:ndc.dim_labeler" in out
     assert "gold.sql" in out and "bronze.sql" not in out
     assert " mk " not in out and "GRANT" not in out
+
+
+def _view(project, view):
+    return {"description": bigquery.view_description(view), "view": {"query": bigquery.view_query(project, view)}}
+
+
+def test_checked_in_view_ddl_matches():
+    assert (DDL_DIR / "gold_views.sql").read_text() == bigquery.render_view_ddl(), "run `uv run ndcx ddl`"
+
+
+def test_every_scd2_gold_table_has_a_current_view():
+    gold = bigquery.load_definitions(SCHEMA_DIR)["gold"]
+    scd2 = {t for t, d in gold.items() if "is_current" in {f["name"] for f in d["fields"]}}
+    assert set(bigquery.CURRENT_VIEWS.values()) == scd2 | {"fact_package_snapshot"}
+    assert not set(bigquery.CURRENT_VIEWS) & set(gold)
+
+
+def test_sync_creates_missing_views_and_never_replaces_a_table(capsys):
+    defs = bigquery.load_definitions(SCHEMA_DIR)
+
+    def show(project, dataset, table):
+        if table == "dim_package_current":
+            return None
+        if table == "dim_product_current":
+            return {"description": "", "schema": {"fields": []}}  # a table in the way
+        if table in bigquery.CURRENT_VIEWS:
+            return _view(project, table)
+        want = defs["gold"][table]
+        return _live([dict(f) for f in want["fields"]], want["description"])
+
+    report = bigquery.sync(SCHEMA_DIR, DDL_DIR, execute=False, layers=("gold",), show=show)
+    assert report["ndc.dim_package_current"] == {"create": True}
+    assert "unexpected" in report["ndc.dim_product_current"]
+    out = capsys.readouterr().out
+    assert "VIEW `computational-experiments.ndc.dim_package_current`" in out
+    assert "VIEW `computational-experiments.ndc.dim_product_current`" not in out
+    assert "GRANT" not in out
 
 
 def test_type_mapping():
