@@ -29,10 +29,10 @@ Public read in BigQuery is `roles/bigquery.dataViewer` for `specialGroup:allAuth
 |---|---|---|
 | CPT codes (AMA licence) | Never in silver or gold. CPT-coded ASP rows stay in bronze; rejects count them with no value. | `silver.py` (`CPT_SHAPED`), `ndcx bq-check` |
 | Medicaid small cells | Kept null as CMS suppresses them (under 11). Never filled. | as delivered by CMS |
-| Labeler names | Published. Labelers are companies. | none needed, unless the check below finds people |
+| Labeler names | Published, including labelers named after a person. | none |
 | RxNorm | Current Prescribable Content only, SAB `RXNORM`. | `register`, `build`, silver |
 
-One check is still open: whether any FDA labeler is a person rather than a company. The owner has a read-only query that lists labeler names without a company word. If it finds people, a withholding rule is added here before anything goes public.
+Labeler names were checked on 2026-12-07: of 2,349 names with no company word, at least 50 look like people (personal names, MD-style credentials, practices named after a person). The owner decided on 2026-12-07 to publish them all: a labeler name is what the firm registered with the FDA as its public label, so no withholding rule applies.
 
 ## Licence and credit
 
