@@ -22,7 +22,7 @@ uv run fccasr acquire                 # real FCC files (about 300 MB compressed)
 uv run fccasr build <snapshot-date>
 ```
 
-`acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date>`; use the files' own date (`curl -R` keeps it), not the download date.
+`acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date> --downloaded-at <date>`; the snapshot date is the files' own date (`curl -R` keeps it), and `--downloaded-at` is when you downloaded them, a date or an ISO time with an offset. It is recorded as `retrieved_at` and shown on the map's About panel; without it the panel shows only the snapshot date. `uls-register` takes the same option. Registering again keeps what was recorded for files whose bytes have not changed.
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
