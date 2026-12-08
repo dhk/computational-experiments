@@ -2,9 +2,11 @@
 
 An integrated, public view of U.S. drugs keyed on the National Drug Code (NDC): products, packages, ingredients, therapeutic classes, RxNorm concepts and the CMS files that price and pay for them. It is meant as a public dataset in BigQuery and as a testbed for dashboard tools.
 
+**To use the data, [start here](docs/start-here.md).**
+
 ## Status
 
-The first real snapshot (2026-12-05) is loaded into BigQuery and private. Nothing is public yet. Release decisions are in [`docs/design/002-release-decisions.md`](docs/design/002-release-decisions.md); the plan is issue #96.
+Silver and gold are public in BigQuery (`computational-experiments.ndc` and `ndc_silver`), first released 2026-12-08. Release decisions are in [`docs/design/002-release-decisions.md`](docs/design/002-release-decisions.md); the plan is issue #96.
 
 - [x] Source, licence and schema proposal: [`docs/design/001-ndc-public-dataset.md`](docs/design/001-ndc-public-dataset.md)
 - [x] Owner's decisions on exclusions, licence, project and scope (approved 2026-12-05)
@@ -12,7 +14,7 @@ The first real snapshot (2026-12-05) is loaded into BigQuery and private. Nothin
 - [x] BigQuery table definitions, column descriptions and delta sync: [`bigquery/README.md`](bigquery/README.md)
 - [x] First real build and private BigQuery load (snapshot 2026-12-05)
 - [x] Release decisions signed off (2026-12-07)
-- [ ] `ndcx bq-check` passes on the 2026-12-05 load, then silver and gold made public
+- [x] `ndcx bq-check` passes, and silver and gold are public (snapshot 2026-12-08)
 - [ ] Hugging Face dataset (gold)
 - [ ] BI document corpus
 - [ ] Visualization page
