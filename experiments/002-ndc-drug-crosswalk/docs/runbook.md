@@ -29,7 +29,7 @@ clean, or memory or the heavy lock blocks you. Never run `retention --execute`, 
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk   # code, detached at origin/main
 D=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data        # the only data folder
-RUN=/home/dhk/src/computational-experiments/scripts/ce-run
+RUN=/home/dhk/src/ce-ndc-checks/scripts/ce-run
 ```
 
 The code runs from the `ce-ndc-checks` worktree so that `ce-ndc`, where main is checked out,
@@ -41,7 +41,7 @@ command block.
 
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk
-RUN=/home/dhk/src/computational-experiments/scripts/ce-run
+RUN=/home/dhk/src/ce-ndc-checks/scripts/ce-run
 git -C /home/dhk/src/ce-ndc-checks fetch origin
 git -C /home/dhk/src/ce-ndc-checks checkout --detach origin/main
 cd "$CODE" && pwd && git status -sb && git log -1 --oneline
@@ -62,7 +62,7 @@ Pick the snapshot date once (lobster runs on UTC) and use it everywhere after.
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk
 D=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data
-RUN=/home/dhk/src/computational-experiments/scripts/ce-run
+RUN=/home/dhk/src/ce-ndc-checks/scripts/ce-run
 SNAP=$(date -u +%F); echo "SNAP=$SNAP"
 cd "$CODE"
 ls "$D/raw"                                            # earlier snapshots, never touch them
@@ -102,7 +102,7 @@ cd "$CODE" && uv run ndcx --data "$D" register "$SNAP" && cat "$D/raw/$SNAP/mani
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk
 D=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data
-RUN=/home/dhk/src/computational-experiments/scripts/ce-run
+RUN=/home/dhk/src/ce-ndc-checks/scripts/ce-run
 SNAP=<the date from phase 1>
 cd "$CODE" && free -g && "$RUN" --running
 "$RUN" --heavy --note "ndc build $SNAP" -- uv run ndcx --data "$D" build "$SNAP"
