@@ -4,6 +4,9 @@ A handover for the Claude session on lobster. It takes one new snapshot of the N
 crosswalk (Experiment 002) from download to a checked BigQuery release. Work through it in
 order. Each phase says what to run, what a good result looks like, and when to stop.
 
+**`ndc` and `ndc_silver` have been public since 2026-12-08. A load now changes public data as it
+runs.** There is no private staging step, so the yes at gate C is a yes to publish.
+
 Read the root `CLAUDE.md` and `experiments/002-ndc-drug-crosswalk/CLAUDE.md` first. The release
 decisions (names, what is withheld, retention, snapshot cadence) are in
 `docs/design/002-release-decisions.md`; follow them and change none of them.
@@ -17,8 +20,8 @@ earlier yes for another snapshot is not that yes.
 |---|---|---|
 | A | building without a source file that is missing (phase 2) | which files are missing |
 | B | `bq-sync --execute`, if the dry run shows any difference (phase 4) | the dry-run output |
-| C | `bq-load <date> --execute` (phase 4) | the dry-run output and the build summary |
-| D | any public grant (phase 6) | the `bq-check` result and the grant dry run |
+| C | `bq-load <date> --execute` (phase 4): this publishes | the dry-run output, the build summary, and that readers see it at once |
+| D | a new or changed public grant (phase 6) | the `bq-check` result and the grant dry run |
 
 Also stop and report, without trying a workaround, if any command fails twice, a check is not
 clean, or memory or the heavy lock blocks you. Never run `retention --execute`, `rebuild`,
@@ -86,6 +89,10 @@ ASP and NSDE have no stable download address (see `data/README.md`). Check wheth
 | `asp_payment_limit` | CMS ASP payment limit file, saved as CSV, quarter in the name (`asp_payment_limit_2026q4.csv`) |
 | `asp_ndc_hcpcs` | CMS ASP NDC–HCPCS crosswalk, saved as CSV, quarter in the name |
 
+Each CMS zip holds more than one CSV. The 2026-12-05 and 12-08 snapshots used the "section 508"
+versions: the Medicare Part B Payment Limit File for `asp_payment_limit_<quarter>.csv` and the
+ASP NDC-HCPCS Crosswalk for `asp_ndc_hcpcs_<quarter>.csv`. If the choice isn't clear, ask.
+
 If any is missing, stop at gate A and tell DHK which. He either places them, or says to build
 without them. A missing source is allowed: that layer is simply not refreshed, and no history
 is closed. Do not copy files from an earlier snapshot into this one. Once the files are there:
@@ -119,9 +126,11 @@ Read the printed summary and compare it with the previous snapshot's report
 - `rejects_by_reason`: `cpt_withheld` is expected (CPT codes kept out of silver and gold). Report
   any other reason with a count above a few hundred.
 - Row counts per source and per gold table: report any that moved more than 10% from the
-  previous snapshot, or dropped to 0.
+  previous snapshot, or dropped to 0. `fact_package_snapshot` is expected to grow by about one
+  snapshot's packages each time (about 675,000 rows), so check that its latest `snapshot_date`
+  matches `ndc_wide`'s row count instead.
 
-## Phase 4: load into BigQuery (still private)
+## Phase 4: load into BigQuery (publishes)
 
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk
@@ -132,7 +141,7 @@ uv run ndcx --data "$D" bq-sync              # dry run
 uv run ndcx --data "$D" bq-load "$SNAP"      # dry run
 ```
 
-If `bq-sync` shows any difference, that is gate B: show DHK, and run `bq-sync --execute` only
+`bq-sync` also covers the `*_current` views in `ndc`. If `bq-sync` shows any difference, that is gate B: show DHK, and run `bq-sync --execute` only
 on his yes. It never drops or retypes a column; if it reports one, stop. Then gate C: show DHK
 the `bq-load` dry run with the phase 3 summary, and on his yes:
 
@@ -142,6 +151,8 @@ the `bq-load` dry run with the phase 3 summary, and on his yes:
 
 `bq-load --execute` replaces this snapshot's partitions (safe to repeat), re-runs `bq-sync` to
 restore descriptions, and then runs the retention check. It fails if anything would expire.
+Gold and history tables are replaced one at a time, so readers can see a mix of snapshots while
+the load runs (12 minutes on 2026-12-08). If it fails partway, stop and report at once.
 
 ## Phase 5: checks (read-only)
 
@@ -158,25 +169,35 @@ Good: `retention ok` and `READY: silver and gold can be made public`. Anything e
 report every problem line. If an expiry is found, `ndcx retention` prints the statements that
 clear it; running them is DHK's call.
 
-## Phase 6: public read (gate D)
+## Phase 6: public read (gate D, only if access changes)
 
-Show DHK the `bq-check` result and the grant dry run, and ask for his yes to the grant.
-DHK decided on 2026-12-08 that silver and gold are readable by anyone, like the FCC datasets:
-signed-in Google accounts (`allAuthenticatedUsers`) and `allUsers`. `ndcx bq-public` grants
-signed-in accounts only, so `allUsers` is added by hand as below. The audience is decided;
-the grant itself still waits for DHK's yes in this session.
+Silver and gold are readable by anyone, like the FCC datasets: `allAuthenticatedUsers` and
+`allUsers` (DHK's decision, granted 2026-12-08). Later snapshots load into the same datasets, so
+a normal run skips this phase: `bq-check` should report both as `already public` and
+`ndc_bronze` as `private`. Anything else: stop and report.
+
+Only to grant again (after a revoke, or on new datasets), with DHK's yes in this session:
 
 ```bash
 uv run ndcx --data "$D" bq-public                                   # dry run
-uv run ndcx --data "$D" bq-public --execute --snapshot "$SNAP"      # only on DHK's yes
+uv run ndcx --data "$D" bq-public --execute --snapshot "$SNAP"      # signed-in accounts
 ```
 
-`--execute` re-runs `bq-check` and refuses on any problem. In the same step, also add
-`allUsers` as a reader on `ndc_silver` and `ndc` the way you did for FCC: back up each access
-list first (`bq show --format=prettyjson computational-experiments:ndc > <backup file>`), then
-add the entry. Never touch `ndc_bronze`. Once a snapshot is public, later snapshots load into the
-same public datasets, so gate D is needed only for the first public release or a change in who
-can read.
+`--execute` re-runs `bq-check` and refuses on any problem. `ndcx bq-public` does not grant
+`allUsers`, so add it to `ndc` and `ndc_silver` in the same step, backing up each access list
+first. Never touch `ndc_bronze`.
+
+```bash
+B=/home/dhk/data/bq-access-backup/$(date -u +%Y%m%dT%H%MZ)-ndc; mkdir -p "$B"
+for ds in ndc ndc_silver; do
+  bq show --format=prettyjson computational-experiments:$ds > "$B/$ds.json"
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); e={"role":"READER","iamMember":"allUsers"}; d["access"] += [] if e in d["access"] else [e]; json.dump(d,open(sys.argv[2],"w"),indent=2)' "$B/$ds.json" "$B/$ds.new.json"
+  bq update --source "$B/$ds.new.json" computational-experiments:$ds
+done
+```
+
+Check the access lists with `bq show`. A request with no sign-in returns HTTP 401 even for a
+public dataset, so it proves nothing; a query from a second Google account does.
 
 ## Phase 7: report
 
