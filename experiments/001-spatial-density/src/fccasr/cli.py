@@ -14,6 +14,13 @@ HERE = Path(__file__).resolve().parents[2]  # experiments/001-spatial-density
 DEFAULT_DATA = HERE / "data"
 
 
+def _downloaded_at(value: str) -> str:
+    try:
+        return acquire.parse_downloaded_at(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="fccasr", description=__doc__)
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data root (default: %(default)s)")
@@ -27,6 +34,9 @@ def main(argv=None) -> None:
 
     r = sub.add_parser("register", help="write a manifest for zips already placed in raw/<date>/")
     r.add_argument("snapshot_date", type=date.fromisoformat)
+    r.add_argument("--downloaded-at", metavar="DATE_OR_TIME", type=_downloaded_at,
+                    help="when the zips were downloaded: a date (2026-12-04) or an ISO time with an offset; "
+                    "recorded as retrieved_at (issue #74)")
 
     for name, help_ in (("build", "build bronze, silver and gold for one snapshot"),
                         ("rebuild", "rebuild every layer from all raw snapshots, oldest first")):
@@ -144,6 +154,9 @@ def main(argv=None) -> None:
     ua.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
     ur = sub.add_parser("uls-register", help="write a manifest for licence zips already placed in uls/raw/<date>/")
     ur.add_argument("snapshot_date", type=date.fromisoformat)
+    ur.add_argument("--downloaded-at", metavar="DATE_OR_TIME", type=_downloaded_at,
+                    help="when the zips were downloaded: a date (2026-12-04) or an ISO time with an offset; "
+                    "recorded as retrieved_at (issue #74)")
     sub.add_parser("uls-sample", help="write the synthetic ULS sample snapshots into uls/raw/")
     for name, help_ in (("uls-build", "build ULS bronze, silver and gold for one snapshot (build ASR first)"),
                         ("uls-rebuild", "rebuild every ULS layer from all raw ULS snapshots, oldest first")):
@@ -213,7 +226,8 @@ def main(argv=None) -> None:
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
                               families=tuple(args.families.split(",")), via=args.via))
     elif args.cmd == "register":
-        print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date))
+        print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date,
+                                     args.downloaded_at))
     elif args.cmd in ("build", "rebuild"):
         opts = dict(suppressions=args.suppressions, backfill=not args.no_backfill)
         if args.cmd == "build":
@@ -301,7 +315,8 @@ def _uls(args) -> None:
         print(uls_acquire.acquire(raw, snapshot_date=args.snapshot_date,
                                   families=tuple(args.families.split(",")), via=args.via))
     elif args.cmd == "uls-register":
-        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date))
+        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date,
+                                         args.downloaded_at))
     elif args.cmd == "uls-sample":
         for p in uls_sample.write_sample(raw):
             print(p)

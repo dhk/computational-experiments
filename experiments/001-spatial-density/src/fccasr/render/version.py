@@ -116,7 +116,8 @@ def lines(v: dict) -> list[str]:
     for key, label in (("asr", "ASR"), ("uls", "ULS")):
         s = d.get(key)
         if s:
-            got = "" if v.get("synthetic") else f", downloaded {s.get('downloaded_at') or 'unknown'}"
+            # #74: a missing download time is left out; the snapshot date still says how current it is.
+            got = "" if v.get("synthetic") or not s.get("downloaded_at") else f", downloaded {s['downloaded_at']}"
             out.append(f"  {label} snapshot {s['snapshot_date']}{got}")
     if d.get("grid"):
         out.append(f"  density grid on snapshot {d['grid']['snapshot_date']}")
