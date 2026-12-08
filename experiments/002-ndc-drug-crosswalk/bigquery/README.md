@@ -55,6 +55,10 @@ Per-snapshot tables load into their own partition (`table$YYYYMMDD`) with `--rep
 
 Medicaid State Drug Utilization Data is the one large source: each annual file covers every state, quarter and NDC. Load one recent year first and check its size before loading the archive.
 
+## Current views
+
+`ndc` has a `<name>_current` view for each SCD Type 2 dimension and bridge, so a query needs no history filter: `dim_package_current`, `dim_product_current` and so on. `fact_package_snapshot_current` holds the latest snapshot only. `ndc_wide` is already current. `bq-sync` creates and updates the views from `ddl/gold_views.sql`.
+
 ## 5. Make silver and gold public (after the first real load checks out)
 
 The owner approved public access on 2026-12-05, to follow a checked first load. Two read-only checks come first:
