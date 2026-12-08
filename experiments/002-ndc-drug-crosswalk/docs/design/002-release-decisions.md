@@ -32,7 +32,7 @@ Public read in BigQuery is `roles/bigquery.dataViewer` for `specialGroup:allAuth
 | Labeler names | Published, including labelers named after a person. | none |
 | RxNorm | Current Prescribable Content only, SAB `RXNORM`. | `register`, `build`, silver |
 
-Labeler names were checked on 2026-12-07: of 2,349 names with no company word, at least 50 look like people (personal names, MD-style credentials, practices named after a person). The owner decided on 2026-12-07 to publish them all: a labeler name is what the firm registered with the FDA as its public label, so no withholding rule applies.
+Labeler names were checked on 2026-12-07: of 2,349 names with no company word, at least 50 look like people (personal names, MD-style credentials, practices named after a person). The owner decided on 2026-12-07 to publish them all, so no withholding rule applies to labeler names.
 
 ## Licence and credit
 
