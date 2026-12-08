@@ -4,15 +4,18 @@ An integrated, public view of U.S. drugs keyed on the National Drug Code (NDC): 
 
 ## Status
 
-Pipeline built and tested on made-up files. No Google Cloud resource exists yet, and nothing is public.
+The first real snapshot (2026-12-05) is loaded into BigQuery and private. Nothing is public yet. Release decisions are in [`docs/design/002-release-decisions.md`](docs/design/002-release-decisions.md); the plan is issue #96.
 
 - [x] Source, licence and schema proposal: [`docs/design/001-ndc-public-dataset.md`](docs/design/001-ndc-public-dataset.md)
 - [x] Owner's decisions on exclusions, licence, project and scope (approved 2026-12-05)
-- [x] Pipeline (acquire, bronze, silver, gold) on synthetic data, Medicaid State Drug Utilization Data included
-- [x] BigQuery table definitions and dry-run commands: [`bigquery/README.md`](bigquery/README.md)
-- [ ] Download real files ([`data/README.md`](data/README.md)) and check the build report
-- [ ] First real load and checks
-- [ ] Dashboard demos
+- [x] Pipeline (acquire, bronze, silver, gold) with Medicaid State Drug Utilization Data
+- [x] BigQuery table definitions, column descriptions and delta sync: [`bigquery/README.md`](bigquery/README.md)
+- [x] First real build and private BigQuery load (snapshot 2026-12-05)
+- [x] Release decisions signed off (2026-12-07)
+- [ ] `ndcx bq-check` passes on the 2026-12-05 load, then silver and gold made public
+- [ ] Hugging Face dataset (gold)
+- [ ] BI document corpus
+- [ ] Visualization page
 
 ## Approach
 
