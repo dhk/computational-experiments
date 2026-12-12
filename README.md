@@ -10,6 +10,7 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 |---|---|---|---|
 | 001 | Incremental multiscale spatial density discovery | [Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3) | Planned |
 | 002 | NDC–CMS drug crosswalk: a public, integrated drug dataset and dashboard testbed | [Research Ledger #4](https://github.com/dhk/open-research-ledger/issues/4) | In progress |
+| 003 | U.S. bank entities and ownership with history (public dataset) | Not yet in the Research Ledger | Phase 1 built; first real load run locally |
 | 005 | Multi-tenant MCP by design | [Research Ledger #5](https://github.com/dhk/open-research-ledger/issues/5) | Planned — [charter](experiments/005-multi-tenant-mcp/README.md) |
 
 Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
