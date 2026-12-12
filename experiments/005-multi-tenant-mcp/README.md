@@ -24,12 +24,14 @@ Engineers building shared MCP services, application teams adopting agent interfa
 ## Status
 
 - [x] Prior-art synthesis and experiment charter.
-- [ ] Approved first implementation PR: test-only authorization boundary.
+- [~] First implementation PR: test-only authorization boundary (draft PR open; not merged). See [first PR and plan](docs/design/003-first-pr-and-plan.md).
 - [ ] Real OAuth verifier integration and local interoperability tests.
 - [ ] Controlled comparisons and reproducible results.
 - [ ] Static educational website, reviewed before publication.
 
-No experimental results or production-security claims exist yet.
+No experimental results or production-security claims exist yet. The first PR adds correctness tests against a fake verifier only.
+
+Run the tests: `uv sync --locked --extra dev && uv run pytest -q` from this folder.
 
 ## Start here
 
