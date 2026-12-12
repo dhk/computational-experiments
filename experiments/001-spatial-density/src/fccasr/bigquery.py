@@ -228,6 +228,13 @@ def describe_commands(project: str = DEFAULT_PROJECT, layers=("bronze", "silver"
     return [describe_command(layer, t, project, schema_dir) for layer in layers for t in layer_tables(layer)]
 
 
+# A partition load keeps the table's schema, so a column added to a per-snapshot table (PR 84
+# adds ``attention`` and ``name_withheld`` to silver ``reg_en``, ``app_en``, ``uls_en``) would
+# fail the load. Let the load add new nullable columns; it never drops or retypes one, and
+# ``describe`` sets their descriptions afterwards. Older partitions read null there.
+ADD_FIELDS = ["--schema_update_option=ALLOW_FIELD_ADDITION"]
+
+
 def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT,
                   layers=("bronze", "silver", "gold")) -> list[list[str]]:
     """``bq load`` commands for one snapshot's partitions and the cumulative tables.
@@ -246,7 +253,7 @@ def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
     def add(layer, table, path, partition):
         if path.exists():
             target = f"{project}:{DATASETS[layer]}.{table}" + (f"${decorator}" if partition else "")
-            cmds.append(base + [target, str(path)])
+            cmds.append(base + (ADD_FIELDS if partition else []) + [target, str(path)])
             if not partition:
                 # Replacing a whole table takes the schema from the Parquet file,
                 # which carries no descriptions, so put them back.

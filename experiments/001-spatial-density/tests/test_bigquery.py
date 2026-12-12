@@ -27,6 +27,10 @@ def test_load_commands_replace_one_partition_and_never_create_or_grant(built):
     assert "computational-experiments:fcc_wireless_bronze.reg_ra$20261129" in targets
     assert "computational-experiments:fcc_wireless.fact_registration_snapshot" in targets
     assert all(c[3] == "load" and "--replace" in c for c in cmds)
+    # A partition load may add a new nullable column (PR 84); a whole-table load takes its
+    # schema from the file and needs no option.
+    opt = "--schema_update_option=ALLOW_FIELD_ADDITION"
+    assert all((opt in c) == ("$" in c[-2]) for c in cmds)
     # Whole-table replacements are each followed by a bq update restoring descriptions.
     updates = [c for c in all_cmds if c[3] != "load"]
     assert [c[-1] for c in updates] == [t for t in targets if "$" not in t]

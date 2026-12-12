@@ -21,6 +21,7 @@ import pyarrow.parquet as pq
 
 from ..bigquery import (
     _LEGACY_TYPES,
+    ADD_FIELDS,
     DATASETS,
     DEFAULT_PROJECT,
     EXPERIMENT_DIR,
@@ -185,12 +186,12 @@ def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
             for i, f in enumerate(files):
                 # The first file replaces the partition; the rest append to it.
                 flag = ["--replace"] if i == 0 else []
-                cmds.append(base + flag + [f"{project}:{DATASETS['bronze']}.{t}${decorator}", str(f)])
+                cmds.append(base + flag + ADD_FIELDS + [f"{project}:{DATASETS['bronze']}.{t}${decorator}", str(f)])
     if "silver" in layers:
         for t in SILVER_PER_SNAPSHOT:
             f = p["silver"] / t / snap / "data.parquet"
             if f.exists():
-                cmds.append(base + ["--replace", f"{project}:{DATASETS['silver']}.{t}${decorator}", str(f)])
+                cmds.append(base + ["--replace"] + ADD_FIELDS + [f"{project}:{DATASETS['silver']}.{t}${decorator}", str(f)])
     whole = ([("silver", t, p["silver"] / f"{t}.parquet") for t in SILVER_CUMULATIVE] if "silver" in layers else []) \
         + ([("gold", t, p["gold"] / f"{t}.parquet") for t in GOLD_TABLES] if "gold" in layers else [])
     for layer, t, f in whole:
