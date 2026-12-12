@@ -61,6 +61,9 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   `questions` live in `dataset.yml` too; table notes also reach the card and BigQuery. Every worked
   question runs on the staged files, and a failing one, or one that returns a name or contact
   column, stops the stage. Design: `docs/design/001-agent-context.md`.
+- Vendor extensions live in `vendors/<name>/` (guide: `vendors/README.md`). `fccasr vendor-run`
+  reads gold, and public silver if the vendor asks, in a locked DuckDB connection, and writes
+  only to `--out`. It is heavy on real data. Publishing a vendor view anywhere needs DHK's yes.
 
 ## Rules for this data
 
