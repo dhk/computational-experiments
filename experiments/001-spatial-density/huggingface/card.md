@@ -30,6 +30,7 @@ configs:
 - **Map:** [fcc-wireless.dhk.io](https://fcc-wireless.dhk.io/)
 - **BigQuery:** `{{bq_dataset}}` (same tables and descriptions)
 - **Code and full pipeline:** [github.com/dhk/computational-experiments](https://github.com/dhk/computational-experiments/tree/main/experiments/001-spatial-density), Experiment 001
+- **For AI agents:** [`llms.txt`](llms.txt) and [`agents/CONTEXT.md`](agents/CONTEXT.md) (rules, joins, worked queries with results on this release), [`agents/semantics.json`](agents/semantics.json) (the same as data)
 {{manifest}}
 ## Tables
 

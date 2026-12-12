@@ -16,7 +16,7 @@ from ..acquire import (
     _fetch,
     _last_modified_date,
     read_manifest,
-    sha256_file,
+    register_files,
     write_manifest,
 )
 from .layouts import COMPLETE_FILE_BASE_URL, FAMILIES
@@ -54,14 +54,6 @@ def acquire(raw_root: Path, base_url: str = COMPLETE_FILE_BASE_URL, snapshot_dat
     return snap_dir
 
 
-def register_local(snap_dir: Path, snapshot_date: date) -> Path:
+def register_local(snap_dir: Path, snapshot_date: date, downloaded_at: str | None = None) -> Path:
     """Write a manifest for licence zips placed in ``snap_dir`` by hand (no download)."""
-    snap_dir = Path(snap_dir)
-    files = {}
-    for fam, name in FAMILIES.items():
-        p = snap_dir / name
-        if p.exists():
-            files[fam] = {"url": None, "retrieved_at": None, "last_modified": None,
-                          "bytes": p.stat().st_size, "sha256": sha256_file(p), "file": p.name}
-    write_manifest(snap_dir, snapshot_date, files)
-    return snap_dir
+    return register_files(snap_dir, snapshot_date, dict(FAMILIES), downloaded_at)

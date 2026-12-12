@@ -31,8 +31,17 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - After a change to tables: `bq-sync` (dry run), then `bq-sync --execute`.
 - Load: `bq-load <date>`, then `--execute`; it re-runs `bq-sync` afterwards to restore
   descriptions. Per-snapshot partitions load with `--replace`, so reloading is safe.
+- Retention: `retention --check` fails if anything expires; `retention` prints the
+  statements that clear it and `--execute` runs them (a change: DHK's yes first).
+  `bq-load --execute` runs the check after every load.
+- `bq-check <date>` (read-only) is the gate before going public: row counts against the
+  local build, no CPT codes in silver or gold, bronze private, nothing expires,
+  definitions match.
 - Public read: `bq-public` prints the grants for `ndc_silver` and `ndc`; `--execute`
-  needs DHK's yes in this session. `ndc_bronze` is never public.
+  needs `--snapshot <date>`, runs `bq-check` first and refuses on any problem. It
+  still needs DHK's yes in this session. `ndc_bronze` is never public.
+- Release decisions (names, withholding, retention, snapshots):
+  `docs/design/002-release-decisions.md`. Change them only with DHK.
 
 ## Rules for this data
 

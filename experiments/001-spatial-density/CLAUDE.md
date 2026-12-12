@@ -56,6 +56,11 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
   generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
   `fccasr uls-ddl`.
+- `hf-stage` also writes the agent layer: `llms.txt`, `agents/CONTEXT.md` and
+  `agents/semantics.json` (`src/fccasr/agent_docs.py`). Its rules, per-table `notes` and worked
+  `questions` live in `dataset.yml` too; table notes also reach the card and BigQuery. Every worked
+  question runs on the staged files, and a failing one, or one that returns a name or contact
+  column, stops the stage. Design: `docs/design/001-agent-context.md`.
 
 ## Rules for this data
 
