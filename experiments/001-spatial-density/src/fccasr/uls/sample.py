@@ -53,9 +53,9 @@ def hd(usi, call, svc, status="A", **kw):
     return line("HD", **_key(usi, call, "HD"), **base)
 
 
-def en(usi, call, etype, name, applicant="C", **kw):
+def en(usi, call, etype, name, applicant="C", frn="0000000099", **kw):
     return line("EN", **_key(usi, call, "EN"), entity_type=etype, entity_name=name,
-                applicant_type_code=applicant, frn="0000000099", city="EXAMPLEVILLE", state="KS", **kw)
+                applicant_type_code=applicant, frn=frn, city="EXAMPLEVILLE", state="KS", **kw)
 
 
 def lo(usi, call, n, lat, lon, asr="", ltype="F", **kw):
@@ -104,7 +104,7 @@ def families(snapshot: date) -> dict[str, dict[str, list[str]]]:
         "PA": [pa(*a, 1, (1, 1), (2, 1)), pa(*a, 2, (2, 1), (1, 1))],
         "EM": [em(*a, 1, 1, "6175.00000000", "30M0D7W", status_date="2006-06-23 14:59:05.186")],
     }
-    b_en = en(*b, "L", "PAT EXAMPLE", applicant="I", first_name="PAT", last_name="EXAMPLE",
+    b_en = en(*b, "L", "PAT EXAMPLE", applicant="I", frn="0000000098", first_name="PAT", last_name="EXAMPLE",
               phone="5550200", email="pat@example.invalid", street_address="2 EXAMPLE LANE")
     lmpriv = {
         "HD": [hd(*b, "IG")],

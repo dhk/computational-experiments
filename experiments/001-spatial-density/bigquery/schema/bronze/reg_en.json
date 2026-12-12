@@ -57,7 +57,7 @@
     "name": "entity_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold when the entity type is Individual or not given, or when the name holds an email address, a phone number or a PO box. FCC data element: \"Entity Name\"."
+    "description": "As delivered, text. Name of the organisation, or of the person when the entity is an individual. Null in silver and gold where name_withheld is true. FCC data element: \"Entity Name\"."
   },
   {
     "name": "first_name",
@@ -141,7 +141,7 @@
     "name": "attention",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "As delivered, text. Attention line of the contact's mailing address. FCC data element: \"Attention\". Contact detail: kept only in this private bronze dataset."
+    "description": "As delivered, text. Attention line of the contact's mailing address. Published only where the record's name is; null in silver and gold where name_withheld is true, or where the attention line itself holds an email address, a phone number or a PO box (#64). FCC data element: \"Attention\"."
   },
   {
     "name": "frn",

@@ -136,3 +136,35 @@ def test_inputs_that_could_expose_a_person_stop_the_run(data, tmp_path):
     make_vendor(root)
     with pytest.raises(SystemExit, match="could expose people"):
         vendors.run("acme", bad, tmp_path / "out", vendors_root=root)
+
+
+def test_the_withheld_flag_decides_where_a_table_has_one(tmp_path):
+    # PR 84: an Individual filer who also files as a business is published (flag false);
+    # a name on a row whose flag is set is refused. With no flag, the type rule applies.
+    con = duckdb.connect()
+    con.execute("""create view dim_owner as select * from (values
+        ('Acme Towers', 'I', false), (null, 'I', true), (null, null, true))
+        t(entity_name, entity_type_code, name_withheld)""")
+    assert vendors.privacy_problems(con, {"dim_owner": ("gold", [])}) == []
+    con.execute("""create or replace view dim_owner as select * from (values
+        ('A Person', 'I', true)) t(entity_name, entity_type_code, name_withheld)""")
+    assert vendors.privacy_problems(con, {"dim_owner": ("gold", [])}) == [
+        "dim_owner shows 1 names on rows whose name is withheld"]
+    con.execute("""create or replace view uls_en as select * from (values
+        ('A Person', 'I')) t(entity_name, applicant_type_code)""")
+    assert vendors.privacy_problems(con, {"uls_en": ("silver", [])}) == [
+        "uls_en shows 1 names where the type is Individual or not given"]
+
+
+def test_an_attention_line_follows_its_name(tmp_path):
+    con = duckdb.connect()
+    con.execute("""create view uls_en as select * from (values
+        ('Acme', 'Attn Ops', false), (null, null, true)) t(entity_name, attention_line, name_withheld)""")
+    assert vendors.privacy_problems(con, {"uls_en": ("silver", [])}) == []
+    con.execute("""create or replace view uls_en as select * from (values
+        (null, 'Attn Someone', true)) t(entity_name, attention_line, name_withheld)""")
+    assert vendors.privacy_problems(con, {"uls_en": ("silver", [])}) == [
+        "uls_en.attention_line is set on 1 rows whose name is withheld"]
+    con.execute("create or replace view reg_en as select 'Attn' as attention")
+    assert vendors.privacy_problems(con, {"reg_en": ("silver", [])}) == [
+        "reg_en has contact columns ['attention']"]

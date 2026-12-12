@@ -53,7 +53,7 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
     con.sql("""
         create temp table dim_owner as
         select h.owner_sk, h.registration_number, h.unique_system_identifier,
-               h.entity_name, h.entity_type_code, et.description as entity_type,
+               h.entity_name, h.name_withheld, h.entity_type_code, et.description as entity_type,
                h.entity_type_other, h.frn, h.city, h.state,
                h.valid_from, h.valid_to, h.is_current, h.history_source
         from owner_h h left join entity_types et on et.code = h.entity_type_code

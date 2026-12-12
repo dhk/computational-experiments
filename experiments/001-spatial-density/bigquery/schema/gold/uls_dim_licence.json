@@ -87,7 +87,13 @@
     "name": "licensee_name",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Licensee's entity name. Null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box: those names stay in private bronze, and uls_record_url links to the FCC's public record."
+    "description": "Licensee's entity name. Null where licensee_name_withheld is true: those names stay in private bronze, and uls_record_url links to the FCC's public record."
+  },
+  {
+    "name": "licensee_name_withheld",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07."
   },
   {
     "name": "licensee_frn",

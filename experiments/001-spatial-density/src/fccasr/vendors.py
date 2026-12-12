@@ -10,7 +10,8 @@ documents in any format (copied through untouched), and optionally SQL files, ea
 * **Fixed, the data boundary.** A run reads only the public layers: gold always, and
   silver when the manifest asks for ``stage: silver``. Never bronze, never raw. Inputs
   are re-checked before anything runs: no contact column, no person-name part that is
-  set, and no owner or licensee name where the type is Individual or not given (DHK's
+  set, and no owner or licensee name on a row whose withheld flag is set, or, in a
+  table with no flag, where the type is Individual or not given (DHK's
   rule, PR 44). The
   DuckDB connection is locked to exactly those files: no other file, no network, no
   extension, no settings change.
@@ -53,12 +54,17 @@ MANIFEST_KEYS = {"name", "title", "maintainer", "description", "stage", "documen
 # Contact columns live only in bronze (silver.BRONZE_ONLY, uls.silver.BRONZE_ONLY); a run
 # refuses any input or view that has one. ``zip_code`` is not here because gold's
 # dim_structure.zip_code is the structure's site, which is published.
-CONTACT_COLUMNS = {"phone", "fax", "email", "internet_address", "street_address", "street_address2", "po_box",
-                   "attention", "attention_line"}
+CONTACT_COLUMNS = {"phone", "fax", "email", "internet_address", "street_address", "street_address2", "po_box"}
+# The attention line is published only where its name is (PR 84): with a withheld flag it is
+# refused on rows whose flag is set; in a table with no flag the column is refused outright.
+ATTENTION_COLUMNS = {"attention", "attention_line"}
 # Person-name parts exist in some public silver tables but are null in every row there
 # (silver.PERSON_NAME_FIELDS); a run refuses an input where any is set.
 NAME_RULES = (("entity_name", "entity_type_code"), ("licensee_name", "licensee_applicant_type_code"),
               ("entity_name", "applicant_type_code"))
+# Where a table carries the withheld flag (withhold.py, PR 84), the flag decides: a name
+# shown on a row whose flag is not false is refused, the same check hf-stage makes.
+NAME_FLAGS = {"entity_name": "name_withheld", "licensee_name": "licensee_name_withheld"}
 
 
 class VendorError(SystemExit):
@@ -169,14 +175,26 @@ def privacy_problems(con: duckdb.DuckDBPyConnection, tables: dict[str, tuple[str
     problems = []
     for name in tables:
         cols = {r[0] for r in con.sql(f"describe {name}").fetchall()}
-        if bad := sorted(cols & CONTACT_COLUMNS):
+        flags = sorted(cols & set(NAME_FLAGS.values()))
+        if bad := sorted(cols & (CONTACT_COLUMNS | (ATTENTION_COLUMNS if not flags else set()))):
             problems.append(f"{name} has contact columns {bad}")
+        for col in sorted(cols & ATTENTION_COLUMNS) if flags else []:
+            [(n,)] = con.sql(f"""select count(*) from {name} where {col} is not null
+                and {flags[0]} is not false""").fetchall()
+            if n:
+                problems.append(f"{name}.{col} is set on {n} rows whose name is withheld")
         for col in sorted(cols & set(PERSON_NAME_FIELDS)):
             [(n,)] = con.sql(f"select count({col}) from {name}").fetchall()
             if n:
                 problems.append(f"{name}.{col} names {n} people")
+        for name_col, flag in NAME_FLAGS.items():
+            if {name_col, flag} <= cols:
+                [(n,)] = con.sql(f"""select count(*) from {name} where {name_col} is not null
+                    and {flag} is not false""").fetchall()
+                if n:
+                    problems.append(f"{name} shows {n} names on rows whose name is withheld")
         for name_col, type_col in NAME_RULES:
-            if {name_col, type_col} <= cols:
+            if {name_col, type_col} <= cols and NAME_FLAGS[name_col] not in cols:
                 [(n,)] = con.sql(f"""select count(*) from {name} where {name_col} is not null
                     and (nullif(upper(trim({type_col})), '') is null or upper(trim({type_col})) = 'I')""").fetchall()
                 if n:

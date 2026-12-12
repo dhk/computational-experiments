@@ -46,7 +46,7 @@ SHOULD_BE_EMPTY = {"first_name", "mi", "middle_initial", "last_name", "suffix",
                    "signature_first_name", "signature_middle_initial", "signature_last_name",
                    "signature_suffix", "signature_last_or", "signature_first_or", "signature_mi_or",
                    "signature_suffix_or", "phone", "fax", "email", "internet_address", "street_address",
-                   "po_box", "attention_line"}
+                   "po_box"}  # attention lines are published with their name (PR 84)
 
 
 def public_files(data: Path, snapshot: str | None) -> list[tuple[str, Path]]:
