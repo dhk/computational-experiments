@@ -1,0 +1,25 @@
+name: Experiment 005 tests
+
+on:
+  pull_request:
+    paths: ["experiments/005-multi-tenant-mcp/**", ".github/workflows/exp005-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["experiments/005-multi-tenant-mcp/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/005-multi-tenant-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      - run: uv run pytest -q
