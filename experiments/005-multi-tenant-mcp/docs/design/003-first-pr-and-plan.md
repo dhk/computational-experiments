@@ -16,7 +16,8 @@ Arm A skeleton: official SDK transport and bearer-auth middleware, an injected `
 - Principal is `(issuer, subject)` from the verified token only; tenant in the request is untrusted until `authorize` allows it.
 - `authorize` is called on every request, reads membership live, fails closed, emits one audit event, and is the only source of a `TenantScope`. The data layer requires a scope, so tenant isolation is enforced at data access as well as at the tool.
 - Denials return one generic message; the reason goes to the audit event only.
-- The fake verifier lives in `tests/`, not in the package, and `build_server` refuses a `test_only` verifier unless `MCPTENANCY_ALLOW_TEST_VERIFIER=1`.
+- The fake verifier lives in `tests/`, not in the package. `build_server` refuses any verifier type not in `REGISTERED_VERIFIER_TYPES` (empty in this PR) unless `MCPTENANCY_ALLOW_TEST_VERIFIER=1`.
+- `TenantObjects.read` also checks that the scope's operation is `objects:read`, so a scope minted for another operation cannot read.
 
 ## Limitations
 
@@ -25,6 +26,9 @@ Arm A skeleton: official SDK transport and bearer-auth middleware, an injected `
 - Membership removal is checked per request; issuer-side token revocation and long-lived streams are not covered.
 - Concurrency test shows no leakage across 240 interleaved requests in one event loop; it is not a proof.
 - Audit events go to an in-memory sink; no durable or tamper-evident log.
+- Tokens from an untrusted issuer pass transport authentication and can list tools; only `read_object` calls are denied. Listing is not tenant-scoped data, but it is not gated either.
+- Audit covers authorization decisions only. Transport-level 401s (missing, invalid or wrong-audience tokens) and tool-argument validation failures emit no audit event.
+- The registered-verifier check guards against accidental misconfiguration; it is not a defence against someone who controls the process environment or code.
 - One tool, one permission, two tenants. No writes.
 
 ## Follow-on PRs, dependency order

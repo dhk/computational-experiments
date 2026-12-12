@@ -17,7 +17,6 @@ ISSUER_URL = "https://issuer.example.test"
 class FakeVerifier:
     """Maps opaque test strings to principals. Performs no cryptography."""
 
-    test_only = True
     tokens: dict[str, tuple[Principal, str | None]] = field(default_factory=dict)  # token -> (principal, audience)
 
     def issue(self, principal: Principal, *, audience: str | None = RESOURCE, name: str | None = None) -> str:

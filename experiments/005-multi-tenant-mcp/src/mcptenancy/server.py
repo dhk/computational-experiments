@@ -11,11 +11,15 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 
 from mcptenancy.audit import AuditSink
-from mcptenancy.data import ObjectNotFound, TenantObjects
+from mcptenancy.data import READ_OPERATION, ObjectNotFound, TenantObjects
 from mcptenancy.policy import AccessDenied, MembershipStore, Principal, authorize
 
-READ_OPERATION = "objects:read"
 ALLOW_TEST_VERIFIER_ENV = "MCPTENANCY_ALLOW_TEST_VERIFIER"
+
+
+# Verifier classes approved for real deployments. Empty until the real JWT verifier
+# lands (milestone 2); anything not listed is refused unless the test flag is set.
+REGISTERED_VERIFIER_TYPES: set[type] = set()
 
 
 def principal_from_token() -> Principal | None:
@@ -47,11 +51,11 @@ def build_server(
 
     The verifier must set ``AccessToken.resource`` from a checked audience; the SDK
     then rejects tokens issued for another resource (advisory GHSA-w4fh-qvv9-3v23).
-    A verifier marked ``test_only`` is refused unless the environment explicitly
-    allows it, which a deployment must never do.
+    Any verifier whose type is not in ``REGISTERED_VERIFIER_TYPES`` is refused unless
+    the environment explicitly allows it, which a deployment must never do.
     """
-    if getattr(token_verifier, "test_only", False) and os.environ.get(ALLOW_TEST_VERIFIER_ENV) != "1":
-        raise RuntimeError("test-only token verifier refused: this server is not a test run")
+    if type(token_verifier) not in REGISTERED_VERIFIER_TYPES and os.environ.get(ALLOW_TEST_VERIFIER_ENV) != "1":
+        raise RuntimeError("unregistered token verifier refused: only registered verifiers run outside tests")
 
     issuers = frozenset(trusted_issuers)
     server = MCPServer(
