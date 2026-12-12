@@ -79,7 +79,7 @@ record_types:
   EN:
     entity_type: {description: "Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only."}
     licensee_id: {description: ULS licensee identifier, as filed.}
-    entity_name: {description: "Name of the entity. In silver and gold, null when the licensee is an individual (applicant type I)."}
+    entity_name: {description: "Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box."}
     first_name: {description: First name of an individual entity., private: true}
     mi: {description: Middle initial of an individual entity., private: true}
     last_name: {description: Last name of an individual entity., private: true}
@@ -94,7 +94,7 @@ record_types:
     city: {description: City of the entity's address.}
     state: {description: State of the entity's address.}
     frn: {description: FCC Registration Number of the entity.}
-    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name of individuals."}
+    applicant_type_code: {description: "Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given."}
     applicant_type_other: {description: Applicant type described in words when the code is other.}
     sgin: {description: SGIN code, as filed.}
     lic_category_code: {description: Licence category code, as filed.}
@@ -143,15 +143,15 @@ record_types:
     units_aircraft: {description: Number of aircraft units at the location.}
     units_itinerant: {description: Number of itinerant units at the location.}
     earth_agree: {description: Earth station agreement indicator, as filed.}
-    latitude: {description: "Signed decimal latitude from the filed degrees, minutes and seconds (south negative)."}
-    longitude: {description: "Signed decimal longitude from the filed degrees, minutes and seconds (west negative)."}
+    latitude: {description: "Signed decimal latitude from the filed degrees, minutes and seconds (south negative). Kept as filed even outside -90 to 90; such rows are listed in uls_rejects and nulled in gold."}
+    longitude: {description: "Signed decimal longitude from the filed degrees, minutes and seconds (west negative). Kept as filed even outside -180 to 180; such rows are listed in uls_rejects and nulled in gold."}
     asr_registration_number: {description: "The cited ASR number in ASR's seven-digit form (non-digits and leading zeros removed, then padded to seven), so it joins to dim_structure. Null when none was filed or it is not a seven-digit number."}
   AN:
     antenna_action_performed: {description: Action code of the filing that last touched this antenna.}
     receive_zone_code: {description: Receive zone code, as filed.}
     antenna_type_code: {description: "Antenna type code, as filed (for example transmit or receive)."}
     height_to_tip: {description: Height of the antenna's tip above ground, in metres, as filed.}
-    height_to_center_raat: {description: Height of the antenna's centre of radiation above ground, in metres, as filed.}
+    height_to_center_raat: {description: "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT."}
     antenna_make: {description: Antenna manufacturer, as filed.}
     antenna_model: {description: Antenna model, as filed.}
     tilt: {description: Antenna tilt in degrees, as filed.}
@@ -224,8 +224,9 @@ tables:
   uls_licence_history_scd2: &licence
     uls_licence_sk: {description: Surrogate key of one version of a licence.}
     licence_sk: {description: Surrogate key of one version of a licence (uls_dim_licence).}
-    licensee_name: {description: "Licensee's entity name. Null when the licensee is an individual (applicant type I): individuals' names stay in private bronze."}
+    licensee_name: {description: "Licensee's entity name. Null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box: those names stay in private bronze, and uls_record_url links to the FCC's public record."}
     licensee_frn: {description: FCC Registration Number of the licensee.}
+    licence_dates_inconsistent: {description: "True when this version's dates need checking: grant_date later than valid_from (the snapshot that first showed it), expired_date before grant_date, or cancellation_date before grant_date. The dates stay as filed. A check, not a verdict: a licence cancelled or lapsing during processing can legitimately show expiry or cancellation before grant."}
     uls_record_url: {description: "The FCC's public ULS page for this licence, built from unique_system_identifier (the page's licKey). It shows the full record, including a licensee's name that is null here."}
     licensee_applicant_type_code: {description: "Licensee's applicant type, as filed; I is an individual."}
     service_group: {description: "Service group from the FCC file the licence came from: Microwave, Cellular (site-based), Private land mobile, Commercial land mobile or Paging."}
@@ -241,24 +242,33 @@ tables:
   uls_rejects:
     source_family: {description: The FCC licence file the rejected record came from.}
   uls_bridge_structure_location:
-    latitude: {description: Signed decimal latitude of the ULS location.}
-    longitude: {description: Signed decimal longitude of the ULS location.}
+    latitude: {description: "Signed decimal latitude of the ULS location. Null unless coordinate_status is valid."}
+    longitude: {description: "Signed decimal longitude of the ULS location. Null unless coordinate_status is valid."}
+    coordinate_status: {description: "Whether the filed coordinates are a location: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked."}
     asr_latitude: {description: Latitude of the cited ASR structure, from the ASR snapshot nearest in time.}
     asr_longitude: {description: Longitude of the cited ASR structure, from the ASR snapshot nearest in time.}
-    distance_m: {description: Great-circle distance between the ULS and ASR coordinates, in metres.}
-    match_quality: {description: "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates, no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."}
+    distance_m: {description: "Great-circle distance between the ULS and ASR coordinates, in metres. Null when either set is missing or the ULS coordinate_status is not valid."}
+    match_quality: {description: "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates (no usable ULS or ASR coordinates; see coordinate_status), no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."}
   uls_fact_antenna_snapshot: &antenna_fact
     antenna_sk: {description: Surrogate key of the antenna version in force at the snapshot.}
     licence_sk: {description: Surrogate key of the licence version in force at the snapshot (uls_dim_licence).}
     service_group: {description: "Service group from the FCC file the licence came from."}
-    latitude: {description: Signed decimal latitude of the antenna's location.}
-    longitude: {description: Signed decimal longitude of the antenna's location.}
+    latitude: {description: "Signed decimal latitude of the antenna's location. Null unless coordinate_status is valid."}
+    longitude: {description: "Signed decimal longitude of the antenna's location. Null unless coordinate_status is valid."}
+    coordinate_status: {description: "Whether the location's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the antenna's location record is absent."}
     match_quality: {description: Evidence for the structure link; see uls_bridge_structure_location.}
     frequency_min_mhz: {description: Lowest assigned frequency on the antenna, in MHz.}
     frequency_max_mhz: {description: Highest assigned frequency or band edge on the antenna, in MHz.}
     frequency_count: {description: Number of frequency records on the antenna.}
+    frequency_range_valid: {description: "False when frequency_min_mhz or frequency_max_mhz is zero, negative or missing, or the minimum is above the maximum; true otherwise; null when no frequency was filed. The frequencies stay as filed. Zero is most likely not entered, but no FCC source documents it as a code."}
+    height_to_tip: {description: "Height of the antenna's tip above ground, in metres, as filed. See height_suspect."}
+    height_to_center_raat: {description: "Height of the antenna's centre of radiation above average terrain (AAT), not above ground, in metres, as filed; it can be negative for a site below the surrounding terrain. The FCC's filing checks call it Height of center of radiation AAT. See height_suspect."}
+    height_suspect: {description: "True when height_to_tip (above ground) is negative or above 1,000 m, or height_to_center_raat (above average terrain) is below -1,000 m or above 6,194 m, the FCC's own filing range for that field in most services (ULS error code 4560); false when a height was filed and neither is; null when neither was filed. The heights stay as filed, in metres. A check, not a verdict: the tip band is provisional and some services accept a centre down to -6,194 m."}
     max_erp_w: {description: "Highest effective radiated power filed for the antenna or its frequencies, in watts."}
     max_eirp_dbm: {description: Highest EIRP filed for the antenna's frequencies, as filed.}
+    azimuth: {description: "Azimuth exactly as filed, in degrees clockwise from true north. FCC Form 601 Schedule I uses codes here: 360 for an omnidirectional antenna and 999 for a directional antenna without a fixed azimuth. Use azimuth_deg and azimuth_code for analysis."}
+    azimuth_code: {description: "How azimuth decodes, following FCC Form 601 Schedule I (Supplementary Schedule 2, item 15): directional (a direction in azimuth_deg), omnidirectional (360 filed with a beamwidth of 360, none or not between 0 and 360), no_fixed_azimuth (999 filed), invalid (any other value outside 0 to under 360) or missing (none filed)."}
+    azimuth_deg: {description: "Direction the antenna points, in degrees clockwise from true north, 0 to under 360. Set only when azimuth_code is directional. 360 filed with a beamwidth above 0 and below 360 is read as due north (0)."}
   uls_fact_microwave_path:
     <<: *antenna_fact
     path_sk: {description: Surrogate key of the path version in force at the snapshot.}
@@ -266,12 +276,15 @@ tables:
     transmit_structure_sk: {description: ASR structure key of the transmitting end, if linked.}
     transmit_registration_number: {description: ASR registration number of the transmitting end's structure, when the link resolved.}
     receiver_registration_number: {description: ASR registration number of the receiving end's structure, when the link resolved.}
-    transmit_latitude: {description: Latitude of the transmitting end.}
-    transmit_longitude: {description: Longitude of the transmitting end.}
+    transmit_latitude: {description: "Latitude of the transmitting end. Null unless transmit_coordinate_status is valid."}
+    transmit_longitude: {description: "Longitude of the transmitting end. Null unless transmit_coordinate_status is valid."}
+    transmit_coordinate_status: {description: "Whether the transmitting end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."}
     receiver_structure_sk: {description: ASR structure key of the receiving end, if linked.}
-    receiver_latitude: {description: Latitude of the receiving end.}
-    receiver_longitude: {description: Longitude of the receiving end.}
-    length_km: {description: Great-circle length of the path, in kilometres.}
-    bearing_deg: {description: Initial bearing from the transmitting end to the receiving end, in degrees from true north.}
+    receiver_latitude: {description: "Latitude of the receiving end. Null unless receiver_coordinate_status is valid."}
+    receiver_longitude: {description: "Longitude of the receiving end. Null unless receiver_coordinate_status is valid."}
+    receiver_coordinate_status: {description: "Whether the receiving end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."}
+    length_km: {description: "Great-circle length of the path, in kilometres. Null unless both ends' coordinate status is valid."}
+    bearing_deg: {description: "Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360). Null unless both ends' coordinate status is valid."}
     frequency_min_mhz: {description: Lowest assigned frequency on the transmitting antenna, in MHz.}
     frequency_max_mhz: {description: Highest assigned frequency or band edge on the transmitting antenna, in MHz.}
+    frequency_range_valid: {description: "Same rule as in uls_fact_antenna_snapshot, for the transmitting antenna's range: false when an end is zero, negative or missing or the minimum is above the maximum; null when no frequency was filed."}

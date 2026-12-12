@@ -55,14 +55,27 @@ Per-snapshot tables load into their own partition (`table$YYYYMMDD`) with `--rep
 
 Medicaid State Drug Utilization Data is the one large source: each annual file covers every state, quarter and NDC. Load one recent year first and check its size before loading the archive.
 
+## Current views
+
+`ndc` has a `<name>_current` view for each SCD Type 2 dimension and bridge, so a query needs no history filter: `dim_package_current`, `dim_product_current` and so on. `fact_package_snapshot_current` holds the latest snapshot only. `ndc_wide` is already current. `bq-sync` creates and updates the views from `ddl/gold_views.sql`.
+
 ## 5. Make silver and gold public (after the first real load checks out)
 
-The owner approved public access on 2026-12-05, to follow a checked first load. Check first that no CPT code reached silver or gold (`SELECT reason, COUNT(*) FROM ndc_silver.rejects GROUP BY 1` shows how many rows were withheld), then:
+The owner approved public access on 2026-12-05, to follow a checked first load. Two read-only checks come first:
 
 ```
-uv run ndcx bq-public             # prints two GRANT statements
-uv run ndcx bq-public --execute   # runs them
-uv run ndcx bq-public --revoke --execute   # undoes them
+uv run ndcx --data "$D" retention --check       # fails if any table, partition or dataset expires
+uv run ndcx --data "$D" bq-check 2026-12-05     # row counts, CPT, bronze private, expiry, definitions
+```
+
+`bq-check` compares every table's row count in BigQuery with the local build for that snapshot, counts CPT-shaped codes in every silver and gold code column, confirms `ndc_bronze` has no public access entry, lists any expiration and diffs every table against the repo's definition. It ends `READY` or lists each problem. If `retention --check` finds an expiration, `ndcx retention` prints the `ALTER ... SET OPTIONS (... = NULL)` statements that clear it, and `--execute` runs them.
+
+Then:
+
+```
+uv run ndcx --data "$D" bq-public                                  # prints two GRANT statements
+uv run ndcx --data "$D" bq-public --execute --snapshot 2026-12-05  # runs bq-check, then the grants only if it passes
+uv run ndcx --data "$D" bq-public --revoke --execute               # undoes them
 ```
 
 Each grants `roles/bigquery.dataViewer` on one dataset to `specialGroup:allAuthenticatedUsers`. Anyone signed in to a Google account can then query the tables, and their queries are billed to their own project; storage stays on this project. Bronze is never included.
@@ -73,4 +86,4 @@ The derived tables in silver and gold are licensed [CC BY 4.0](https://creativec
 
 ## Not yet verified
 
-These commands have not been run against BigQuery, and the pipeline has only seen made-up files. The tables and load commands are checked against the pipeline's own output, not against the service or real source files.
+`retention` and `bq-check` are tested against a faked BigQuery only; their first real run is on the 2026-12-05 load.

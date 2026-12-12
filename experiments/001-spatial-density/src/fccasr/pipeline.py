@@ -10,6 +10,7 @@ from pathlib import Path
 from .acquire import read_manifest
 from .bronze import Suppressions, build_bronze
 from .gold import build_gold
+from .release import build_code
 from .silver import build_silver
 
 
@@ -33,6 +34,7 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
     }
     if gold:
         report["gold"] = build_gold(p["silver"], p["gold"])
+    report["code"] = build_code()  # the transform commit, for the release manifest (#66)
     p["reports"].mkdir(parents=True, exist_ok=True)
     (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     return report
@@ -47,11 +49,16 @@ def raw_snapshots(data_root: Path) -> list[date]:
 def rebuild(data_root: Path, **kwargs) -> list[dict]:
     """Rebuild bronze, silver and gold from every raw snapshot, oldest first."""
     p = paths(data_root)
+    snaps = raw_snapshots(data_root)
+    if not snaps:
+        # Refuse before deleting anything: a wrong --data would otherwise wipe built layers
+        # and quietly rebuild nothing.
+        raise SystemExit(f"no raw snapshots under {p['raw']} (each needs <date>/manifest.json); "
+                         "check --data. Nothing was deleted.")
     for layer in ("bronze", "silver", "gold"):
         target = p[layer]
         if target.exists():
             assert target.name == layer and target.parent == Path(data_root)
             shutil.rmtree(target)
-    snaps = raw_snapshots(data_root)
     reports = [build_snapshot(data_root, d, gold=(d == snaps[-1]), **kwargs) for d in snaps]
     return reports

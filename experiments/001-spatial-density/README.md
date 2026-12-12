@@ -9,7 +9,7 @@ This directory holds the data pipeline for the experiment's point corpus, the FC
 Medallion layers with a star schema in gold, built locally in DuckDB and loaded to BigQuery as Parquet. Design and rationale: [`docs/design/001-bigquery-public-dataset.md`](docs/design/001-bigquery-public-dataset.md).
 
 - **Bronze:** all 12 FCC record types across the registrations, applications and determinations files, every field kept as text, with lineage (source SHA-256, line number, fields beyond the published layout).
-- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Owners' contact details are dropped here and stay only in bronze.
+- **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Contact details and the names of people (contacts, signers, people in FAA determinations) are withheld here and stay only in bronze, as is an entity name whose entity type is Individual or not given.
 - **Gold:** `fact_registration_snapshot` (the point corpus at every snapshot date), `fact_registration_change` (inserts, deletes, relocations, status and owner changes), and denormalised dimensions `dim_structure`, `dim_owner` (SCD2), `dim_status` (SCD2) and `dim_date`.
 
 Record layouts come from the FCC's published table definitions; see `src/fccasr/schema.py` for sources.
@@ -22,7 +22,7 @@ uv run fccasr acquire                 # real FCC files (about 300 MB compressed)
 uv run fccasr build <snapshot-date>
 ```
 
-`acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date>`; use the files' own date (`curl -R` keeps it), not the download date.
+`acquire` downloads with curl when it is installed, because data.fcc.gov has refused Python's urllib with HTTP 403 while serving curl. Pass `--via python` to force urllib. To download by hand instead, put the three zips in `data/raw/<snapshot-date>/` and run `uv run fccasr register <snapshot-date> --downloaded-at <date>`; the snapshot date is the files' own date (`curl -R` keeps it), and `--downloaded-at` is when you downloaded them, a date or an ISO time with an offset. It is recorded as `retrieved_at` and shown on the map's About panel; without it the panel shows only the snapshot date. `uls-register` takes the same option. Registering again keeps what was recorded for files whose bytes have not changed.
 
 BigQuery setup and loading: [`bigquery/README.md`](bigquery/README.md).
 
@@ -35,7 +35,7 @@ The reference method and its comparators, as the specification defines them: ove
 ```
 uv sync --extra dev --extra density
 uv run fccasr density                          # from local gold Parquet; writes results/<snapshot>/grid-overlays.{md,json}
-uv run fccasr density --source bigquery        # from the published fcc_asr dataset
+uv run fccasr density --source bigquery        # from the published fcc_wireless dataset
 uv run fccasr density --source pack --pack towers.json   # from the published map's data
 uv run fccasr density --squares plane         # the first run's squares on the Albers plane (2026-11-29 results)
 uv run fccasr density-bq                       # print the bq commands that load the grid cells; --execute runs them
@@ -43,7 +43,7 @@ uv run fccasr density-bq                       # print the bq commands that load
 
 `density` also writes every grid's cells to `data/density/<snapshot>/`:
 
-- `grid_cells.parquet`: one row per occupied cell of all 15 layouts, with its count, rank, centre, area and outline as WKT. `density-bq` loads it as `fcc_asr.exp001_grid_cells` and creates the view `fcc_asr.v_grid_cells`, which turns the outline into a GEOGRAPHY for Data Studio and GIS tools.
+- `grid_cells.parquet`: one row per occupied cell of all 15 layouts, with its count, rank, centre, area and outline as WKT. `density-bq` loads it as `fcc_wireless.exp001_grid_cells` and creates the view `fcc_wireless.v_grid_cells`, which turns the outline into a GEOGRAPHY for Data Studio and GIS tools.
 - `grids.json`: the map's grid layer, the densest 4,000 cells of each window, grid and native H3 layout, with the 10 most distinct outlined. `fccasr render` and `fccasr publish` pick it up and add a "Density grid" picker to the tower map, with an opacity slider and a minimum count per cell. Counts cover every structure in the contiguous US, not the map's filters.
 - `grids/<layout>.json`: every occupied cell of the six square layouts, for the map's "Every cell" option, loaded only when it is ticked.
 
@@ -62,7 +62,7 @@ uv run fccasr views                             # print the Data Studio view DDL
 
 ### Publishing
 
-The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fccasr.dhk.io](https://fccasr.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
+The public map is the `gh-pages` branch of this repository, served by GitHub Pages at [fcc-wireless.dhk.io](https://fcc-wireless.dhk.io/) (dhk.github.io/computational-experiments/ redirects there once the custom domain is set). Run on the machine that holds the real gold Parquet:
 
 ```
 uv run fccasr publish             # render with real data, build data/pages/, check GitHub's size limits, print the push
@@ -71,9 +71,9 @@ uv run fccasr publish --execute   # push data/pages/ to gh-pages as a single com
 
 `publish` refuses synthetic data and any file over GitHub's 100 MB limit. Each publish replaces `gh-pages` with one fresh commit, so map data never accumulates in history.
 
-One-time setup, in this order so the certificate can be issued: add a DNS record `fccasr CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fccasr.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)).
+One-time setup, in this order so the certificate can be issued: add a DNS record `fcc-wireless CNAME dhk.github.io.` at the dhk.io DNS host; in the repository's Settings → Pages, deploy from the `gh-pages` branch, root folder; set the custom domain to `fcc-wireless.dhk.io` and tick Enforce HTTPS once it is offered ([GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)). The map was at `fccasr.dhk.io` until December 2026, before it was shared; that address has no redirect, and its DNS record should be removed once the new one serves, so the name can't be claimed by another Pages site.
 
-`render` writes `data/site/`: `index.html`, `towers.json`, a US states outline, and the licence data as `beams/index.json` (per-structure antenna and path counts) plus one file per 1° tile under `beams/t/`. Zoomed out, the page draws structure counts per area; from zoom 7 it draws each structure, and from zoom 8 it fetches only the tiles in view and draws their beams and microwave paths. Licences whose location cites no ASR structure (rooftops, short poles: most of them) are grouped by filed position into licence sites under `beams/s/`; the page draws them as a layer of their own, off by default, counted per area zoomed out and as rings with their beams from zoom 8. The structure filters do not apply to them, since the licence records hold no owner, type or height for the structure. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
+`render` writes `data/site/`: `index.html`, `towers.json`, a US states outline, and the licence data as `beams/index.json` (per-structure antenna and path counts) plus one file per 1° tile under `beams/t/`. Zoomed out, the page draws structure counts per area; from zoom 7 it draws each structure, and from zoom 8 it fetches only the tiles in view and draws their beams and microwave paths. Licences whose location cites no ASR structure (rooftops, short poles: most of them) are grouped by filed position into licence sites under `beams/s/`; the page draws them as a layer of their own, off by default, counted per area zoomed out and as rings with their beams from zoom 8. Of the filters, only the address search ring and the drawn area apply to them, since the licence records hold no owner, type or height for the structure; with either set, zoomed out, the page fetches the site tiles the ring or area touches and counts only the sites inside. The page draws with [deck.gl](https://deck.gl) and needs no map tiles, so the folder can be published as a static page anywhere. Browsers refuse `fetch()` from `file://`, hence `--serve`.
 
 An optional **Background map** (streets from OpenStreetMap, terrain from USGS The National Map's shaded relief) is off by default; with it off the page requests no tiles. Sources, licences and the reasons for these two are in [docs/basemaps.md](docs/basemaps.md); the sources are one constant, `BASEMAPS`, in `index.html`.
 
@@ -86,7 +86,7 @@ Beam data comes from the FCC's ULS licence files (next section). Without them a 
 The FCC's Universal Licensing System says what transmits from each structure: its antennas' bearings and beamwidths, frequencies and microwave paths. The licence pipeline runs alongside the ASR one, under `data/uls/`, and links each licensed site to an ASR structure by the registration number the licence cites, checked against distance.
 
 - **Bronze:** record types HD, EN, LO, AN, FR, PA and EM from the micro, cell, private and commercial land mobile and paging complete files, every field as text with lineage. Layouts are generated from the FCC's own table definitions (edition 2026-07-07), cited in `src/fccasr/uls/layouts.py`.
-- **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Individuals' names and every contact detail, and the HD demographic and qualification answers, stay only in bronze.
+- **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Licensee names where the applicant type is Individual or not given, every contact detail, and the HD demographic and qualification answers, stay only in bronze.
 - **Gold:** `uls_dim_licence`, `uls_bridge_structure_location` (with match quality and distance), `uls_fact_antenna_snapshot` and `uls_fact_microwave_path`.
 
 Build ASR first, because the licence gold reads ASR gold:
@@ -103,7 +103,22 @@ uv run fccasr render --serve              # the map, now with beams
 
 `uv run fccasr uls-sample && uv run fccasr uls-rebuild` tries it on synthetic data. Column descriptions: [`docs/uls-data-dictionary.md`](docs/uls-data-dictionary.md).
 
-For dashboards, `fccasr views` creates `fcc_asr.v_tower_map` in BigQuery: one row per structure at the latest snapshot with a `position` GEOGRAPHY, readable structure type and the filter fields, shaped for Data Studio's Google Maps chart (up to 1 million latitude/longitude bubbles, or 1 million GEOGRAPHY vertices per layer, per [Google's reference](https://docs.cloud.google.com/looker/docs/studio/google-maps-reference)). `fccasr views --beams` adds `v_beam_wedge` and `v_microwave_path`.
+For dashboards, `fccasr views` creates `fcc_wireless.v_tower_map` in BigQuery: one row per structure at the latest snapshot with a `position` GEOGRAPHY, readable structure type and the filter fields, shaped for Data Studio's Google Maps chart (up to 1 million latitude/longitude bubbles, or 1 million GEOGRAPHY vertices per layer, per [Google's reference](https://docs.cloud.google.com/looker/docs/studio/google-maps-reference)). `fccasr views --beams` adds `v_beam_wedge` and `v_microwave_path`.
+
+## Releases: one manifest, two destinations in lock step
+
+Each snapshot is published from one `release-manifest.json` (issue #66), written after both builds:
+
+```
+uv run fccasr --data <data> release <snapshot>                # data/release/<snapshot>/release-manifest.json
+uv run fccasr --data <data> bq-load <snapshot> --execute      # refuses unless silver and gold match it
+uv run fccasr --data <data> uls-bq-load <snapshot> --execute  # same
+uv run fccasr --data <data> release-mark <snapshot> --execute # its SHA-256 in the gold and silver dataset descriptions
+uv run fccasr --data <data> release-stage <snapshot> <stage>  # checks the Hugging Face stage, adds the manifest to it
+uv run fccasr --data <data> parity <snapshot> --expect-public --execute  # BigQuery and the Hub; non-zero on any difference
+```
+
+The manifest records the FCC archives (name, SHA-256, download time), the commit that built the data, and for every silver and gold table its file SHA-256, row count, schema, snapshot range and a row fingerprint that DuckDB and BigQuery compute the same way. Gold tables with no rows are left off the Hub, with the reason, and stay in BigQuery. `parity` also fails on any partition expiration, on public bronze or legacy `fcc_asr*` datasets, and, with `--expect-public`, on private gold or silver. The manifest ships at the top of the Hugging Face repo, so anyone can check a download against it.
 
 ## Access and licence
 

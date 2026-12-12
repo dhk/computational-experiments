@@ -24,7 +24,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import scd2
+from . import contact, scd2
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
@@ -59,8 +59,17 @@ STATUS = scd2.SCD2Spec(
 # An owner whose entity type is Individual, or missing, may be a person, so its name is
 # withheld from the owner history and everything built on it (gold dim_owner, BigQuery,
 # the map). The entity type, FRN, city and state stay. Decided by DHK on 2026-12-05.
+# A name that contains an email, a phone number or a PO box is withheld the same way
+# (#64, decided by DHK on 2026-12-07): see contact.py.
 OWNER_NAME_FIELDS = ("entity_name", "first_name", "mi", "last_name", "suffix")
 NAME_WITHHELD_ENTITY_TYPES = ("I",)  # and a missing entity type
+# Fields that name a person (a contact, a signer, someone in an FAA determination). They are
+# null in every silver table, whatever the entity type, and stay only in private bronze.
+PERSON_NAME_FIELDS = (
+    "first_name", "mi", "middle_initial", "last_name", "suffix",
+    "signature_first_name", "signature_middle_initial", "signature_last_name", "signature_suffix",
+    "signature_first_or", "signature_mi_or", "signature_last_or", "signature_suffix_or",
+)
 BACKFILL_SOURCE = "backfill_application"
 # Application outcomes that did not take effect. Assumption to verify against real files.
 INEFFECTIVE_APPLICATION_STATUS = ("D", "W", "R", "P")
@@ -119,8 +128,12 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
         guard = (f"where _source_field_count <= {len(layout)}" if rt in BRONZE_ONLY else "")
         con.sql(f"create or replace temp view raw_{tname} as "
                 f"select * from read_parquet('{src}') {guard}")
-        select = ", ".join(f"{typed_expr(f)} as {f.name}" for f in silver_layout(rt))
+        select = ", ".join(f"null::varchar as {f.name}" if f.name in PERSON_NAME_FIELDS
+                           else f"{typed_expr(f)} as {f.name}" for f in silver_layout(rt))
         sql = f"select {select}, snapshot_date, _line_number, _extra_fields from raw_{tname}"
+        if rt == "EN":  # an individual's name, or one that may be, is also filed as entity_name
+            sql = (f"select * replace (case when {owner_name_withheld('t')} then null else entity_name end "
+                   f"as entity_name) from ({sql}) t")
         if rt in ("CO", "DE"):
             sql = (f"select * exclude (snapshot_date, _line_number, _extra_fields), "
                    f"{_dms('latitude', 'S')} as latitude, {_dms('longitude', 'W')} as longitude, "
@@ -203,9 +216,12 @@ def build_registration(con: duckdb.DuckDBPyConnection, silver_root: Path, snap: 
 
 
 def owner_name_withheld(alias: str) -> str:
-    """True where the owner's name is withheld: entity type Individual or not given."""
+    """True where the owner's name is withheld: entity type Individual or not given, or a
+    name that contains an email address, a phone number or a PO box (#64, contact.py)."""
     types = ", ".join(f"'{t}'" for t in NAME_WITHHELD_ENTITY_TYPES)
-    return f"(nullif(upper(trim({alias}.entity_type_code)), '') is null or upper(trim({alias}.entity_type_code)) in ({types}))"
+    return (f"(nullif(upper(trim({alias}.entity_type_code)), '') is null "
+            f"or upper(trim({alias}.entity_type_code)) in ({types}) "
+            f"or {contact.holds_contact(f'{alias}.entity_name')})")
 
 
 def _owner_cols(alias: str) -> str:

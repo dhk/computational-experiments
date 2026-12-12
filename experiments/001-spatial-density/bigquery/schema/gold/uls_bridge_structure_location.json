@@ -51,13 +51,19 @@
     "name": "latitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal latitude of the ULS location."
+    "description": "Signed decimal latitude of the ULS location. Null unless coordinate_status is valid."
   },
   {
     "name": "longitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Signed decimal longitude of the ULS location."
+    "description": "Signed decimal longitude of the ULS location. Null unless coordinate_status is valid."
+  },
+  {
+    "name": "coordinate_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the filed coordinates are a location: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked."
   },
   {
     "name": "asr_latitude",
@@ -75,12 +81,12 @@
     "name": "distance_m",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Great-circle distance between the ULS and ASR coordinates"
+    "description": "Great-circle distance between the ULS and ASR coordinates, in metres. Null when either set is missing or the ULS coordinate_status is not valid."
   },
   {
     "name": "match_quality",
     "type": "STRING",
     "mode": "NULLABLE",
-    "description": "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates, no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."
+    "description": "Evidence for the structure link: confirmed (within 150 m), near (within 2 km), distant (further), asr_number_not_found (cited number has no registration), no_coordinates (no usable ULS or ASR coordinates; see coordinate_status), no_asr_number (none cited; most short structures need no registration), or asr_not_built (ASR gold was missing when this was built)."
   }
 ]

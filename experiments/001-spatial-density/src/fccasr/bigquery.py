@@ -20,7 +20,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import columns
+from . import columns, release_text
 from .gold import GOLD_TABLES
 from .schema import all_tables
 
@@ -30,21 +30,21 @@ DICTIONARY = EXPERIMENT_DIR / "docs" / "data-dictionary.md"
 
 DEFAULT_PROJECT = "computational-experiments"
 LOCATION = "US"
-DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
+# ASR and ULS share these three datasets (ULS tables are prefixed uls_). They were
+# fcc_asr_bronze, fcc_asr_silver and fcc_asr until December 2026; see
+# bigquery/migrations/2026-12-06-rename-datasets.py for the one-off copy.
+DATASETS = {"bronze": "fcc_wireless_bronze", "silver": "fcc_wireless_silver", "gold": "fcc_wireless"}
+GOLD_DATASET = DATASETS["gold"]
+LEGACY_DATASETS = {"bronze": "fcc_asr_bronze", "silver": "fcc_asr_silver", "gold": "fcc_asr"}
 PUBLIC_LAYERS = ("silver", "gold")  # bronze holds contact details and stays private
 PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; queries bill the reader
 PUBLIC_ROLE = "roles/bigquery.dataViewer"
-LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
-CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the Federal "
-          "Communications Commission Antenna Structure Registration public access files")
-_PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. The FCC source data is a "
-                "U.S. Government work in the public domain; the licence covers this derived dataset.")
 DATASET_DESCRIPTIONS = {
-    "bronze": ("FCC ASR raw files, every record type and field as delivered (bronze). Private: "
-               "includes owners' contact details, which are not published."),
-    "silver": "FCC ASR typed tables and SCD Type 2 ownership and status history (silver), "
-              "without owners' contact details." + _PUBLIC_NOTE,
-    "gold": "FCC ASR star schema (gold), without owners' contact details." + _PUBLIC_NOTE,
+    "bronze": ("FCC ASR and ULS raw files, every record type and field as delivered (bronze). Private: "
+               "includes owners' and licensees' contact details, which are not published."),
+    # The public datasets carry the same text as the Hugging Face card (bigquery/dataset.yml).
+    "silver": release_text.dataset_description("silver"),
+    "gold": release_text.dataset_description("gold"),
 }
 SILVER_PER_SNAPSHOT = [t for t, _, _ in all_tables()] + ["registration", "rejects"]
 SILVER_CUMULATIVE = ["owner_history_scd2", "status_history_scd2"]
@@ -54,12 +54,6 @@ DESCRIPTIONS = {
     "rejects": "Values that failed to parse or failed a range check, per snapshot.",
     "owner_history_scd2": "Ownership history, SCD Type 2. valid_from/valid_to are observation dates; history_source marks backfilled rows.",
     "status_history_scd2": "Registration status history, SCD Type 2.",
-    "dim_date": "Calendar dimension.",
-    "dim_structure": "Current structure attributes (SCD Type 1).",
-    "dim_owner": "Ownership dimension (SCD Type 2), without contact details.",
-    "dim_status": "Status dimension (SCD Type 2) with code descriptions.",
-    "fact_registration_snapshot": "One row per registration per weekly snapshot: the point corpus as of each date.",
-    "fact_registration_change": "Inserts, deletes, relocations, status and owner changes between consecutive snapshots.",
 }
 
 
@@ -95,6 +89,8 @@ def _partition(layer: str, table: str, schema: pa.Schema) -> str:
 
 
 def table_description(layer: str, table: str) -> str:
+    if layer == "gold" and release_text.has_table(table):
+        return release_text.table_description(table)
     desc = DESCRIPTIONS.get(table)
     if desc is None:
         family, rt = table.split("_")
@@ -283,7 +279,11 @@ def apply_ddl(ddl_dir: Path, project: str = DEFAULT_PROJECT, execute: bool = Fal
 
 
 def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> list[list[str]]:
-    """``bq mk`` (create) or ``bq update`` (set the description, with its licence note)."""
+    """``bq mk`` (create) or ``bq update`` (set the description, with its licence note).
+
+    Each is followed by an ``ALTER SCHEMA`` that clears the dataset's default table and
+    partition expiration, so no table created in it later inherits one (issue #60).
+    """
     cmds = []
     for layer, ds in DATASETS.items():
         desc = DATASET_DESCRIPTIONS[layer]
@@ -292,7 +292,165 @@ def dataset_commands(project: str = DEFAULT_PROJECT, create: bool = False) -> li
                          f"{project}:{ds}"])
         else:
             cmds.append(["bq", "update", "--description", desc, f"{project}:{ds}"])
+        cmds.append(_query_command(project, _clear_schema_sql(project, ds, DATASET_EXPIRY_OPTIONS)))
     return cmds
+
+
+# Retention (issue #60). These datasets are the history, so nothing in them expires:
+# no table expiration, no partition expiration, and no dataset default for either.
+# The rename copy carried a 60-day partition expiration from the old datasets
+# (https://cloud.google.com/bigquery/docs/managing-partitioned-tables#set_the_partition_expiration).
+TABLE_EXPIRY_OPTIONS = ("partition_expiration_days", "expiration_timestamp")
+DATASET_EXPIRY_OPTIONS = ("default_partition_expiration_days", "default_table_expiration_days")
+
+
+def _query_command(project: str, sql: str) -> list[str]:
+    return ["bq", f"--project_id={project}", f"--location={LOCATION}", "query", "--use_legacy_sql=false", sql]
+
+
+def _clear_schema_sql(project: str, dataset: str, options) -> str:
+    sets = ", ".join(f"{o} = NULL" for o in options)
+    return f"ALTER SCHEMA `{project}.{dataset}` SET OPTIONS ({sets})"
+
+
+def expiry_query(project: str = DEFAULT_PROJECT, datasets=None) -> str:
+    """One read-only query listing every expiration set on the datasets or their tables.
+
+    Reads ``INFORMATION_SCHEMA.TABLE_OPTIONS`` per dataset and ``SCHEMATA_OPTIONS`` for
+    the dataset defaults (https://cloud.google.com/bigquery/docs/information-schema-table-options).
+    A dataset row has an empty ``table_name``.
+    """
+    datasets = list(datasets or DATASETS.values())
+    tbl = ", ".join(f"'{o}'" for o in TABLE_EXPIRY_OPTIONS)
+    dso = ", ".join(f"'{o}'" for o in DATASET_EXPIRY_OPTIONS)
+    names = ", ".join(f"'{d}'" for d in datasets)
+    parts = [f"SELECT table_schema AS dataset, table_name, option_name, option_value "
+             f"FROM `{project}.{d}.INFORMATION_SCHEMA.TABLE_OPTIONS` WHERE option_name IN ({tbl})"
+             for d in datasets]
+    parts.append(f"SELECT schema_name AS dataset, '' AS table_name, option_name, option_value "
+                 f"FROM `{project}.region-{LOCATION.lower()}.INFORMATION_SCHEMA.SCHEMATA_OPTIONS` "
+                 f"WHERE schema_name IN ({names}) AND option_name IN ({dso})")
+    return "\nUNION ALL\n".join(parts) + "\nORDER BY dataset, table_name, option_name"
+
+
+def clear_expiry_sql(project: str, rows: list[dict]) -> list[str]:
+    """``ALTER ... SET OPTIONS (... = NULL)`` for each table or dataset that has an expiration.
+
+    Setting the option to NULL removes it, so the partitions and the table never expire.
+    """
+    by_target: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        key = (r["dataset"], r.get("table_name") or "")
+        if r["option_name"] not in by_target.setdefault(key, []):
+            by_target[key].append(r["option_name"])
+    out = []
+    for (ds, table), opts in sorted(by_target.items()):
+        if table:
+            sets = ", ".join(f"{o} = NULL" for o in opts)
+            out.append(f"ALTER TABLE `{project}.{ds}.{table}` SET OPTIONS ({sets})")
+        else:
+            out.append(_clear_schema_sql(project, ds, opts))
+    return out
+
+
+def query_expiry(project: str = DEFAULT_PROJECT, datasets=None) -> list[dict]:
+    """Run ``expiry_query`` (a read). Needs the bq CLI and access to the project."""
+    cmd = ["bq", f"--project_id={project}", f"--location={LOCATION}", "--format=json", "query",
+           "--use_legacy_sql=false", "--max_rows=100000", expiry_query(project, datasets)]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    return json.loads(out or "[]") or []
+
+
+def retention(project: str = DEFAULT_PROJECT, datasets=None, execute: bool = False,
+              check: bool = False, query=query_expiry, runner=subprocess.run) -> int:
+    """Report, and with ``execute`` clear, every expiration on the datasets and their tables.
+
+    Returns 0 when nothing expires (after clearing, re-read to confirm) or on a dry run,
+    1 when something still expires.
+    ``check`` only reports and fails if anything is set, for use after a load.
+    """
+    datasets = list(datasets or DATASETS.values())
+    rows = query(project, datasets)
+    if not rows:
+        print(f"retention ok: no table, partition or default expiration on {', '.join(datasets)}")
+        return 0
+    for r in rows:
+        where = f"{r['dataset']}.{r['table_name']}" if r.get("table_name") else f"{r['dataset']} (dataset default)"
+        print(f"EXPIRES: {where}: {r['option_name']} = {r['option_value']}")
+    stmts = clear_expiry_sql(project, rows)
+    if check:
+        print(f"{len(rows)} expiration(s) set; clear them with `fccasr retention --execute`")
+        return 1
+    for s in stmts:
+        print(shlex.join(_query_command(project, s)))
+        if execute:
+            runner(_query_command(project, s), check=True)
+    if not execute:
+        print(f"dry run: {len(stmts)} statement(s) printed, nothing changed; add --execute to run them")
+        return 0
+    left = query(project, datasets)
+    if left:
+        print(f"still set after clearing: {left}")
+        return 1
+    print(f"retention ok: cleared {len(stmts)}; nothing in {', '.join(datasets)} expires")
+    return 0
+
+
+# Legacy datasets (issue #68). fcc_asr* hold the pre-rename copy, which disagrees with
+# the release (ULS names not blanked, no coordinate or azimuth fixes). They must not be
+# readable by the public or look current. Deleting them is a separate decision.
+LEGACY_DESCRIPTION = ("SUPERSEDED, do not use: an old, unmaintained copy of FCC ASR and ULS data. "
+                      "The current datasets are {current}. Kept temporarily, private, and due to be deleted.")
+PUBLIC_ACCESS_ENTRIES = {("specialGroup", "allAuthenticatedUsers"), ("iamMember", "allUsers"),
+                         ("specialGroup", "allUsers")}
+
+
+def public_entries(access: list[dict]) -> list[dict]:
+    """The entries of a dataset's access list that let anyone read it."""
+    return [e for e in access or [] if any(e.get(k) == v for k, v in PUBLIC_ACCESS_ENTRIES)]
+
+
+def legacy_description(project: str, layer: str) -> str:
+    return LEGACY_DESCRIPTION.format(current=f"{project}.{DATASETS[layer]}")
+
+
+def legacy_commands(project: str = DEFAULT_PROJECT) -> list[list[str]]:
+    """``bq update`` that marks each legacy dataset superseded. Changes no data or access."""
+    return [["bq", "update", "--description", legacy_description(project, layer), f"{project}:{ds}"]
+            for layer, ds in LEGACY_DATASETS.items()]
+
+
+def show_dataset(project: str, dataset: str) -> dict | None:
+    r = subprocess.run(["bq", "--format=json", "show", f"{project}:{dataset}"],
+                       capture_output=True, text=True, check=False)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def legacy(project: str = DEFAULT_PROJECT, execute: bool = False, show=show_dataset,
+           runner=subprocess.run) -> int:
+    """Print (or with ``execute`` run) the superseded descriptions, then check access.
+
+    Returns 1 if any legacy dataset is still publicly readable; the fix for that is
+    ``REVOKE`` on that dataset, which this never runs for you.
+    """
+    for cmd in legacy_commands(project):
+        print(shlex.join(cmd))
+        if execute:
+            runner(cmd, check=True)
+    bad = 0
+    for ds in LEGACY_DATASETS.values():
+        meta = show(project, ds)
+        if meta is None:
+            print(f"{ds}: not found (already deleted?)")
+            continue
+        pub = public_entries(meta.get("access", []))
+        desc = meta.get("description", "")
+        state = "PUBLIC: " + ", ".join(json.dumps(e) for e in pub) if pub else "private"
+        print(f"{ds}: {state}; description: {desc[:70]}")
+        bad += bool(pub)
+    if not execute:
+        print("dry run: descriptions printed, nothing changed; add --execute to set them")
+    return 1 if bad else 0
 
 
 def public_access_commands(project: str = DEFAULT_PROJECT, revoke: bool = False) -> list[list[str]]:

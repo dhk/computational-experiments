@@ -1,0 +1,69 @@
+# CLAUDE.md: Experiment 001 (FCC ASR and ULS)
+
+Read the root `CLAUDE.md` first. This file adds what is specific to `fccasr`.
+
+## What it builds
+
+FCC Antenna Structure Registration (towers) and ULS licences (antennas, beams,
+microwave paths), bronze/silver/gold in DuckDB, loaded to BigQuery datasets
+`fcc_wireless_bronze` (private), `fcc_wireless_silver` and `fcc_wireless` (gold), plus the
+public tower map at fcc-wireless.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_`
+prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or read from them.
+
+## Where to run
+
+- Build worktree: `/home/dhk/src/computational-experiments`. Publish worktree:
+  `/home/dhk/src/ce-publish`.
+- Data: `D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data`.
+  Pass `--data "$D"` on every command, in both worktrees. The `ce-publish` data
+  folder holds only README and suppressions.
+- In `ce-publish`, start with `source /home/dhk/src/ce-publish/scripts/lobster-sync.sh`
+  (needs `$D`; detaches at `origin/main`, runs `uv sync`, leaves you in this folder).
+- Set up: `uv sync --extra dev --extra density`. Tests: `uv run pytest -q` (synthetic, no network).
+
+## Order and heavy jobs
+
+- ASR before ULS: `build <date>` then `uls-build <date>`, because ULS gold reads ASR gold.
+- Heavy (use `../../scripts/ce-run --heavy`): `build`, `rebuild`, `uls-build`,
+  `uls-rebuild`, `density`.
+- `rebuild` and `uls-rebuild` delete bronze, silver and gold under `--data`. On main
+  before PR 47 they delete first and look for raw snapshots after, so a wrong
+  `--data` wipes layers and builds nothing. Check `ls "$D/raw" "$D/uls/raw"` first.
+- Raw snapshots: `$D/raw/<date>/` (ASR) and `$D/uls/raw/<date>/` (ULS). Never touch them.
+
+## Publishing and BigQuery
+
+- `uls-ddl --apply`, `bq-load`, `uls-bq-load`, `describe`, `uls-describe`, `views`,
+  `density-bq` all print first; add `--execute` only after showing the dry run.
+- Nothing in the datasets may expire (issue #60): `retention` lists and clears any
+  expiration (`--execute`), and `bq-load --execute` / `publish-uls.sh --execute` fail if one is set.
+- `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
+  (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
+- `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
+- Release manifest (#66): after `build` and `uls-build`, `fccasr --data "$D" release <date>` writes
+  `$D/release/<date>/release-manifest.json`. `bq-load` and `uls-bq-load --execute` refuse silver and gold
+  loads that don't match it; `release-stage <date> <stage>` checks the Hugging Face stage and copies the
+  manifest in; `release-mark` puts its hash in the dataset descriptions; `parity <date> --execute`
+  (read-only queries) must pass before either destination is called released. Reloading an older
+  snapshot with no manifest takes `--no-release-check`. Any rebuild means `release --force`,
+  then reload and restage.
+- Silver goes public only after DHK's row-count check. Hugging Face (gold only, repo
+  `davehk/fcc-wireless-towers-and-links`, CC BY 4.0) only after the rebuild checks pass and DHK says go:
+  `uv run fccasr --data "$D" hf-stage --out <empty folder> --repo davehk/fcc-wireless-towers-and-links
+  --manifest "$D/release/<date>/release-manifest.json"` stages the files, card and manifest and
+  uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's.
+- Release prose lives in `bigquery/dataset.yml` and column text in `bigquery/columns.yml` and
+  `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
+  generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
+  `fccasr uls-ddl`.
+
+## Rules for this data
+
+- Owner names are blanked wherever `dim_owner.entity_type` is Individual or NULL
+  (DHK's decision, PR 44). Don't undo it or expose those names anywhere public;
+  `asr_record_url` and `uls_record_url` link to the FCC record instead.
+- Contact details live only in bronze.
+- `data/suppressions.csv` removes identifiers from every layer. Changing it needs
+  DHK's yes, then `rebuild` and a reload of every snapshot.
+- `density` writes `results/<snapshot>/` into the repo (committed) and grid cells to
+  `$D/density/<snapshot>/`.

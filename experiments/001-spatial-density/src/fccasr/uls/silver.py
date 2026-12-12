@@ -29,7 +29,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import duck, scd2
+from .. import contact, duck, scd2
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -45,6 +45,18 @@ BRONZE_ONLY = {
 # A licensee entity type in ULS: L licensee; contacts start with C (CL, CE, CR, CS).
 CONTACT_ENTITY_PREFIX = "C"
 INDIVIDUAL_APPLICANT = "I"
+
+
+def licensee_name_withheld(col: str = "applicant_type_code", name: str = "entity_name") -> str:
+    """True where a licensee's name is withheld: applicant type Individual or not given, or a
+    name that contains an email address, a phone number or a PO box.
+
+    Same rule as ASR owners (silver.owner_name_withheld). Type rule decided by DHK on
+    2026-12-06, contact rule on 2026-12-07 (#64, contact.py).
+    """
+    return (f"(nullif(upper(trim({col})), '') is null "
+            f"or upper(trim({col})) = '{INDIVIDUAL_APPLICANT}' "
+            f"or {contact.holds_contact(name)})")
 
 LICENCE = scd2.SCD2Spec(
     name="uls_licence",
@@ -114,6 +126,23 @@ ASR_NUMBER = """
 NOT_APPLICABLE = "upper(regexp_replace(trim({col}), '[[:space:]./-]', '', 'g')) = 'NA'"
 
 
+# Whether a filed location is usable (issue #61). A latitude outside -90 to 90 or a
+# longitude outside -180 to 180, or one that is not a finite number, is not a
+# location. Silver keeps the value as filed and logs it in uls_rejects; gold nulls
+# it and everything computed from it. Nothing is guessed (sign flips, swapped
+# columns), because no fix can be checked against the source.
+COORDINATE_STATUSES = ("valid", "invalid_source", "missing")
+
+
+def coordinate_status_sql(lat: str = "latitude", lon: str = "longitude") -> str:
+    """``valid``, ``invalid_source`` (a filed value out of range or not finite) or ``missing``."""
+    def bad(col: str, limit: int) -> str:
+        return (f"({col} is not null and not (isfinite(cast({col} as double)) "
+                f"and cast({col} as double) between -{limit} and {limit}))")
+    return (f"case when {bad(lat, 90)} or {bad(lon, 180)} then 'invalid_source' "
+            f"when {lat} is null or {lon} is null then 'missing' else 'valid' end")
+
+
 def history_path(silver_root: Path, spec: scd2.SCD2Spec) -> Path:
     return Path(silver_root) / f"{spec.name}_history_scd2.parquet"
 
@@ -147,7 +176,7 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                    f"{ASR_NUMBER} as asr_registration_number, "
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql})")
         if rt == "EN":
-            sql = (f"select * replace (case when applicant_type_code = '{INDIVIDUAL_APPLICANT}' then null "
+            sql = (f"select * replace (case when {licensee_name_withheld()} then null "
                    f"else entity_name end as entity_name) from ({sql}) "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
         out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
@@ -178,7 +207,7 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                        'latitude/longitude',
                        concat_ws(',', cast(latitude as varchar), cast(longitude as varchar)),
                        'coordinate out of range'
-                from {tname} where latitude not between -90 and 90 or longitude not between -180 and 180
+                from {tname} where {coordinate_status_sql()} = 'invalid_source'
                 union all
                 select '{tname}', snapshot_date, source_family, _line_number, unique_system_identifier,
                        'tower_registration_number', tower_registration_number, 'not a seven-digit ASR number'

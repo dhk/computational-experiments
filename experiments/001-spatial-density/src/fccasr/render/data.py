@@ -1,7 +1,7 @@
 """Pull the current tower corpus out of gold and pack it for the browser.
 
 One SQL statement serves both engines: DuckDB over the local gold Parquet, and
-BigQuery over the published ``fcc_asr`` dataset. Only gold columns are used,
+BigQuery over the published ``fcc_wireless`` dataset. Only gold columns are used,
 so nothing from bronze (owners' contact details) can reach a rendered page.
 """
 
@@ -16,6 +16,7 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
+from ..bigquery import GOLD_DATASET
 from ..gold import ASR_RECORD_URL
 from ..schema import STRUCTURE_GROUPS, structure_group, structure_type_label
 from ..uls.gold import ULS_RECORD_URL
@@ -72,13 +73,13 @@ def towers_from_parquet(gold_root: Path, snapshot_date: date | None = None) -> p
     return con.sql(sql.replace("float64", "double")).to_arrow_table()
 
 
-def bigquery_tower_sql(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None) -> str:
+def bigquery_tower_sql(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None) -> str:
     q = lambda t: f"`{project}.{dataset}.{t}`"  # noqa: E731
     return _sql(q("fact_registration_snapshot"), q("dim_structure"), q("dim_owner"), q("dim_status"),
                 snapshot_date)
 
 
-def towers_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None,
+def towers_from_bigquery(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None,
                          billing_project: str | None = None) -> pa.Table:
     """Run the tower query with the ``bq`` CLI (already authenticated on the machine)."""
     sql = bigquery_tower_sql(project, dataset, snapshot_date)
@@ -169,7 +170,7 @@ def wedge(lat: float, lon: float, azimuth: float, beamwidth: float, length_km: f
 ANTENNA_SQL = """
 select case when a.structure_sk is not null then a.asr_registration_number end as registration_number,
        a.latitude, a.longitude,
-       cast(a.azimuth as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
+       cast(a.azimuth_deg as float64) as az, cast(a.beamwidth as float64) as bw, cast(a.gain as float64) as gain,
        cast(a.max_erp_w as float64) as erp, cast(a.frequency_min_mhz as float64) as f,
        a.service_group, a.radio_service_code, a.call_sign, a.unique_system_identifier as usi
 from {ant} a
@@ -206,7 +207,15 @@ def beams_from_parquet(uls_gold_root: Path, snapshot_date: date | None = None) -
             con.sql(_beam_sql(PATH_SQL, path, ant, snapshot_date).replace("float64", "double")).to_arrow_table())
 
 
-def beams_from_bigquery(project: str, dataset: str = "fcc_asr", snapshot_date: date | None = None,
+def uls_snapshot_from_parquet(uls_gold_root: Path) -> date | None:
+    """The latest ULS snapshot in gold, the one ``beams_from_parquet`` draws by default."""
+    p = Path(uls_gold_root) / "uls_fact_antenna_snapshot.parquet"
+    if not p.exists():
+        return None
+    return duckdb.connect().sql(f"select max(snapshot_date) from read_parquet('{p}')").fetchone()[0]
+
+
+def beams_from_bigquery(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None,
                         bq: str = "bq") -> tuple[pa.Table, pa.Table]:
     ant, path = f"`{project}.{dataset}.uls_fact_antenna_snapshot`", f"`{project}.{dataset}.uls_fact_microwave_path`"
     out = []

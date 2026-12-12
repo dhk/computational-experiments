@@ -14,6 +14,13 @@ HERE = Path(__file__).resolve().parents[2]  # experiments/001-spatial-density
 DEFAULT_DATA = HERE / "data"
 
 
+def _downloaded_at(value: str) -> str:
+    try:
+        return acquire.parse_downloaded_at(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="fccasr", description=__doc__)
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data root (default: %(default)s)")
@@ -27,6 +34,9 @@ def main(argv=None) -> None:
 
     r = sub.add_parser("register", help="write a manifest for zips already placed in raw/<date>/")
     r.add_argument("snapshot_date", type=date.fromisoformat)
+    r.add_argument("--downloaded-at", metavar="DATE_OR_TIME", type=_downloaded_at,
+                    help="when the zips were downloaded: a date (2026-12-04) or an ISO time with an offset; "
+                    "recorded as retrieved_at (issue #74)")
 
     for name, help_ in (("build", "build bronze, silver and gold for one snapshot"),
                         ("rebuild", "rebuild every layer from all raw snapshots, oldest first")):
@@ -56,6 +66,8 @@ def main(argv=None) -> None:
     l.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     l.add_argument("--layers", default="bronze,silver,gold")
     l.add_argument("--execute", action="store_true")
+    l.add_argument("--no-release-check", action="store_true",
+                   help="reload an older snapshot that has no release manifest (the current release is checked by parity)")
 
     ds = sub.add_parser("datasets", help="print (or with --execute run) bq commands that set each "
                         "dataset's description and licence note; --create makes the datasets")
@@ -69,12 +81,25 @@ def main(argv=None) -> None:
     pa_.add_argument("--revoke", action="store_true", help="remove public read instead")
     pa_.add_argument("--execute", action="store_true")
 
+    rt = sub.add_parser("retention", help="list every table, partition or dataset-default expiration on the "
+                        "three datasets and print (or with --execute run) the ALTERs that clear them; "
+                        "--check only reports and exits 1 if any is set")
+    rt.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rt_mode = rt.add_mutually_exclusive_group()
+    rt_mode.add_argument("--execute", action="store_true")
+    rt_mode.add_argument("--check", action="store_true")
+
+    lg = sub.add_parser("legacy", help="print (or with --execute run) the bq updates that mark the old "
+                        "fcc_asr* datasets superseded, then check none is publicly readable (exit 1 if one is)")
+    lg.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    lg.add_argument("--execute", action="store_true")
+
     rn = sub.add_parser("render", help="write the tower map viewer and its data into a folder")
     rn.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
     rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
                     help="gold Parquet under --data (default), the BigQuery gold dataset, or synthetic data")
     rn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    rn.add_argument("--dataset", default="fcc_asr")
+    rn.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     rn.add_argument("--out", type=Path, help="default: <data>/site")
     rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
                     help="serve the folder over HTTP afterwards (default port 8001)")
@@ -84,14 +109,14 @@ def main(argv=None) -> None:
     pb.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
     pb.add_argument("--source", choices=("parquet", "bigquery"), default="parquet")
     pb.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    pb.add_argument("--dataset", default="fcc_asr")
-    pb.add_argument("--domain", default="fccasr.dhk.io",
-                    help="custom domain for the Pages site, written to CNAME (default fccasr.dhk.io); '' for none")
+    pb.add_argument("--dataset", default=bigquery.GOLD_DATASET)
+    pb.add_argument("--domain", default="fcc-wireless.dhk.io",
+                    help="custom domain for the Pages site, written to CNAME (default fcc-wireless.dhk.io); '' for none")
     pb.add_argument("--execute", action="store_true", help="push to gh-pages; without it, build and print only")
 
     vw = sub.add_parser("views", help="print (or with --execute run) the BigQuery map views for Data Studio")
     vw.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    vw.add_argument("--dataset", default="fcc_asr")
+    vw.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     vw.add_argument("--beams", action="store_true",
                     help="also the nominal beam wedge and microwave path views (needs the ULS gold tables)")
     vw.add_argument("--execute", action="store_true")
@@ -102,7 +127,7 @@ def main(argv=None) -> None:
                     help="gold Parquet under --data (default), BigQuery, or a towers.json from render/publish")
     dn.add_argument("--pack", type=Path, help="towers.json path, with --source pack")
     dn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    dn.add_argument("--dataset", default="fcc_asr")
+    dn.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     dn.add_argument("--snapshot-date", type=date.fromisoformat)
     dn.add_argument("--out", type=Path, help="results folder (default: results/<snapshot-date>)")
     dn.add_argument("--seed", type=int, default=1)
@@ -118,7 +143,7 @@ def main(argv=None) -> None:
                         "cells written by `density` and create the v_grid_cells view")
     dq.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest density output")
     dq.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
-    dq.add_argument("--dataset", default="fcc_asr")
+    dq.add_argument("--dataset", default=bigquery.GOLD_DATASET)
     dq.add_argument("--execute", action="store_true")
 
     # ULS licence files (issue #7): what radiates from each structure. Layers under <data>/uls/.
@@ -129,6 +154,9 @@ def main(argv=None) -> None:
     ua.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
     ur = sub.add_parser("uls-register", help="write a manifest for licence zips already placed in uls/raw/<date>/")
     ur.add_argument("snapshot_date", type=date.fromisoformat)
+    ur.add_argument("--downloaded-at", metavar="DATE_OR_TIME", type=_downloaded_at,
+                    help="when the zips were downloaded: a date (2026-12-04) or an ISO time with an offset; "
+                    "recorded as retrieved_at (issue #74)")
     sub.add_parser("uls-sample", help="write the synthetic ULS sample snapshots into uls/raw/")
     for name, help_ in (("uls-build", "build ULS bronze, silver and gold for one snapshot (build ASR first)"),
                         ("uls-rebuild", "rebuild every ULS layer from all raw ULS snapshots, oldest first")):
@@ -150,13 +178,56 @@ def main(argv=None) -> None:
     ul.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     ul.add_argument("--layers", default="bronze,silver,gold")
     ul.add_argument("--execute", action="store_true")
+    ul.add_argument("--no-release-check", action="store_true",
+                    help="reload an older snapshot that has no release manifest (the current release is checked by parity)")
+
+    # Release manifest and parity (#66): one manifest per snapshot holds BigQuery and Hugging Face in lock step.
+    rl = sub.add_parser("release", help="write <data>/release/<snapshot>/release-manifest.json from the local "
+                        "silver and gold files (after build and uls-build)")
+    rl.add_argument("snapshot_date", type=date.fromisoformat, help="the ASR snapshot; names the release")
+    rl.add_argument("--uls-snapshot", type=date.fromisoformat, help="default: the same date")
+    rl.add_argument("--transform-commit", help="commit the data was built from, when the build reports "
+                    "predate #66 and did not record it")
+    rl.add_argument("--force", action="store_true", help="replace an existing manifest that differs")
+
+    rs = sub.add_parser("release-stage", help="check a staged Hugging Face folder against the release "
+                        "manifest and copy the manifest into it; refuses on any difference")
+    rs.add_argument("snapshot_date", type=date.fromisoformat)
+    rs.add_argument("stage", type=Path, help="the folder hf-stage wrote")
+
+    rm = sub.add_parser("release-mark", help="print (or with --execute run) the bq updates that put the "
+                        "release manifest's SHA-256 in the gold and silver dataset descriptions")
+    rm.add_argument("snapshot_date", type=date.fromisoformat)
+    rm.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rm.add_argument("--execute", action="store_true")
+
+    py = sub.add_parser("parity", help="compare the local files, Hugging Face and (with --execute) BigQuery "
+                        "with the release manifest; exits non-zero on any difference")
+    py.add_argument("snapshot_date", type=date.fromisoformat)
+    py.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    py.add_argument("--hf-repo", default="davehk/fcc-wireless-towers-and-links")
+    py.add_argument("--hf-revision", default="main", help="branch or tag, e.g. snapshot-2026-11-29")
+    py.add_argument("--no-bigquery", action="store_true")
+    py.add_argument("--no-hf", action="store_true")
+    py.add_argument("--expect-public", action="store_true",
+                    help="also require gold and silver to be readable by allAuthenticatedUsers")
+    py.add_argument("--execute", action="store_true",
+                    help="run the BigQuery queries (read-only; they scan every silver and gold column)")
+
+    hf = sub.add_parser("hf-stage", help="copy the gold Parquet files and write the Hugging Face dataset card "
+                        "into an empty folder (uploads nothing)")
+    hf.add_argument("--out", type=Path, required=True, help="empty folder to stage into")
+    hf.add_argument("--repo", required=True, help="Hugging Face dataset repo id, for the card's examples")
+    hf.add_argument("--tag", help="release tag the examples pin (default: snapshot-<ASR snapshot date>)")
+    hf.add_argument("--manifest", type=Path, help="release manifest to ship beside the card (issue #66)")
 
     args = ap.parse_args(argv)
     if args.cmd == "acquire":
         print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date,
                               families=tuple(args.families.split(",")), via=args.via))
     elif args.cmd == "register":
-        print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date))
+        print(acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date,
+                                     args.downloaded_at))
     elif args.cmd in ("build", "rebuild"):
         opts = dict(suppressions=args.suppressions, backfill=not args.no_backfill)
         if args.cmd == "build":
@@ -177,9 +248,15 @@ def main(argv=None) -> None:
         bigquery.run(bigquery.describe_commands(args.project, tuple(args.layers.split(","))),
                      execute=args.execute)
     elif args.cmd == "bq-load":
-        cmds = bigquery.load_commands(args.data, args.snapshot_date, args.project,
-                                      tuple(args.layers.split(",")))
-        bigquery.run(cmds, execute=args.execute)
+        layers = tuple(args.layers.split(","))
+        _release_gate(args, "asr", layers)
+        bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project, layers),
+                     execute=args.execute)
+        _check_retention(args)
+    elif args.cmd == "retention":
+        raise SystemExit(bigquery.retention(args.project, execute=args.execute, check=args.check))
+    elif args.cmd == "legacy":
+        raise SystemExit(bigquery.legacy(args.project, execute=args.execute))
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
     elif args.cmd == "render":
@@ -187,11 +264,13 @@ def main(argv=None) -> None:
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
         grids, grid_cells = _grids_for(args, towers)
-        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells):
+        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells,
+                                 version=_version_args(args)):
             print(p)
         print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
               f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
         _print_left_out(beams)
+        _print_version(out)
         if args.serve:
             site.serve(out, args.serve)
     elif args.cmd == "publish":
@@ -208,9 +287,25 @@ def main(argv=None) -> None:
         bigquery.run(export.bq_commands(d / "grid_cells.parquet", args.project, args.dataset), execute=args.execute)
     elif args.cmd.startswith("uls-"):
         _uls(args)
+    elif args.cmd.startswith("release") or args.cmd == "parity":
+        _release(args)
     elif args.cmd == "bq-public":
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
+    elif args.cmd == "hf-stage":
+        _hf_stage(args)
 
+
+
+def _hf_stage(args) -> None:
+    from . import huggingface
+    s = huggingface.stage(args.data, args.out, args.repo, tag=args.tag, manifest=args.manifest)
+    for t in s.tables:
+        state = f"{t.bytes / 1e6:9.1f} MB" if t.staged else "  left out"
+        print(f"{t.rows:>12,} rows {state}  {t.path}" + (f"  ({t.reason})" if not t.staged else ""))
+    print(f"staged {len(s.included)} tables, {sum(t.rows for t in s.included):,} rows, card in {s.out / 'README.md'}")
+    print(f"ASR snapshot {s.asr_snapshot}, ULS snapshot {s.uls_snapshot}")
+    print(f"names withheld: {s.facts['asr_names_withheld']:,} ASR owner rows, "
+          f"{s.facts['uls_names_withheld']:,} ULS licence rows; names left on them: 0")
 
 
 def _uls(args) -> None:
@@ -220,7 +315,8 @@ def _uls(args) -> None:
         print(uls_acquire.acquire(raw, snapshot_date=args.snapshot_date,
                                   families=tuple(args.families.split(",")), via=args.via))
     elif args.cmd == "uls-register":
-        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date))
+        print(uls_acquire.register_local(raw / args.snapshot_date.isoformat(), args.snapshot_date,
+                                         args.downloaded_at))
     elif args.cmd == "uls-sample":
         for p in uls_sample.write_sample(raw):
             print(p)
@@ -238,8 +334,69 @@ def _uls(args) -> None:
     elif args.cmd == "uls-describe":
         bigquery.run(uls_bq.describe_commands(args.project, tuple(args.layers.split(","))), execute=args.execute)
     elif args.cmd == "uls-bq-load":
-        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project,
-                                          tuple(args.layers.split(","))), execute=args.execute)
+        layers = tuple(args.layers.split(","))
+        _release_gate(args, "uls", layers)
+        bigquery.run(uls_bq.load_commands(args.data, args.snapshot_date, args.project, layers),
+                     execute=args.execute)
+        # The retention check runs at the end of publish-uls.sh, after uls-describe, so a
+        # failed check never leaves a replaced table without its descriptions.
+
+
+def _check_retention(args) -> None:
+    """After a real ASR load (descriptions already restored), fail if anything would expire (#60)."""
+    if args.execute and bigquery.retention(args.project, check=True):
+        raise SystemExit("load done, but an expiration is set: run `fccasr retention` and clear it")
+
+
+def _release_gate(args, family: str, layers: tuple) -> None:
+    """A load of public layers runs only when the files match the release manifest (#66)."""
+    from . import release
+    if args.no_release_check:
+        print("release check: skipped (--no-release-check)")
+        return
+    try:
+        print(release.require_loadable(args.data, family, args.snapshot_date, layers, hashes=args.execute))
+    except release.ReleaseError as exc:
+        if args.execute:
+            raise SystemExit(f"not loading: {exc}") from None
+        print(f"release check: would refuse with --execute: {exc}")
+
+
+def _release(args) -> None:
+    from . import release
+    snap = args.snapshot_date.isoformat()
+    try:
+        if args.cmd == "release":
+            m = release.build_manifest(args.data, snap, args.uls_snapshot.isoformat() if args.uls_snapshot else None,
+                                       transform_commit=args.transform_commit, code=release.build_code())
+            p = release.write_manifest(args.data, m, force=args.force)
+            manifest, sha = release.read_manifest(args.data, snap)
+            print(p)
+            print("\n".join(release.summary(manifest, sha)))
+        elif args.cmd == "release-stage":
+            dest, sha = release.stage(args.stage, args.data, snap)
+            print(f"{args.stage} matches release {snap}; wrote {dest} (sha256 {sha})")
+        elif args.cmd == "release-mark":
+            _, sha = release.read_manifest(args.data, snap)
+            bigquery.run(release.mark_commands(snap, sha, args.project), execute=args.execute)
+        elif args.cmd == "parity":
+            run_bq = args.execute and not args.no_bigquery
+            if not args.no_bigquery and not args.execute:
+                print("BigQuery: not checked; add --execute to run its read-only queries (one per dataset for "
+                      "columns, options and fingerprints, plus bq show for access)")
+            problems, report = release.parity(
+                args.data, snap, project=args.project, expect_public=args.expect_public,
+                bq_client=release.BQ(args.project) if run_bq else None,
+                hub=None if args.no_hf else release.Hub(),
+                hf_repo=args.hf_repo, hf_revision=args.hf_revision)
+            print("\n".join(report))
+            for p in problems:
+                print("  " + p)
+            if problems:
+                raise SystemExit(f"parity failed: {len(problems)} problem(s)")
+            print("parity OK")
+    except (release.ReleaseError, RuntimeError) as exc:  # RuntimeError: a bq command failed
+        raise SystemExit(str(exc)) from None
 
 
 if __name__ == "__main__":
@@ -289,6 +446,22 @@ def _print_left_out(beams: dict) -> None:
         print(f"not on an ASR structure, drawn as {m.get('sites', 0)} licence sites: {a} antennas, {p} microwave paths")
 
 
+def _version_args(args) -> dict:
+    """What ``version.json`` needs beyond the payloads: the data root (for the download manifests),
+    the ULS snapshot drawn, and the commit the map is rendered from."""
+    from .render import data as rdata
+    from .render import version
+    uls = rdata.uls_snapshot_from_parquet(args.data / "uls" / "gold") if args.source == "parquet" else None
+    return {"data_root": args.data, "uls_snapshot": uls, "code": version.code_info(HERE.parents[1], HERE)}
+
+
+def _print_version(site_dir: Path) -> None:
+    from .render import version
+    p = Path(site_dir) / "version.json"
+    if p.exists():
+        print("\n".join(version.lines(json.loads(p.read_text()))))
+
+
 def _render_data(args) -> tuple[dict, dict]:
     """The towers and beams payloads for ``render`` and ``publish``."""
     from .render import data as rdata
@@ -328,13 +501,15 @@ def _publish(args) -> None:
     canonical = f"https://{domain}/" if domain else "https://dhk.github.io/computational-experiments/"
     site_dir, pages_dir = args.data / "site", args.data / "pages"
     grids, grid_cells = _grids_for(args, towers)
-    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells)
+    site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells,
+                    version=_version_args(args))
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")
     print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
           f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths, snapshot {towers['meta']['snapshot_date']}")
     _print_left_out(beams)
+    _print_version(site_dir)
     errors, warnings = publish.check_sizes(files)
     for w in warnings:
         print("warning:", w)

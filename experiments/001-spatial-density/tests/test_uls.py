@@ -15,7 +15,7 @@ from fccasr.render import data as rdata
 from fccasr.render import views
 from fccasr.uls import bigquery as uls_bq
 from fccasr.uls import columns, pipeline, sample, silver
-from fccasr.uls.acquire import acquire
+from fccasr.uls.acquire import acquire, register_local
 from fccasr.uls.bronze import ULSSuppressions, build_bronze
 from fccasr.uls.gold import GOLD_TABLES, build_gold
 from fccasr.uls.layouts import FAMILIES, LAYOUTS
@@ -97,11 +97,20 @@ def test_silver_drops_contact_details_demographics_and_individuals_names(root, s
         assert not names & set(cols), rt
     rows = sql(f"select entity_type, entity_name, applicant_type_code from '$silver/uls_en/{LAST}/data.parquet'")
     assert all(not t.startswith("C") for t, _, _ in rows)  # contacts are gone
-    assert all(name is None for _, name, a in rows if a == "I")
+    assert all(name is None for _, name, a in rows if a in ("I", None))
     assert ("L", "EXAMPLE MICROWAVE LLC", "C") in rows
     rej = sql(f"select source_table, column_name, reason from '$silver/uls_rejects/{LAST}/data.parquet'")
     assert ("uls_en", "*", "too many fields; record kept only in bronze") in rej
     assert ("uls_an", "azimuth", "unparseable decimal") in rej
+
+
+def test_licensee_name_withheld_for_individuals_and_missing_types():
+    con = duckdb.connect()
+    cases = {"I": True, "i": True, " I ": True, None: True, "": True, "  ": True, "C": False, "P": False}
+    for code, withheld in cases.items():
+        got = con.execute(f"select {silver.licensee_name_withheld('t', 'n')} "
+                          f"from (select ?::varchar as t, 'EXAMPLE MICROWAVE LLC' as n)", [code]).fetchone()[0]
+        assert got is withheld, code
 
 
 def test_asr_number_normalised_to_seven_digits():
@@ -222,8 +231,8 @@ def test_licences_link_to_their_fcc_record(root, sql):
 
 
 def test_beam_views():
-    cmds = views.view_commands("p", "fcc_asr", beams=True)
-    assert len(cmds) == 3 and len(views.view_commands("p", "fcc_asr")) == 1
+    cmds = views.view_commands("p", "fcc_wireless", beams=True)
+    assert len(cmds) == 3 and len(views.view_commands("p", "fcc_wireless")) == 1
     wedge = views.beam_wedge_view_sql("p")
     assert "v_beam_wedge" in wedge and "st_makepolygon" in wedge and "license_status = 'A'" in wedge
     # BigQuery has no radians() or degrees().
@@ -252,7 +261,7 @@ def test_every_derived_and_gold_column_is_described_and_private_fields_marked():
         for t, schema in tables.items():
             assert uls_bq.table_ddl("computational-experiments", layer, t, schema) in sql, (layer, t)
     gold_sql = (EXP / "bigquery" / "ddl" / "uls_gold.sql").read_text()
-    assert set(re.findall(r"fcc_asr\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
+    assert set(re.findall(r"fcc_wireless\.(\w+)`", gold_sql)) == set(GOLD_TABLES)
     assert not re.search(r"`(email|phone|street_address|sex|convicted)`", (EXP / "bigquery/ddl/uls_silver.sql").read_text())
 
 
@@ -278,3 +287,234 @@ def test_history_written_with_an_older_key_is_refused(tmp_path):
     pq.write_table(pa.table({"unique_system_identifier": [1]}), old)
     with pytest.raises(ValueError, match="freq_seq_id"):
         scd2.merge_file(duckdb.connect(), silver.FREQUENCY, "s", old, LAST)
+
+
+@pytest.mark.parametrize("azimuth, beamwidth, code, deg", [
+    (0, 65, "directional", 0.0),
+    (359.9, 65, "directional", 359.9),
+    (360, 360, "omnidirectional", None),
+    (360, None, "omnidirectional", None),
+    (360, 65, "directional", 0.0),       # a real sector filed as 360 is due north
+    (360, 0, "omnidirectional", None),   # no usable sector, so the FCC code stands
+    (999, 30, "no_fixed_azimuth", None),
+    (999, 360, "no_fixed_azimuth", None),
+    (999.9, 30, "invalid", None),       # the field is decimal(4,1), so 999.9 is its ceiling
+    (400.5, 30, "invalid", None),
+    (-5, 30, "invalid", None),
+    (None, 30, "missing", None),
+])
+def test_azimuth_codes_follow_fcc_schedule_i(azimuth, beamwidth, code, deg):
+    """Issue #62: Form 601 Schedule I files 360 for omnidirectional and 999 for no fixed azimuth."""
+    from fccasr.uls.gold import AZIMUTH_CODES, azimuth_code_sql, azimuth_deg_sql
+    az = "null" if azimuth is None else f"cast({azimuth} as decimal(4,1))"
+    bw = "null" if beamwidth is None else f"cast({beamwidth} as decimal(4,1))"
+    got = duckdb.sql(f"select {azimuth_code_sql()}, {azimuth_deg_sql()} "
+                     f"from (select {az} as azimuth, {bw} as beamwidth)").fetchone()
+    assert got[0] == code and code in AZIMUTH_CODES
+    assert (None if got[1] is None else float(got[1])) == deg
+
+
+def test_gold_antennas_keep_the_filed_azimuth_beside_the_decoded_one(sql):
+    rows = sql(f"select azimuth, azimuth_code, azimuth_deg from '$gold/uls_fact_antenna_snapshot.parquet' "
+               f"where snapshot_date = '{LAST}'")
+    assert rows and {r[1] for r in rows} <= {"directional", "omnidirectional", "no_fixed_azimuth", "invalid", "missing"}
+    for az, code, deg in rows:
+        if code == "directional" and az != 360:
+            assert deg == az
+        else:
+            assert deg is None or (az == 360 and deg == 0)
+    cols = [c[0] for c in sql("describe select * from '$gold/uls_fact_antenna_snapshot.parquet'")]
+    assert cols[cols.index("azimuth"):cols.index("azimuth") + 3] == ["azimuth", "azimuth_code", "azimuth_deg"]
+
+
+def test_path_bearing_never_rounds_up_to_360():
+    from fccasr.uls.gold import _bearing, _bearing_deg
+    # Due north but a hair west: 359.97 degrees, which rounds to 360.0 without the modulo.
+    [(raw, b)] = duckdb.sql(f"select round({_bearing('0.0', '0.0', '10.0', '-0.005')}, 1), "
+                            f"{_bearing_deg('0.0', '0.0', '10.0', '-0.005')}").fetchall()
+    assert raw == 360.0
+    assert b == 0.0
+
+
+# Issues #61 and #69: unusable coordinates are nulled in gold with a reason; odd
+# frequency ranges, heights and licence dates stay as filed and are flagged.
+
+@pytest.mark.parametrize("lat, lon, status", [
+    (38.0, -97.0, "valid"),
+    (90.0, -180.0, "valid"),
+    (-90.0, 180.0, "valid"),
+    (95.0, -97.0, "invalid_source"),
+    (38.0, -190.0, "invalid_source"),
+    ("'nan'::double", -97.0, "invalid_source"),
+    (38.0, "'-inf'::double", "invalid_source"),
+    (None, -97.0, "missing"),
+    (38.0, None, "missing"),
+    (95.0, None, "invalid_source"),  # a filed bad value is reported even when the other is blank
+    (None, None, "missing"),
+])
+def test_coordinate_status_marks_values_that_are_not_locations(lat, lon, status):
+    v = lambda x: "null::double" if x is None else (x if isinstance(x, str) else f"{x}::double")
+    [(got,)] = duckdb.sql(f"select {silver.coordinate_status_sql()} "
+                          f"from (select {v(lat)} as latitude, {v(lon)} as longitude)").fetchall()
+    assert got == status and got in silver.COORDINATE_STATUSES
+
+
+@pytest.mark.parametrize("lo, hi, valid", [
+    (6175, 6175, True), (6175, 6425, True), (0, 6175, False), (6175, 0, False), (0, 0, False),
+    (6425, 6175, False), (-1, 6175, False), (None, None, None),
+])
+def test_frequency_range_valid(lo, hi, valid):
+    from fccasr.uls.gold import frequency_range_valid_sql
+    v = lambda x: "null::decimal(16,8)" if x is None else f"{x}::decimal(16,8)"
+    [(got,)] = duckdb.sql(f"select {frequency_range_valid_sql('a', 'b')} "
+                          f"from (select {v(lo)} as a, {v(hi)} as b)").fetchall()
+    assert got is valid
+
+
+@pytest.mark.parametrize("tip, raat, suspect", [
+    (61.0, 50.0, False), (1000.0, None, False), (None, 0.0, False), (-0.1, 50.0, True), (1000.1, None, True),
+    # The centre is above average terrain: a valley site is negative and a mountain site high.
+    (61.0, -5.0, False), (61.0, 1500.0, False), (None, -1000.0, False), (None, 6194.0, False),
+    (None, -1000.1, True), (61.0, 6194.1, True), (None, None, None),
+])
+def test_height_suspect(tip, raat, suspect):
+    from fccasr.uls.gold import height_suspect_sql
+    v = lambda x: "null::decimal(5,1)" if x is None else f"{x}::decimal(5,1)"
+    [(got,)] = duckdb.sql(f"select {height_suspect_sql()} "
+                          f"from (select {v(tip)} as height_to_tip, {v(raat)} as height_to_center_raat)").fetchall()
+    assert got is suspect
+
+
+@pytest.mark.parametrize("grant, expired, cancelled, flagged", [
+    ("2020-01-15", "2030-01-15", None, False),
+    ("2020-01-15", "2030-01-15", "2026-11-25", False),
+    (None, None, None, False),
+    ("2026-12-31", "2036-12-31", None, True),  # granted after the snapshot that first showed it
+    ("2020-01-15", "2019-01-01", None, True),
+    ("2020-01-15", "2030-01-15", "2019-01-01", True),
+])
+def test_licence_dates_inconsistent(grant, expired, cancelled, flagged):
+    from fccasr.uls.gold import licence_dates_inconsistent_sql
+    v = lambda x: "null::date" if x is None else f"date '{x}'"
+    [(got,)] = duckdb.sql(f"select {licence_dates_inconsistent_sql()} from (select date '2026-11-22' as valid_from, "
+                          f"{v(grant)} as grant_date, {v(expired)} as expired_date, "
+                          f"{v(cancelled)} as cancellation_date)").fetchall()
+    assert got is flagged
+
+
+D = (5004, "WQDD004")
+
+
+def _families_with_anomalies(snap):
+    fam = sample.families(snap)
+    m = fam["micro"]
+    m["HD"] += [sample.hd(*D, "MG"),
+                sample.hd(5005, "WQEE005", "MG", grant_date="12/31/2026", expired_date="12/31/2036"),
+                sample.hd(5006, "WQFF006", "MG", expired_date="01/01/2019"),
+                sample.hd(5007, "WQGG007", "MG", status="C", cancellation_date="01/01/2019")]
+    m["LO"] += [sample.lo(*D, 1, (38, 0, 0.0), (97, 0, 0.0), asr="1000001"),
+                sample.lo(*D, 2, (95, 0, 0.0), (97, 0, 0.0), asr="1000002"),   # latitude out of range
+                sample.lo(*D, 3, (39, 0, 0.0), (190, 0, 0.0))]                 # longitude out of range
+    m["AN"] += [sample.an(*D, 1, 1, "90.0", "2.0", "38.0", height_to_tip="-5.0"),
+                sample.an(*D, 2, 1, "270.0", "2.0", "38.0").replace("|50.0|", "|7000.0|"),
+                sample.an(*D, 3, 1, "0.0", "2.0", "38.0")]
+    m["FR"] += [sample.fr(*D, 1, 1, "0.00000000"),
+                sample.fr(*D, 2, 1, "6000.00000000", frequency_upper_band="5000.00000000"),
+                sample.fr(*D, 3, 1, "6175.00000000")]
+    m["PA"] += [sample.pa(*D, 1, (1, 1), (2, 1)), sample.pa(*D, 2, (2, 1), (1, 1)),
+                sample.pa(*D, 3, (1, 1), (3, 1))]
+    return fam
+
+
+@pytest.fixture(scope="module")
+def odd(tmp_path_factory):
+    """The sample plus one licence with bad coordinates and odd values, and three with odd dates."""
+    r = tmp_path_factory.mktemp("uls_odd") / "data"
+    asr_sample.write_sample(r / "raw")
+    asr_pipeline.rebuild(r)
+    for snap in sample.SNAPSHOTS:
+        d = pipeline.paths(r)["raw"] / snap.isoformat()
+        d.mkdir(parents=True, exist_ok=True)
+        for fam, members in _families_with_anomalies(snap).items():
+            sample._zip(d / FAMILIES[fam], members)
+        register_local(d, snap)
+    pipeline.rebuild(r)
+    con = duckdb.connect()
+    p = pipeline.paths(r)
+    return lambda q: con.sql(q.replace("$gold", str(p["gold"])).replace("$silver", str(p["silver"]))).fetchall()
+
+
+def test_no_gold_coordinate_is_out_of_range(odd):
+    for t, cols in (("uls_bridge_structure_location", ("latitude", "longitude")),
+                    ("uls_fact_antenna_snapshot", ("latitude", "longitude")),
+                    ("uls_fact_microwave_path", ("transmit_latitude", "transmit_longitude",
+                                                 "receiver_latitude", "receiver_longitude"))):
+        for c in cols:
+            lim = 90 if "latitude" in c else 180
+            [(n,)] = odd(f"select count(*) from '$gold/{t}.parquet' "
+                         f"where {c} is not null and not (isfinite({c}) and abs({c}) <= {lim})")
+            assert n == 0, (t, c)
+
+
+def test_invalid_locations_are_nulled_with_a_reason_and_silver_keeps_the_filed_value(odd):
+    rows = odd(f"select location_number, latitude, longitude, coordinate_status, structure_sk is not null, "
+               f"match_quality, distance_m from '$gold/uls_bridge_structure_location.parquet' "
+               f"where unique_system_identifier = {D[0]} and snapshot_date = '{LAST}' order by 1")
+    assert rows[0][3] == "valid" and rows[0][5] == "confirmed"
+    # The cited ASR number still resolves; there is no coordinate to compare it with.
+    assert rows[1][1:] == (None, None, "invalid_source", True, "no_coordinates", None)
+    assert rows[2][1:4] == (None, None, "invalid_source")
+    filed = odd(f"select location_number, latitude, longitude from '$silver/uls_lo/{LAST}/data.parquet' "
+                f"where unique_system_identifier = {D[0]} and location_number > 1 order by 1")
+    assert [(n, float(a), float(b)) for n, a, b in filed] == [(2, 95.0, -97.0), (3, 39.0, -190.0)]
+
+
+def test_invalid_source_counts_match_the_rejects(odd):
+    for snap in sample.SNAPSHOTS:
+        [(gold,)] = odd(f"select count(*) from '$gold/uls_bridge_structure_location.parquet' "
+                        f"where coordinate_status = 'invalid_source' and snapshot_date = '{snap}'")
+        [(rej,)] = odd(f"select count(*) from '$silver/uls_rejects/{snap}/data.parquet' "
+                       f"where reason = 'coordinate out of range'")
+        assert gold == rej == 2
+
+
+def test_a_path_with_an_invalid_end_keeps_the_row_without_geometry(odd):
+    rows = odd(f"select path_number, transmit_coordinate_status, receiver_coordinate_status, transmit_latitude, "
+               f"receiver_latitude, length_km, bearing_deg, transmit_structure_sk is not null, "
+               f"receiver_structure_sk is not null "
+               f"from '$gold/uls_fact_microwave_path.parquet' "
+               f"where unique_system_identifier = {D[0]} and snapshot_date = '{LAST}' order by 1")
+    assert rows[0][1:3] == ("valid", "invalid_source") and rows[0][4:7] == (None, None, None)
+    assert rows[0][3] is not None and rows[0][7] and rows[0][8]
+    assert rows[1][1:3] == ("invalid_source", "valid") and rows[1][3] is None and rows[1][5:7] == (None, None)
+    assert rows[2][1:3] == ("valid", "invalid_source") and rows[2][5:7] == (None, None)
+    # Valid paths are unchanged.
+    good = odd(f"select transmit_coordinate_status, receiver_coordinate_status, length_km, bearing_deg "
+               f"from '$gold/uls_fact_microwave_path.parquet' where unique_system_identifier = 5001")
+    assert good and all(r[:2] == ("valid", "valid") and r[2] > 0 and r[3] is not None for r in good)
+
+
+def test_antenna_flags_keep_the_filed_values(odd):
+    rows = odd(f"select location_number, coordinate_status, height_to_tip, height_to_center_raat, height_suspect, "
+               f"frequency_min_mhz, frequency_max_mhz, frequency_range_valid "
+               f"from '$gold/uls_fact_antenna_snapshot.parquet' "
+               f"where unique_system_identifier = {D[0]} and snapshot_date = '{LAST}' order by 1")
+    one, two, three = rows
+    assert one[1] == "valid" and float(one[2]) == -5.0 and one[4] is True
+    assert float(one[5]) == 0 and one[7] is False
+    assert two[1] == "invalid_source" and float(two[3]) == 7000.0 and two[4] is True
+    assert (float(two[5]), float(two[6]), two[7]) == (6000.0, 5000.0, False)
+    assert three[4] is False and three[7] is True
+    [(no_freq,)] = odd(f"select frequency_range_valid from '$gold/uls_fact_antenna_snapshot.parquet' "
+                       f"where unique_system_identifier = 5002 and location_number = 2 and snapshot_date = '{LAST}'")
+    assert no_freq is None
+    [(path_valid,)] = odd(f"select frequency_range_valid from '$gold/uls_fact_microwave_path.parquet' "
+                          f"where unique_system_identifier = {D[0]} and path_number = 2 and snapshot_date = '{LAST}'")
+    assert path_valid is False  # its transmitting antenna has min above max
+
+
+def test_licence_date_flags(odd):
+    rows = dict(odd("select unique_system_identifier, bool_or(licence_dates_inconsistent) "
+                    "from '$gold/uls_dim_licence.parquet' group by 1"))
+    assert rows[5005] and rows[5006] and rows[5007]
+    assert not rows[5001] and not rows[5003] and not rows[D[0]]

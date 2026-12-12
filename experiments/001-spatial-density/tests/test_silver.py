@@ -81,8 +81,9 @@ def test_contact_details_stay_in_bronze(built):
 
 
 def test_record_with_too_many_fields_is_kept_out_of_silver(q):
-    assert q("""select entity_name from '$root/silver/reg_en/2026-11-29/data.parquet'
-                where entity_name like 'FOURTH%' order by 1""") == [("FOURTH EXAMPLE CORP",)]
+    # only the well-formed owner record is left; its name is withheld because no entity type is given
+    assert q("""select entity_type, entity_name from '$root/silver/reg_en/2026-11-29/data.parquet'
+                where registration_number = '1000004'""") == [("O", None)]
     assert q("""select source_table, column_name, raw_value from '$root/silver/rejects/2026-11-29/data.parquet'
                 where reason like 'too many fields%'""") == [("reg_en", "*", "26")]
     assert q("""select count(*) from '$root/bronze/reg_en/2026-11-29/data.parquet'

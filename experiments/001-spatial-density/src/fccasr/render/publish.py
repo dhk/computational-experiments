@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-DEFAULT_DOMAIN = "fccasr.dhk.io"
+DEFAULT_DOMAIN = "fcc-wireless.dhk.io"
 BRANCH = "gh-pages"
 FILE_LIMIT = 100 * 1024 * 1024
 FILE_WARN = 50 * 1024 * 1024

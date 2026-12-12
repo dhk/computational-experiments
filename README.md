@@ -11,6 +11,7 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 | 001 | Incremental multiscale spatial density discovery | [Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3) | Planned |
 | 002 | NDC–CMS drug crosswalk: a public, integrated drug dataset and dashboard testbed | [Research Ledger #4](https://github.com/dhk/open-research-ledger/issues/4) | In progress |
 | 003 | U.S. bank entities and ownership with history (public dataset) | Not yet in the Research Ledger | Phase 1 built; first real load run locally |
+| 005 | Multi-tenant MCP by design | [Research Ledger #5](https://github.com/dhk/open-research-ledger/issues/5) | Planned — [charter](experiments/005-multi-tenant-mcp/README.md) |
 
 Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
 
@@ -55,6 +56,20 @@ This is a proposed layout, not a claim that these paths have been implemented. S
 GitHub governs implementation and review. Google Drive may hold working research notes and literature synthesis; Todoist coordinates cross-agent handoffs. Keep durable technical decisions in the repository and link to relevant public research artifacts.
 
 Retain the repository-template conventions where applicable: a living `HANDOFF.md` for current execution context, dated immutable snapshots in `docs/snapshots/`, and design rationale in `docs/design/`. Follow existing repository guidance in `CLAUDE.md` or `AGENTS.md` where present.
+
+## Working on lobster with Claude Code
+
+Pipelines run on lobster, where the data, `uv` and the Google Cloud sign-in live. Run one Claude Code session per experiment, each in its own worktree; [`CLAUDE.md`](CLAUDE.md) holds the rules every session follows (folders, `--data` paths, one heavy job at a time, the steps that wait for the owner's yes), and each experiment folder adds its own.
+
+Start a session for one experiment by opening Claude Code in that experiment's folder, so both files load:
+
+```bash
+cd /home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk && claude
+```
+
+Swap in the worktree and folder from the table in `CLAUDE.md` for other experiments. Inside the session, `/remote-control` lets the session be reached and watched from the Claude apps.
+
+`scripts/ce-run` runs a command, waits for a shared lock if it is marked `--heavy`, and appends a line to a run log every worktree shares, so any session can tell what has already run for a snapshot.
 
 ## Current status
 

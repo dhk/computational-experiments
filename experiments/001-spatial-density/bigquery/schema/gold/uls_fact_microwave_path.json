@@ -111,13 +111,19 @@
     "name": "transmit_latitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Latitude of the transmitting end."
+    "description": "Latitude of the transmitting end. Null unless transmit_coordinate_status is valid."
   },
   {
     "name": "transmit_longitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Longitude of the transmitting end."
+    "description": "Longitude of the transmitting end. Null unless transmit_coordinate_status is valid."
+  },
+  {
+    "name": "transmit_coordinate_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the transmitting end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."
   },
   {
     "name": "receiver_structure_sk",
@@ -135,25 +141,31 @@
     "name": "receiver_latitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Latitude of the receiving end."
+    "description": "Latitude of the receiving end. Null unless receiver_coordinate_status is valid."
   },
   {
     "name": "receiver_longitude",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Longitude of the receiving end."
+    "description": "Longitude of the receiving end. Null unless receiver_coordinate_status is valid."
+  },
+  {
+    "name": "receiver_coordinate_status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Whether the receiving end's filed coordinates are usable: valid (a usable location), invalid_source (a filed latitude outside -90 to 90 or longitude outside -180 to 180, or not a finite number; the coordinates here and everything computed from them are null, the filed values stay in silver uls_lo and the row is listed in uls_rejects) or missing (none filed). Nothing is guessed, such as a sign flip or swapped columns, because no fix can be checked. Also missing when the end's location record is absent."
   },
   {
     "name": "length_km",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Great-circle length of the path"
+    "description": "Great-circle length of the path, in kilometres. Null unless both ends' coordinate status is valid."
   },
   {
     "name": "bearing_deg",
     "type": "FLOAT",
     "mode": "NULLABLE",
-    "description": "Initial bearing from the transmitting end to the receiving end"
+    "description": "Initial bearing from the transmitting end to the receiving end, in degrees clockwise from true north, 0 to under 360, computed from the two endpoints and rounded to 0.1 degree (north is 0, never 360). Null unless both ends' coordinate status is valid."
   },
   {
     "name": "frequency_min_mhz",
@@ -166,5 +178,11 @@
     "type": "NUMERIC",
     "mode": "NULLABLE",
     "description": "Highest assigned frequency or band edge on the transmitting antenna"
+  },
+  {
+    "name": "frequency_range_valid",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE",
+    "description": "Same rule as in uls_fact_antenna_snapshot, for the transmitting antenna's range: false when an end is zero, negative or missing or the minimum is above the maximum; null when no frequency was filed."
   }
 ]
