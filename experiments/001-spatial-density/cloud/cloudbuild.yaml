@@ -1,0 +1,7 @@
+# Builds the fcc-weekly image from GitHub at one commit and pushes it to Artifact Registry.
+# Run by cloud/setup.sh (step "image"); _GIT_REF and _IMAGE are passed with --substitutions.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--build-arg", "GIT_REF=${_GIT_REF}", "-t", "${_IMAGE}", "-f", "Dockerfile", "."]
+images: ["${_IMAGE}"]
+timeout: 1800s

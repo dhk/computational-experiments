@@ -1,0 +1,4 @@
+# Columns that contact_scan.py --strict never stops on: label<TAB>column, one a line.
+# Add a line only after checking the column's values privately in DuckDB and finding
+# no contact data, and note the column on issue #64. Labels as contact_scan.py prints
+# them; a per-snapshot silver label may drop its @<date>.

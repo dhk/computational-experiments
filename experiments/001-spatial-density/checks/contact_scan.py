@@ -17,6 +17,11 @@ Two kinds of line need reading differently:
 * A column the pipeline should have emptied (person-name parts, signature names,
   contact fields) is listed with its non-null count even when no pattern matches,
   marked "SHOULD BE EMPTY", because any value there is a problem.
+
+`--strict` turns the launch runbook's step 4 STOP rule into the exit code, for the
+weekly Cloud Run job: 1 if any column stops the release, else 0. `--allow` names
+columns (label<TAB>column, one a line) that DHK checked privately in DuckDB and
+found not to be contact data; they never stop it.
 """
 from __future__ import annotations
 
@@ -42,6 +47,9 @@ PATTERNS = {
     "po_box": contact.PO_BOX,
 }
 SITE_ADDRESS_COLUMNS = {"structure_street_address", "location_address"}
+# Owner and licensee name columns: street-shaped business names here are left as they are
+# (DHK, 2026-12-07, #64), so a street hit in them does not stop the release under --strict.
+NAME_COLUMNS = {"entity_name", "licensee_name"}
 SHOULD_BE_EMPTY = {"first_name", "mi", "middle_initial", "last_name", "suffix",
                    "signature_first_name", "signature_middle_initial", "signature_last_name",
                    "signature_suffix", "signature_last_or", "signature_first_or", "signature_mi_or",
@@ -80,7 +88,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", type=Path, required=True, help="data root holding silver/, gold/ and uls/")
     ap.add_argument("--snapshot", help="per-snapshot silver date to scan (default: the latest of each table)")
+    ap.add_argument("--strict", action="store_true",
+                    help="exit 1 on anything the launch runbook's step 4 calls a STOP, for unattended runs")
+    ap.add_argument("--allow", type=Path,
+                    help="file of label<TAB>column lines checked privately and found not to be contact data")
     a = ap.parse_args()
+    allowed = set()
+    if a.allow and a.allow.exists():
+        allowed = {tuple(line.split("\t")[:2]) for line in a.allow.read_text().splitlines()
+                   if line.strip() and not line.startswith("#")}
     files = public_files(a.data, a.snapshot)
     if not files:
         sys.exit(f"no silver or gold Parquet under {a.data}")
@@ -89,6 +105,7 @@ def main() -> int:
     names = list(PATTERNS)
     print("\t".join(["table", "column", "non_null", *names, "note"]))
     to_review = 0
+    stops = 0
     for label, path in files:
         text_cols = [f.name for f in pq.read_schema(path) if str(f.type) in ("string", "large_string")]
         if not text_cols:
@@ -111,9 +128,27 @@ def main() -> int:
             else:
                 continue
             to_review += note != "site location (expected)"
+            stops += a.strict and _is_stop(label, c, note, dict(zip(names, hits)), allowed)
             print("\t".join([label, c, str(non_null), *map(str, hits), note]))
     print(f"# scanned {len(files)} files; {to_review} column(s) to review; no values printed", file=sys.stderr)
+    if a.strict:
+        print(f"# {'STOP' if stops else 'ok'}: {stops} column(s) stop an unattended release", file=sys.stderr)
+        return 1 if stops else 0
     return 0
+
+
+def _is_stop(label: str, column: str, note: str, hits: dict, allowed: set) -> bool:
+    """The runbook's step 4 rule: any SHOULD BE EMPTY column, and any review column with an email,
+    phone or PO box hit, or with a street hit outside the name columns. Columns on the allow list,
+    which DHK checked privately and found not to be contact data, are skipped."""
+    if (label.split("@")[0], column) in allowed or (label, column) in allowed:
+        return False
+    if note == "SHOULD BE EMPTY":
+        return True
+    if note != "review":
+        return False
+    return bool(hits["email"] or hits["phone"] or hits["po_box"]
+                or (hits["street"] and column not in NAME_COLUMNS))
 
 
 if __name__ == "__main__":
