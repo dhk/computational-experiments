@@ -345,6 +345,8 @@ def test_version_reads_download_times_and_flags_mixed_snapshots(tmp_path):
     text = "\n".join(version.lines(v))
     assert "ASR snapshot 2026-11-29, downloaded 2026-11-30T03:05:00+00:00" in text
     assert "warning: ASR and ULS snapshots differ" in text
+    # #74: the ULS week has no download time, so its line says nothing about one
+    assert "  ULS snapshot 2026-11-22\n" in text and "downloaded unknown" not in text
 
 
 def test_version_code_info_from_git(tmp_path):
@@ -397,7 +399,10 @@ def test_about_panel_version_helpers():
     labels = [r[0] for r in out["rows"]]
     assert labels == ["ASR towers", "ULS licences", "Check", "Density grid", "Counts", "Code", "Rendered"]
     rows = dict(out["rows"])
-    assert "160,759 structures" in rows["Counts"] and "downloaded not recorded" in rows["ULS licences"]
+    assert "160,759 structures" in rows["Counts"]
+    # #74: a missing download time is left out, a recorded one is shown
+    assert rows["ULS licences"] == "<code>2026-11-22</code>"
+    assert rows["ASR towers"] == "<code>2026-11-29</code>, downloaded 2026-11-30 03:00:00 UTC"
     assert "github.com/dhk/computational-experiments/commit/a1b2c3d4" in rows["Code"] and "uncommitted" in rows["Code"]
     hostile = dict(out["hostile"])
     assert "<img" not in hostile["ASR towers"] and "&lt;img" in hostile["ASR towers"]

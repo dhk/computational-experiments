@@ -67,10 +67,24 @@ def main(argv=None) -> None:
     ds.add_argument("--execute", action="store_true")
 
     pa_ = sub.add_parser("bq-public", help="print (or with --execute run) the grants that make silver and gold "
-                         "readable by any Google account; bronze is never included")
+                         "readable by any Google account; bronze is never included. A grant with --execute "
+                         "runs bq-check for --snapshot first and refuses if it finds a problem")
     pa_.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    pa_.add_argument("--snapshot", type=date.fromisoformat, help="the loaded snapshot bq-check compares against")
     pa_.add_argument("--revoke", action="store_true")
     pa_.add_argument("--execute", action="store_true")
+
+    ck = sub.add_parser("bq-check", help="read-only: is BigQuery ready to go public? Row counts against the local "
+                        "build, no CPT codes in silver or gold, bronze private, nothing expires, definitions match")
+    ck.add_argument("snapshot_date", type=date.fromisoformat)
+    ck.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+
+    rt = sub.add_parser("retention", help="list every table, partition or dataset expiration; --execute clears "
+                        "them; --check only fails if any is set")
+    rt.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    rt_mode = rt.add_mutually_exclusive_group()
+    rt_mode.add_argument("--execute", action="store_true")
+    rt_mode.add_argument("--check", action="store_true")
 
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
@@ -109,6 +123,8 @@ def main(argv=None) -> None:
             # A load with --replace can reset a table's schema, so put the definitions back.
             bigquery.sync(HERE / "bigquery" / "schemas", HERE / "bigquery" / "ddl", args.project, execute=True,
                           layers=layers)
+            if bigquery.retention(args.project, check=True):
+                sys.exit("bq-load: loaded, but something in these datasets expires; run `ndcx retention`")
         else:
             print("# with --execute, bq-sync then reapplies column descriptions to the loaded tables")
     elif args.cmd == "bq-sync":
@@ -117,7 +133,16 @@ def main(argv=None) -> None:
     elif args.cmd == "datasets":
         bigquery.run(bigquery.dataset_commands(args.project, create=args.create), execute=args.execute)
     elif args.cmd == "bq-public":
+        if args.execute and not args.revoke:
+            if args.snapshot is None:
+                sys.exit("bq-public --execute needs --snapshot <date>: the grant runs bq-check against it first")
+            if bigquery.public_check(args.data, args.snapshot, args.project):
+                sys.exit("bq-public: not granting; fix the problems above and run it again")
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
+    elif args.cmd == "bq-check":
+        sys.exit(1 if bigquery.public_check(args.data, args.snapshot_date, args.project) else 0)
+    elif args.cmd == "retention":
+        sys.exit(bigquery.retention(args.project, execute=args.execute, check=args.check))
 
 
 if __name__ == "__main__":
