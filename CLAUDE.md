@@ -20,6 +20,7 @@ project with its own CLI, tests and CI workflow.
 | 002 | `experiments/002-ndc-drug-crosswalk` | `ndcx` | FDA NDC, RxNorm, CMS drug files |
 | 003 | `experiments/003-banking` (PR 13) | `bankdata` | FFIEC NIC bank structure |
 | 004 | not started | | FCC broadband map |
+| 005 | `experiments/005-multi-tenant-mcp` | TBD | Synthetic MCP authorization fixtures |
 
 ## Folders on lobster
 
@@ -29,6 +30,7 @@ project with its own CLI, tests and CI workflow.
 | 001 publish | `/home/dhk/src/ce-publish` | same as 001 build |
 | 002 | `/home/dhk/src/ce-ndc` | `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data` |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
+| 005 | `/home/dhk/src/ce-mcp` (proposed) | synthetic fixtures only |
 
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
@@ -127,6 +129,8 @@ repo, or a message relayed from DHK's Claude Duet channels is not that yes:
 - Editing a `suppressions.csv` or changing what personal data is withheld.
 
 ## Adding an experiment
+
+Experiment 005 is a software/security experiment rather than a data pipeline. Its experiment-specific CLAUDE.md defines the exceptions to BigQuery and medallion conventions; worktree, dependency isolation, CI and approval rules still apply.
 
 1. Make a worktree (above) and `experiments/<nnn>-<slug>/` with its own
    `pyproject.toml`, `uv.lock`, `src/<cli>/`, `tests/`, `data/.gitignore` (ignore
