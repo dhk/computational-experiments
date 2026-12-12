@@ -150,18 +150,25 @@ tables:
     joins:
       - "`registration_number` to `fact_registration_snapshot`, `dim_owner` and `dim_status` (one structure, many rows)."
       - "`structure_sk` from the ULS tables' `structure_sk` columns (left join: many licensed locations cite no structure)."
+    notes:
+      - "One current row per registration (SCD Type 1). A `last_seen_snapshot_date` earlier than the latest snapshot means the registration was not in the latest FCC file."
   dim_owner:
     summary: Ownership history of each registration (SCD Type 2), without contact details.
     grain: one row per registration and ownership version.
     primary_key: [owner_sk]
     joins:
       - "`owner_sk` from `fact_registration_snapshot.owner_sk` (left join: a few snapshot rows have no owner record)."
+    notes:
+      - "Several versions per registration. Use `is_current` (or `valid_to` is null) for the owner now."
+      - "A null `entity_name` means the name is withheld (entity type Individual or not given), not that the owner is unknown."
   dim_status:
     summary: Status history of each registration (SCD Type 2), with the FCC status description folded in.
     grain: one row per registration and status version.
     primary_key: [status_sk]
     joins:
       - "`status_sk` from `fact_registration_snapshot.status_sk`."
+    notes:
+      - "Several versions per registration. Use `is_current` for the status now; `fact_registration_snapshot.status_code` gives the status on each snapshot date."
   dim_date:
     summary: Calendar dimension.
     grain: one row per calendar date.
@@ -174,6 +181,8 @@ tables:
     primary_key: [snapshot_date, registration_number]
     joins:
       - "`structure_sk`, `owner_sk` and `status_sk` to the dimensions; `snapshot_date_key` to `dim_date`."
+    notes:
+      - "Holds every snapshot. Filter to one `snapshot_date` before counting, or each registration counts once per snapshot."
   fact_registration_change:
     summary: >-
       Inserts, deletes, relocations, status and owner changes between consecutive snapshots.
@@ -182,6 +191,8 @@ tables:
     primary_key: [change_date, registration_number, change_type]
     joins:
       - "`registration_number` to `dim_structure`; `owner_sk_before` and `owner_sk_after` to `dim_owner`."
+    notes:
+      - "Empty in a release built from a single snapshot. Do not read an empty table as no changes."
   uls_dim_licence:
     summary: >-
       ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's
@@ -190,6 +201,9 @@ tables:
     primary_key: [licence_sk]
     joins:
       - "`licence_sk` from `uls_fact_antenna_snapshot` and `uls_fact_microwave_path` (left join: a few antenna rows carry a key with no licence version)."
+    notes:
+      - "Several versions per licence. Use `is_current` for the licence now."
+      - "A null `licensee_name` means the name is withheld (applicant type Individual or not given), not that the licensee is unknown."
   uls_bridge_structure_location:
     summary: >-
       Each ULS location in each snapshot, with the ASR structure it cites if that registration
@@ -199,6 +213,9 @@ tables:
     joins:
       - "`structure_sk` to `dim_structure` (left join; null where no ASR number is cited or it does not match)."
       - "`(snapshot_date, unique_system_identifier, location_number)` from the antenna fact."
+    notes:
+      - "Holds every snapshot. Filter to one `snapshot_date` before counting."
+      - "Group by `match_quality` before reporting how many licensed locations sit on registered structures; null `structure_sk` is expected, not an error."
   uls_fact_antenna_snapshot:
     summary: >-
       One row per licensed antenna per snapshot: pointing, gain, heights, frequency range and
@@ -208,6 +225,9 @@ tables:
     joins:
       - "`licence_sk` to `uls_dim_licence`; `structure_sk` to `dim_structure` (both left joins)."
       - "`(snapshot_date, unique_system_identifier, location_number)` to `uls_bridge_structure_location` (left join)."
+    notes:
+      - "Holds every snapshot. Filter to one `snapshot_date` before counting."
+      - "Use `azimuth_deg` for direction and `azimuth_code` to filter; the raw `azimuth` keeps the FCC codes 360 and 999."
   uls_fact_microwave_path:
     summary: One row per microwave path per snapshot, with both ends, their structures, length and bearing.
     grain: one row per licence path per snapshot.
@@ -215,6 +235,105 @@ tables:
     joins:
       - "`transmit_structure_sk` and `receiver_structure_sk` to `dim_structure` (left joins)."
       - "`licence_sk` to `uls_dim_licence`."
+    notes:
+      - "Holds every snapshot. Filter to one `snapshot_date` before counting."
+      - "`length_km` (great-circle) and `bearing_deg` (initial bearing) are computed from the two filed endpoints; they are not measured link data."
+
+# The layer written for AI agents (issue: agent context). Humans read the card;
+# agents read llms.txt, agents/CONTEXT.md and agents/semantics.json, which
+# `fccasr hf-stage` writes from this file, the table entries above and the column
+# descriptions. Table `notes` above also go into the card and the BigQuery table
+# descriptions, so an agent that only sees INFORMATION_SCHEMA gets them too.
+#
+# rules:     short imperatives an agent must follow on every query. Each restates
+#            a fact the sections above or the column descriptions already hold;
+#            change the fact there first, then the rule.
+# questions: worked examples. `sql` uses bare table names and runs unchanged in
+#            DuckDB and BigQuery standard SQL (count, sum, case, left join, date
+#            literals; no dialect functions). `{asr_snapshot}` and `{uls_snapshot}`
+#            become the release's snapshot dates. The stager runs every query on
+#            the staged files and publishes the result as verified for that
+#            release; a query that fails stops the stage.
+agents:
+  rules:
+    - "Fact tables and the ULS bridge hold every snapshot: filter to one `snapshot_date` before counting."
+    - "Dimensions with `valid_from`/`valid_to` keep history: filter `is_current` for the state now."
+    - "Join ULS to ASR with left joins on `structure_sk`; most licensed locations cite no registered structure."
+    - "A null owner or licensee name means withheld, not unknown. Do not try to recover it; link to `asr_record_url` or `uls_record_url` instead."
+    - "Heights and distances are metres, path length kilometres, frequencies MHz, coordinates NAD83 decimal degrees."
+    - "These are filings, not a survey: say \"registered\" or \"licensed\", not \"built\" or \"on air\"."
+  questions:
+    - id: structures_by_status
+      question: How many registered structures are in the latest ASR snapshot, by status?
+      sql: |-
+        select f.status_code, st.status, count(*) as structures
+        from fact_registration_snapshot f
+        left join dim_status st on st.status_sk = f.status_sk
+        where f.snapshot_date = date '{asr_snapshot}'
+        group by f.status_code, st.status
+        order by structures desc, f.status_code
+    - id: structures_by_state
+      question: Which states have the most registered structures in the latest snapshot?
+      sql: |-
+        select s.structure_state_code, count(*) as structures
+        from fact_registration_snapshot f
+        join dim_structure s on s.structure_sk = f.structure_sk
+        where f.snapshot_date = date '{asr_snapshot}'
+        group by s.structure_state_code
+        order by structures desc, s.structure_state_code
+        limit 10
+    - id: tallest_structures
+      question: What are the tallest registered structures, and where are their FCC records?
+      sql: |-
+        select registration_number, structure_state_code, overall_height_above_ground, asr_record_url
+        from dim_structure
+        where overall_height_above_ground is not null
+        order by overall_height_above_ground desc, registration_number
+        limit 10
+    - id: owner_names_withheld
+      question: For how many current owner records is the name shown, and for how many is it withheld?
+      sql: |-
+        select case when entity_name is null then 'withheld' else 'shown' end as name, count(*) as owners
+        from dim_owner
+        where is_current
+        group by 1
+        order by 1
+    - id: locations_on_structures
+      question: How many licensed locations in the latest ULS snapshot are linked to a registered structure?
+      sql: |-
+        select match_quality, count(*) as locations
+        from uls_bridge_structure_location
+        where snapshot_date = date '{uls_snapshot}'
+        group by match_quality
+        order by locations desc, match_quality
+    - id: antenna_azimuth_codes
+      question: How are licensed antennas in the latest ULS snapshot split by azimuth code?
+      sql: |-
+        select azimuth_code, count(*) as antennas
+        from uls_fact_antenna_snapshot
+        where snapshot_date = date '{uls_snapshot}'
+        group by azimuth_code
+        order by antennas desc, azimuth_code
+    - id: microwave_paths_by_service
+      question: How many microwave paths are licensed in the latest ULS snapshot, by radio service, and how long are they on average?
+      sql: |-
+        select p.radio_service_code, count(*) as paths, round(avg(p.length_km), 1) as avg_length_km
+        from uls_fact_microwave_path p
+        where p.snapshot_date = date '{uls_snapshot}'
+        group by p.radio_service_code
+        order by paths desc, p.radio_service_code
+        limit 10
+    - id: paths_between_registered_structures
+      question: How many microwave paths in the latest ULS snapshot have a registered structure at both ends, one end, or neither?
+      sql: |-
+        select case when p.transmit_structure_sk is not null and p.receiver_structure_sk is not null then 'both'
+                    when p.transmit_structure_sk is not null or p.receiver_structure_sk is not null then 'one'
+                    else 'neither' end as registered_ends,
+               count(*) as paths
+        from uls_fact_microwave_path p
+        where p.snapshot_date = date '{uls_snapshot}'
+        group by 1
+        order by paths desc, 1
 
 citation:
   key: holmeskinsella_fcc_wireless

@@ -3,7 +3,8 @@
     uv run fccasr --data <data root> hf-stage --out <empty folder> --repo <org/name>
 
 Copies ``<data>/gold/*.parquet`` to ``<out>/data/asr/`` and ``<data>/uls/gold/*.parquet``
-to ``<out>/data/uls/``, then writes ``<out>/README.md``. It uploads nothing.
+to ``<out>/data/uls/``, then writes ``<out>/README.md`` and the agent files (``llms.txt``, ``agents/``;
+see :mod:`fccasr.agent_docs`). It uploads nothing.
 
 * A table with no rows is left out of the files and the card's ``configs`` (issue #65):
   ``datasets.load_dataset`` cannot read a Parquet file whose only row group is empty.
@@ -25,8 +26,7 @@ import duckdb
 import pyarrow.parquet as pq
 
 from . import columns as asr_columns
-from . import contact
-from . import release_text
+from . import agent_docs, contact, release_text
 from .bigquery import DEFAULT_PROJECT, GOLD_DATASET, bq_type
 from .gold import GOLD_TABLES as ASR_GOLD
 from .uls import columns as uls_columns
@@ -172,6 +172,7 @@ def stage(data: Path, out: Path, repo: str, tag: str | None = None, manifest: Pa
         shutil.copyfile(manifest, out / "release-manifest.json")
     tag = tag or f"snapshot-{staged.asr_snapshot}"
     (out / "README.md").write_text(render_card(staged, repo, tag, bool(manifest), template), encoding="utf-8")
+    agent_docs.write(staged, repo, tag, bool(manifest))
     return staged
 
 
@@ -210,14 +211,14 @@ def _inventory(s: Staged) -> str:
     return "\n".join(rows)
 
 
-def _reference(s: Staged) -> str:
+def _reference(s: Staged, has_column=release_text.bigquery_has_column) -> str:
     out = []
     for t in s.included:
         schema = pq.read_schema(t.source)
         cols = ["| Column | Type | Description |", "|---|---|---|"]
         cols += [f"| `{f.name}` | {bq_type(f.type)} | {describe(t.name, f.name).replace('|', chr(92) + '|')} |"
                  for f in schema]
-        out += [f"### {t.name}", "", release_text.table_markdown(t.name), "",
+        out += [f"### {t.name}", "", release_text.table_markdown(t.name, has_column=has_column), "",
                 f"<details><summary>{len(schema)} columns</summary>", "", *cols, "", "</details>", ""]
     return "\n".join(out).rstrip()
 
@@ -275,7 +276,7 @@ def render_card(s: Staged, repo: str, tag: str, has_manifest: bool = False,
         "bq_dataset": f"{DEFAULT_PROJECT}.{GOLD_DATASET}",
         "manifest": manifest,
         "inventory": _inventory(s),
-        "reference": _reference(s),
+        "reference": _reference(s, has_column),
         "gaps": _gaps(s),
         "asr_names_withheld": f"{s.facts['asr_names_withheld']:,}",
         "uls_names_withheld": f"{s.facts['uls_names_withheld']:,}",
