@@ -164,7 +164,7 @@ tables:
       - "`owner_sk` from `fact_registration_snapshot.owner_sk` (left join: a few snapshot rows have no owner record)."
     notes:
       - "Several versions per registration. Use `is_current` (or `valid_to` is null) for the owner now."
-      - "A null `entity_name` means the name is withheld (entity type Individual or not given), not that the owner is unknown."
+      - "A null `entity_name` means the name is withheld (`name_withheld` is true; see the names rule in the dataset notes), not that the owner is unknown."
   dim_status:
     summary: Status history of each registration (SCD Type 2), with the FCC status description folded in.
     grain: one row per registration and status version.
@@ -200,14 +200,14 @@ tables:
   uls_dim_licence:
     summary: >-
       ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's
-      name for organisations only.
+      name where it is published.
     grain: one row per licence (unique system identifier) and version.
     primary_key: [licence_sk]
     joins:
       - "`licence_sk` from `uls_fact_antenna_snapshot` and `uls_fact_microwave_path` (left join: a few antenna rows carry a key with no licence version)."
     notes:
       - "Several versions per licence. Use `is_current` for the licence now."
-      - "A null `licensee_name` means the name is withheld (applicant type Individual or not given), not that the licensee is unknown."
+      - "A null `licensee_name` means the name is withheld (`licensee_name_withheld` is true; see the names rule in the dataset notes), not that the licensee is unknown."
   uls_bridge_structure_location:
     summary: >-
       Each ULS location in each snapshot, with the ASR structure it cites if that registration

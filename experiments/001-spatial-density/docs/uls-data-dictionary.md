@@ -818,7 +818,7 @@ Each ULS location in each snapshot, with the ASR structure it cites if that regi
 
 ### uls_dim_licence
 
-ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name for organisations only. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version). Note: Several versions per licence. Use is_current for the licence now. Note: A null licensee_name means the name is withheld (applicant type Individual or not given), not that the licensee is unknown.
+ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name where it is published. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version). Note: Several versions per licence. Use is_current for the licence now. Note: A null licensee_name means the name is withheld (licensee_name_withheld is true; see the names rule in the dataset notes), not that the licensee is unknown.
 
 | Column | Type | Description |
 |---|---|---|

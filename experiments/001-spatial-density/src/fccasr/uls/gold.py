@@ -5,7 +5,7 @@ written to ``<data>/uls/gold/uls_<table>.parquet``. The structure link reads
 the ASR gold tables (``<data>/gold``) when they exist:
 
 * ``uls_dim_licence``: the licence SCD2 history (call sign, service, status,
-  dates, and the licensee's name for organisations only).
+  dates, and the licensee's name where it is published).
 * ``uls_bridge_structure_location``: each ULS location in each snapshot with
   the ASR structure it cites, if that registration exists, and the evidence:
   distance between the two sets of coordinates and ``match_quality``.

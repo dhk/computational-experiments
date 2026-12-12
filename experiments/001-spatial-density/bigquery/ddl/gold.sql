@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.dim_owner` (
   `history_source` STRING OPTIONS (description = "Where the version came from: observed (seen in a weekly snapshot) or backfill_application (rebuilt from past applications, before the first snapshot).")
 )
 CLUSTER BY registration_number
-OPTIONS (description = "Ownership history of each registration (SCD Type 2), without contact details. Grain: one row per registration and ownership version. Primary key: owner_sk. Join: owner_sk from fact_registration_snapshot.owner_sk (left join: a few snapshot rows have no owner record). Note: Several versions per registration. Use is_current (or valid_to is null) for the owner now. Note: A null entity_name means the name is withheld (entity type Individual or not given), not that the owner is unknown.");
+OPTIONS (description = "Ownership history of each registration (SCD Type 2), without contact details. Grain: one row per registration and ownership version. Primary key: owner_sk. Join: owner_sk from fact_registration_snapshot.owner_sk (left join: a few snapshot rows have no owner record). Note: Several versions per registration. Use is_current (or valid_to is null) for the owner now. Note: A null entity_name means the name is withheld (name_withheld is true; see the names rule in the dataset notes), not that the owner is unknown.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.dim_status` (
   `status_sk` STRING OPTIONS (description = "Surrogate key of one status version (a hash of registration number and valid_from)."),

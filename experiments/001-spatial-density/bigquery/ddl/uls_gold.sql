@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_dim_licen
   `is_current` BOOL OPTIONS (description = "True for the version in force in the latest snapshot.")
 )
 CLUSTER BY unique_system_identifier
-OPTIONS (description = "ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name for organisations only. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version). Note: Several versions per licence. Use is_current for the licence now. Note: A null licensee_name means the name is withheld (applicant type Individual or not given), not that the licensee is unknown.");
+OPTIONS (description = "ULS licence history (SCD Type 2): call sign, service, status and dates, with the licensee's name where it is published. Grain: one row per licence (unique system identifier) and version. Primary key: licence_sk. Join: licence_sk from uls_fact_antenna_snapshot and uls_fact_microwave_path (left join: a few antenna rows carry a key with no licence version). Note: Several versions per licence. Use is_current for the licence now. Note: A null licensee_name means the name is withheld (licensee_name_withheld is true; see the names rule in the dataset notes), not that the licensee is unknown.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_antenna_snapshot` (
   `snapshot_date` DATE OPTIONS (description = "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."),

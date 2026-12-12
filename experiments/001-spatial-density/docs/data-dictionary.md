@@ -1179,7 +1179,7 @@ Calendar dimension. Grain: one row per calendar date. Primary key: date_key. Joi
 
 ### dim_owner
 
-Ownership history of each registration (SCD Type 2), without contact details. Grain: one row per registration and ownership version. Primary key: owner_sk. Join: owner_sk from fact_registration_snapshot.owner_sk (left join: a few snapshot rows have no owner record). Note: Several versions per registration. Use is_current (or valid_to is null) for the owner now. Note: A null entity_name means the name is withheld (entity type Individual or not given), not that the owner is unknown.
+Ownership history of each registration (SCD Type 2), without contact details. Grain: one row per registration and ownership version. Primary key: owner_sk. Join: owner_sk from fact_registration_snapshot.owner_sk (left join: a few snapshot rows have no owner record). Note: Several versions per registration. Use is_current (or valid_to is null) for the owner now. Note: A null entity_name means the name is withheld (name_withheld is true; see the names rule in the dataset notes), not that the owner is unknown.
 
 | Column | Type | Description |
 |---|---|---|
