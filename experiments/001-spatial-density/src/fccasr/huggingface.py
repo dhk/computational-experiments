@@ -11,8 +11,9 @@ to ``<out>/data/uls/``, then writes ``<out>/README.md``. It uploads nothing.
 * The card's prose comes from ``bigquery/dataset.yml`` and its column tables from
   ``columns.yml``/``uls_columns.yml``: the same text BigQuery shows (issue #67).
 * It refuses to stage, and says why, if gold could expose a person: a contact or
-  personal-name column, an owner or licensee name where the type is Individual
-  or not given, or one that holds an email address, a phone number or a PO box.
+  personal-name column, a missing withheld flag, a name left on a row whose
+  withheld flag is set (see ``withhold.py`` for the rule), or a name that holds an
+  email address, a phone number or a PO box.
 """
 
 from __future__ import annotations
@@ -94,18 +95,15 @@ def privacy_problems(paths: dict[str, Path]) -> list[str]:
     for name, path in paths.items():
         if bad := sorted(set(pq.read_schema(path).names) & PRIVATE_COLUMNS):
             problems.append(f"{name} has private columns {bad}")
-    [(n,)] = _q(con, f"""select count(*) from read_parquet('{paths["dim_owner"]}')
-                         where entity_name is not null
-                           and (nullif(upper(trim(entity_type_code)), '') is null
-                                or upper(trim(entity_type_code)) = 'I')""")
-    if n:
-        problems.append(f"dim_owner shows {n} names of owners whose entity type is Individual or not given")
-    [(n,)] = _q(con, f"""select count(*) from read_parquet('{paths["uls_dim_licence"]}')
-                         where licensee_name is not null
-                           and (nullif(upper(trim(licensee_applicant_type_code)), '') is null
-                                or upper(trim(licensee_applicant_type_code)) = 'I')""")
-    if n:
-        problems.append(f"uls_dim_licence shows {n} names of licensees whose applicant type is Individual or not given")
+    for table, name_col, flag in (("dim_owner", "entity_name", "name_withheld"),
+                                  ("uls_dim_licence", "licensee_name", "licensee_name_withheld")):
+        if flag not in pq.read_schema(paths[table]).names:
+            problems.append(f"{table} has no {flag} column, so withheld names cannot be checked")
+            continue
+        [(n,)] = _q(con, f"""select count(*) from read_parquet('{paths[table]}')
+                             where {flag} is not false and {name_col} is not null""")
+        if n:
+            problems.append(f"{table} shows {n} names on rows whose name is withheld")
     for table, col in (("dim_owner", "entity_name"), ("uls_dim_licence", "licensee_name")):
         [(n,)] = _q(con, f"select count(*) from read_parquet('{paths[table]}') where {contact.holds_contact(col)}")
         if n:
@@ -119,10 +117,9 @@ def release_facts(paths: dict[str, Path], uls_snapshot) -> dict:
     p = {k: f"read_parquet('{v}')" for k, v in paths.items()}
     facts = {}
     [(facts["asr_names_withheld"],)] = _q(con, f"""select count(*) from {p['dim_owner']}
-        where nullif(upper(trim(entity_type_code)), '') is null or upper(trim(entity_type_code)) = 'I'""")
+        where name_withheld""")
     [(facts["uls_names_withheld"],)] = _q(con, f"""select count(*) from {p['uls_dim_licence']}
-        where nullif(upper(trim(licensee_applicant_type_code)), '') is null
-           or upper(trim(licensee_applicant_type_code)) = 'I'""")
+        where licensee_name_withheld""")
     facts["match_quality"] = _q(con, f"""select match_quality, count(*) from {p['uls_bridge_structure_location']}
         where snapshot_date = '{uls_snapshot}' group by 1 order by 2 desc, 1""")
     [(facts["snapshot_rows_without_owner"],)] = _q(con, f"""select count(*) from {p['fact_registration_snapshot']} f

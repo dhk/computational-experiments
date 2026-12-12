@@ -65,9 +65,12 @@ sections:
     heading: Owner and licensee names
     text: >-
       Names are withheld where the filer may be a person: `dim_owner.entity_name` is null where
-      the owner's entity type is Individual or not given, and `uls_dim_licence.licensee_name` is
-      null where the applicant type is Individual or not given. Either name is also null where the
-      filer put an email address, a phone number or a PO box in it. This is a public interest dataset,
+      `name_withheld` is true, and `uls_dim_licence.licensee_name` is null where
+      `licensee_name_withheld` is true. A name is withheld when the entity or applicant type is
+      Individual or not given, unless the same filer (same FRN, or the same name when there is no
+      FRN) also files as a business, or, for ASR, holds 10 or more current registrations. Either name is also
+      withheld where the filer put an email address, a phone number or a PO box in it. An
+      attention line is published only where its name is. This is a public interest dataset,
       and publishing people's names in bulk without a real assessment does not serve that interest.
       Anyone who needs a name can follow the record link to the FCC's own public record:
       `dim_structure.asr_record_url` for a structure and `uls_dim_licence.uls_record_url` for a
@@ -126,7 +129,8 @@ sections:
           `licence_dates_inconsistent` (licence dates out of order). They are checks, not verdicts.
       - >-
         About half of ASR owner rows have no entity type, so their names are withheld even when
-        the owner is a business.
+        the owner is a business, unless the same filer also files as a business or holds 10 or
+        more current registrations.
       - >-
         Values that could not be parsed are null in these tables and listed, with the reason, in
         the silver `rejects` and `uls_rejects` tables.

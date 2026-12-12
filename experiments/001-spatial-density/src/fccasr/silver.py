@@ -24,7 +24,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import contact, scd2
+from . import contact, scd2, withhold
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
@@ -37,17 +37,20 @@ TIMESTAMP_FORMATS = ("['%m/%d/%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%m/%d/%Y %H:%M
 # never leave bronze. Applied to every entity, not only entity_type_code 'I':
 # that code is self-reported, and a company's listed phone or email is often a
 # named person's direct line. Names, city, state and FRN stay: they identify the
-# owner, and ownership history is the point of the dataset.
+# owner, and ownership history is the point of the dataset. The attention line is
+# published only where the name is (DHK, 2026-12-06); see :mod:`fccasr.withhold`.
 BRONZE_ONLY = {
     "EN": ("phone", "fax", "internet_address", "street_address", "street_address2",
-           "po_box", "zip_code", "attention"),
+           "po_box", "zip_code"),
 }
+# Withheld together with the name.
+WITHHELD_WITH_NAME = ("entity_name", "attention")
 
 OWNER = scd2.SCD2Spec(
     name="owner",
     key=("registration_number",),
     tracked=("entity_type_code", "entity_type_other", "licensee_id", "entity_name", "first_name",
-             "mi", "last_name", "suffix", "frn", "city", "state"),
+             "mi", "last_name", "suffix", "frn", "city", "state", "name_withheld"),
     carried=("unique_system_identifier",),
 )
 STATUS = scd2.SCD2Spec(
@@ -58,11 +61,12 @@ STATUS = scd2.SCD2Spec(
 )
 # An owner whose entity type is Individual, or missing, may be a person, so its name is
 # withheld from the owner history and everything built on it (gold dim_owner, BigQuery,
-# the map). The entity type, FRN, city and state stay. Decided by DHK on 2026-12-05.
-# A name that contains an email, a phone number or a PO box is withheld the same way
-# (#64, decided by DHK on 2026-12-07): see contact.py.
+# the map), unless the same filer also files as a business or holds at least
+# withhold.PUBLISH_MIN_STRUCTURES structures. The entity type, FRN, city and state stay.
+# Decided by DHK on 2026-12-05 and 2026-12-06; the rule lives in fccasr.withhold.
+# A name that contains an email, a phone number or a PO box is withheld whatever the
+# filer (#64, decided by DHK on 2026-12-07): see contact.py.
 OWNER_NAME_FIELDS = ("entity_name", "first_name", "mi", "last_name", "suffix")
-NAME_WITHHELD_ENTITY_TYPES = ("I",)  # and a missing entity type
 # Fields that name a person (a contact, a signer, someone in an FAA determination). They are
 # null in every silver table, whatever the entity type, and stay only in private bronze.
 PERSON_NAME_FIELDS = (
@@ -114,9 +118,49 @@ def _bronze_path(bronze_root: Path, table: str, snap: date) -> Path:
     return Path(bronze_root) / table / snap.isoformat() / "data.parquet"
 
 
+def publish_owner_keys(con: duckdb.DuckDBPyConnection, bronze_root: Path, snap: date) -> None:
+    """Filers whose name is published although their entity type is Individual or missing.
+
+    Built from this snapshot's current registrations (the same choice as
+    ``build_registration``) and their owner records in bronze, where the person-name
+    parts still exist. Registers ``published_filer_keys (filer_key, reason)``.
+    """
+    ra, en = _bronze_path(bronze_root, "reg_ra", snap), _bronze_path(bronze_root, "reg_en", snap)
+    if not (ra.exists() and en.exists()):
+        withhold.empty_published(con)
+        return
+    usi = "try_cast(nullif(trim(cast({0}.unique_system_identifier as varchar)), '') as bigint)"
+    con.sql(f"""
+        create or replace temp table published_filer_keys as
+        with ra as (
+            select trim(r.registration_number) as registration_number, {usi.format('r')} as usi
+            from read_parquet('{ra}') r
+            where nullif(trim(r.registration_number), '') is not null
+              and coalesce(nullif(trim(r.archive_flag_code), ''), 'C') = 'C'
+            qualify row_number() over (partition by trim(r.registration_number)
+                                       order by try_cast(nullif(trim(cast(r.version as varchar)), '') as bigint)
+                                                desc nulls last, r._line_number) = 1
+        ),
+        owners as (
+            select ra.registration_number, {withhold.filer_key('en', "'reg_en:' || en._line_number")} as filer_key,
+                   {withhold.type_withheld('en.entity_type_code')} as by_type
+            from ra join read_parquet('{en}') en on {usi.format('en')} = ra.usi
+            where trim(en.entity_type) = 'O' and en._source_field_count <= {len(LAYOUTS["EN"])}
+            qualify row_number() over (partition by ra.registration_number order by en._line_number) = 1
+        ),
+        business as (select distinct filer_key from owners where not by_type)
+        select filer_key, '{withhold.REASON_BUSINESS_TYPE}' as reason from business
+        union all
+        select filer_key, '{withhold.REASON_HOLDINGS}' from owners
+        where by_type and filer_key not in (select filer_key from business)
+        group by filer_key having count(distinct registration_number) >= {withhold.PUBLISH_MIN_STRUCTURES}
+    """)
+
+
 def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: Path, snap: date) -> dict:
     """Type every bronze table for one snapshot; register each as a view named after it."""
     counts, rejects = {}, []
+    publish_owner_keys(con, bronze_root, snap)
     for tname, _family, rt in all_tables():
         src = _bronze_path(bronze_root, tname, snap)
         if not src.exists():
@@ -132,8 +176,15 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                            else f"{typed_expr(f)} as {f.name}" for f in silver_layout(rt))
         sql = f"select {select}, snapshot_date, _line_number, _extra_fields from raw_{tname}"
         if rt == "EN":  # an individual's name, or one that may be, is also filed as entity_name
-            sql = (f"select * replace (case when {owner_name_withheld('t')} then null else entity_name end "
-                   f"as entity_name) from ({sql}) t")
+            key = withhold.filer_key(f"raw_{tname}", f"'{tname}:' || raw_{tname}._line_number")
+            sql = sql.replace(", snapshot_date, _line_number", f", {key} as _filer_key, snapshot_date, _line_number", 1)
+            w = withhold.withheld("t.entity_type_code", "t._filer_key", "t.entity_name")
+            blanked = ", ".join(
+                f"case when {w} or coalesce({contact.holds_contact('t.' + c)}, false) then null else {c} end as {c}"
+                if c != "entity_name" else f"case when {w} then null else {c} end as {c}"
+                for c in WITHHELD_WITH_NAME)  # an attention line holding contact text is withheld too (#64)
+            sql = (f"select * exclude (_filer_key, snapshot_date, _line_number, _extra_fields) replace ({blanked}), "
+                   f"{w} as name_withheld, snapshot_date, _line_number, _extra_fields from ({sql}) t")
         if rt in ("CO", "DE"):
             sql = (f"select * exclude (snapshot_date, _line_number, _extra_fields), "
                    f"{_dms('latitude', 'S')} as latitude, {_dms('longitude', 'W')} as longitude, "
@@ -216,16 +267,15 @@ def build_registration(con: duckdb.DuckDBPyConnection, silver_root: Path, snap: 
 
 
 def owner_name_withheld(alias: str) -> str:
-    """True where the owner's name is withheld: entity type Individual or not given, or a
-    name that contains an email address, a phone number or a PO box (#64, contact.py)."""
-    types = ", ".join(f"'{t}'" for t in NAME_WITHHELD_ENTITY_TYPES)
-    return (f"(nullif(upper(trim({alias}.entity_type_code)), '') is null "
-            f"or upper(trim({alias}.entity_type_code)) in ({types}) "
+    """True where the owner's name is withheld before the published-filer exception: entity
+    type Individual or not given, or a name that contains an email address, a phone number
+    or a PO box (#64, contact.py). Silver applies the exception (withhold.withheld)."""
+    return (f"({withhold.type_withheld(f'{alias}.entity_type_code')} "
             f"or {contact.holds_contact(f'{alias}.entity_name')})")
 
 
 def _owner_cols(alias: str) -> str:
-    withheld = owner_name_withheld(alias)
+    withheld = f"{alias}.name_withheld"  # set per EN record in build_typed
     return ", ".join(f"case when {withheld} then null else {alias}.{c} end as {c}" if c in OWNER_NAME_FIELDS
                      else f"{alias}.{c}" for c in OWNER.tracked)
 

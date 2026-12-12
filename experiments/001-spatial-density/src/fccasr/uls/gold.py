@@ -183,7 +183,7 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
                h.source_family, g.service_group, h.radio_service_code, h.license_status,
                h.grant_date, h.expired_date, h.cancellation_date, h.effective_date, h.last_action_date,
                {licence_dates_inconsistent_sql('h.')} as licence_dates_inconsistent,
-               h.licensee_name, h.licensee_frn, h.licensee_applicant_type_code,
+               h.licensee_name, h.licensee_name_withheld, h.licensee_frn, h.licensee_applicant_type_code,
                h.valid_from, h.valid_to, h.is_current
         from uls_licence_h h left join service_groups g using (source_family)
         order by unique_system_identifier, valid_from

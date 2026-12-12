@@ -100,6 +100,7 @@ cd /home/dhk/src/ce-publish/experiments/001-spatial-density
 uv run python checks/sanity.py --data "$D"
 uv run python scripts/uls_flag_counts.py "$D"
 uv run python checks/contact_scan.py --data "$D" --snapshot 2026-11-29
+uv run python checks/names_withheld.py --data "$D"
 ```
 
 `scripts/uls_flag_counts.py` (PR 79) takes the data folder as a positional argument,
@@ -117,6 +118,12 @@ dates, every gold table's row count, the azimuth split by `azimuth_code`, and th
 rejects counts. For comparison, the last run (commit f06b22e) reported
 `names_left 0`, `missing_links 0` and `uls_rejects 32,211`; the azimuth split is new.
 Before #62 the audit counted 29,839 rows filed as 999 and 90 others above 360.
+
+`names_withheld.py` (PR 84) prints counts only: how many owner and licensee names
+are withheld, how many Individual or untyped filers are published by the business or
+holdings rule, and lines that must be 0 (a name or attention line left on a withheld
+row, a missing flag, a published name or attention line holding contact text).
+**STOP** if it ends with `result: FAIL`.
 
 `contact_scan.py` (#64) lists only columns with something to look at:
 `SHOULD BE EMPTY` (a name-part or contact column that is not empty), `review` (a

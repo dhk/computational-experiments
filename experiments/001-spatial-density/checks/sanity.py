@@ -5,8 +5,9 @@
 Read-only. Prints counts only, never a name, address or other value. Exits 1 if a
 check that must be zero is not:
 
-* names_left: owner or licensee names where the type is Individual or not given
-  (DHK's rule, PR 44 and PR 53). Same predicates as huggingface/stage_gold.py.
+* names_left: owner or licensee names on rows whose name_withheld (licensee_name_withheld)
+  flag is set or missing (DHK's rule, PR 44, PR 53 and PR 84; fccasr/withhold.py).
+  checks/names_withheld.py gives the full counts.
 * contact_names_left: owner or licensee names that hold an email, a phone number or
   a PO box (#64, fccasr/contact.py).
 * missing_links: rows with no FCC record link (asr_record_url, uls_record_url).
@@ -51,10 +52,9 @@ def main() -> int:
 
     must_be_zero = {
         "names_left asr (dim_owner)": """select count(*) from dim_owner where entity_name is not null
-            and (nullif(upper(trim(entity_type_code)), '') is null or upper(trim(entity_type_code)) = 'I')""",
+            and name_withheld is not false""",
         "names_left uls (uls_dim_licence)": """select count(*) from uls_dim_licence where licensee_name is not null
-            and (nullif(upper(trim(licensee_applicant_type_code)), '') is null
-                 or upper(trim(licensee_applicant_type_code)) = 'I')""",
+            and licensee_name_withheld is not false""",
         "contact_names_left asr (dim_owner)":
             f"select count(*) from dim_owner where {contact.holds_contact('entity_name')}",
         "contact_names_left uls (uls_dim_licence)":

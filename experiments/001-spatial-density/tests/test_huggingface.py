@@ -147,3 +147,15 @@ def test_requires_bullets_show_only_when_their_columns_exist():
     assert "coordinate_status" not in hidden and "height_suspect" not in hidden
     assert "coordinate_status" in shown and "height_suspect" in shown
     assert len(release_text.bullets(limits, lambda ref: True)) == len(limits["bullets"])
+
+
+def test_refuses_to_stage_without_the_withheld_flag(data, tmp_path):
+    r = tmp_path / "data"
+    shutil.copytree(data / "gold", r / "gold")
+    shutil.copytree(data / "uls" / "gold", r / "uls" / "gold")
+    lic = r / "uls" / "gold" / "uls_dim_licence.parquet"
+    duckdb.sql(f"""copy (select * exclude (licensee_name_withheld) from '{lic}')
+                   to '{tmp_path}/l.parquet' (format parquet)""")
+    shutil.move(tmp_path / "l.parquet", lic)
+    with pytest.raises(SystemExit, match="no licensee_name_withheld column"):
+        huggingface.stage(r, tmp_path / "out", REPO)

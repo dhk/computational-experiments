@@ -99,7 +99,7 @@ As delivered, every field as text: FCC ULS EN licence records from every family 
 | `call_sign` | STRING | As delivered, text. Call sign of the licence. |
 | `entity_type` | STRING | As delivered, text. Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only. |
 | `licensee_id` | STRING | As delivered, text. ULS licensee identifier |
-| `entity_name` | STRING | As delivered, text. Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box. |
+| `entity_name` | STRING | As delivered, text. Name of the entity. In silver and gold, null where name_withheld is true. |
 | `first_name` | STRING | As delivered, text. First name of an individual entity. Kept only in this private bronze dataset. |
 | `mi` | STRING | As delivered, text. Middle initial of an individual entity. Kept only in this private bronze dataset. |
 | `last_name` | STRING | As delivered, text. Last name of an individual entity. Kept only in this private bronze dataset. |
@@ -112,10 +112,10 @@ As delivered, every field as text: FCC ULS EN licence records from every family 
 | `state` | STRING | As delivered, text. State of the entity's address. |
 | `zip_code` | STRING | As delivered, text. ZIP code of the entity's address. Kept only in this private bronze dataset. |
 | `po_box` | STRING | As delivered, text. PO box of the entity's address. Kept only in this private bronze dataset. |
-| `attention_line` | STRING | As delivered, text. Attention line of the entity's address. Kept only in this private bronze dataset. |
+| `attention_line` | STRING | As delivered, text. Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true, or where the attention line itself holds an email address, a phone number or a PO box (#64). |
 | `sgin` | STRING | As delivered, text. SGIN code |
 | `frn` | STRING | As delivered, text. FCC Registration Number of the entity. |
-| `applicant_type_code` | STRING | As delivered, text. Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given. |
+| `applicant_type_code` | STRING | As delivered, text. Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business; and whenever the name holds an email address, a phone number or a PO box (name_withheld). |
 | `applicant_type_other` | STRING | As delivered, text. Applicant type described in words when the code is other. |
 | `status_code` | STRING | As delivered, text. Record status code as filed by ULS for this record. |
 | `status_date` | STRING | As delivered, text. Date and time of the record's status, as filed. |
@@ -468,18 +468,20 @@ Typed: FCC ULS EN licence records from every family file, per snapshot (https://
 | `call_sign` | STRING | Call sign of the licence. |
 | `entity_type` | STRING | Role of the entity on the licence: L is the licensee; codes starting with C are contacts. Silver keeps licensees only. |
 | `licensee_id` | STRING | ULS licensee identifier |
-| `entity_name` | STRING | Name of the entity. In silver and gold, null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box. |
+| `entity_name` | STRING | Name of the entity. In silver and gold, null where name_withheld is true. |
 | `city` | STRING | City of the entity's address. |
 | `state` | STRING | State of the entity's address. |
+| `attention_line` | STRING | Attention line of the entity's address. Published only where the entity's name is; null in silver and gold where name_withheld is true, or where the attention line itself holds an email address, a phone number or a PO box (#64). |
 | `sgin` | STRING | SGIN code |
 | `frn` | STRING | FCC Registration Number of the entity. |
-| `applicant_type_code` | STRING | Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given. |
+| `applicant_type_code` | STRING | Applicant type, as filed. I is an individual; silver nulls the entity name when it is I or not given, unless the filer also files as a business; and whenever the name holds an email address, a phone number or a PO box (name_withheld). |
 | `applicant_type_other` | STRING | Applicant type described in words when the code is other. |
 | `status_code` | STRING | Record status code as filed by ULS for this record. |
 | `status_date` | TIMESTAMP | Date and time of the record's status, as filed. |
 | `lic_category_code` | STRING | Licence category code |
 | `linked_license_id` | INT64 | ULS system identifier of a linked licence |
 | `linked_callsign` | STRING | Call sign of a linked licence |
+| `name_withheld` | BOOL | True where this licensee's name and attention line are withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type in this snapshot; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07. |
 | `source_family` | STRING | The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging). |
 | `snapshot_date` | DATE | Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it. |
 | `_line_number` | INT64 | Line of the source file where the record starts (1 = first line). A record broken across lines by a line break in a remark keeps its first line's number. |
@@ -614,9 +616,10 @@ ULS licence history, SCD Type 2: status, service, dates and organisational licen
 | `grant_date` | DATE | Date the licence was granted. |
 | `expired_date` | DATE | Date the licence expires or expired. |
 | `cancellation_date` | DATE | Date the licence was cancelled |
-| `licensee_name` | STRING | Licensee's entity name. Null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box: those names stay in private bronze, and uls_record_url links to the FCC's public record. |
+| `licensee_name` | STRING | Licensee's entity name. Null where licensee_name_withheld is true: those names stay in private bronze, and uls_record_url links to the FCC's public record. |
 | `licensee_frn` | STRING | FCC Registration Number of the licensee. |
 | `licensee_applicant_type_code` | STRING | Licensee's applicant type, as filed; I is an individual. |
+| `licensee_name_withheld` | BOOL | True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07. |
 | `source_family` | STRING | The FCC complete licence file the record came from (micro, cell, lmpriv, lmcomm or paging). |
 | `effective_date` | DATE | Effective date of the licence's latest action. |
 | `last_action_date` | DATE | Date of the latest action on the licence. |
@@ -833,7 +836,8 @@ ULS licence history (SCD Type 2): call sign, service, status and dates, with the
 | `effective_date` | DATE | Effective date of the licence's latest action. |
 | `last_action_date` | DATE | Date of the latest action on the licence. |
 | `licence_dates_inconsistent` | BOOL | True when this version's dates need checking: grant_date later than valid_from (the snapshot that first showed it), expired_date before grant_date, or cancellation_date before grant_date. The dates stay as filed. A check, not a verdict: a licence cancelled or lapsing during processing can legitimately show expiry or cancellation before grant. |
-| `licensee_name` | STRING | Licensee's entity name. Null when the applicant type is Individual (I) or not given, or when the name holds an email address, a phone number or a PO box: those names stay in private bronze, and uls_record_url links to the FCC's public record. |
+| `licensee_name` | STRING | Licensee's entity name. Null where licensee_name_withheld is true: those names stay in private bronze, and uls_record_url links to the FCC's public record. |
+| `licensee_name_withheld` | BOOL | True where the licensee's name is withheld: the applicant type is Individual (I) or not given, and the same filer (same FRN, or the same normalized name when no FRN is filed) does not also file as a licensee under another applicant type; or the name holds an email address, a phone number or a PO box, whoever filed it. Rules decided by DHK on 2026-12-06 and 2026-12-07. |
 | `licensee_frn` | STRING | FCC Registration Number of the licensee. |
 | `licensee_applicant_type_code` | STRING | Licensee's applicant type, as filed; I is an individual. |
 | `valid_from` | DATE | First snapshot date this version was seen (inclusive). An observation date, not an FCC business date; backfilled rows use the application's action date. |
