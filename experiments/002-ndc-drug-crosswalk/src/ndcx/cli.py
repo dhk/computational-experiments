@@ -86,6 +86,19 @@ def main(argv=None) -> None:
     rt_mode.add_argument("--execute", action="store_true")
     rt_mode.add_argument("--check", action="store_true")
 
+    hf = sub.add_parser("hf-stage", help="copy one snapshot's gold Parquet files and write the Hugging Face card, "
+                        "agent files and release manifest into an empty folder (uploads nothing)")
+    hf.add_argument("snapshot_date", type=date.fromisoformat, help="the snapshot loaded into BigQuery; the gold "
+                    "files' latest snapshot must be this one")
+    hf.add_argument("--out", type=Path, required=True, help="empty folder to stage into")
+    hf.add_argument("--repo", default="davehk/ndc-drug-crosswalk", help="Hugging Face dataset repo id (default: %(default)s)")
+    hf.add_argument("--tag", help="release tag the card and agent files pin (default: snapshot-<date>)")
+
+    hc = sub.add_parser("hf-check", help="read-only: compare a Hugging Face revision with a staged folder's "
+                        "release manifest; exits non-zero on any difference")
+    hc.add_argument("stage", type=Path, help="the folder hf-stage wrote")
+    hc.add_argument("--revision", default="main", help="branch or tag (default: %(default)s)")
+
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
                         stream=sys.stderr)
@@ -141,9 +154,29 @@ def main(argv=None) -> None:
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
     elif args.cmd == "bq-check":
         sys.exit(1 if bigquery.public_check(args.data, args.snapshot_date, args.project) else 0)
+    elif args.cmd == "hf-stage":
+        _hf_stage(args)
+    elif args.cmd == "hf-check":
+        from . import huggingface
+        problems = huggingface.hub_problems(args.stage, revision=args.revision)
+        for p in problems:
+            print(f"PROBLEM  {p}")
+        print("hf-check OK" if not problems else f"hf-check: {len(problems)} problem(s)")
+        sys.exit(1 if problems else 0)
     elif args.cmd == "retention":
         sys.exit(bigquery.retention(args.project, execute=args.execute, check=args.check))
 
+
+
+def _hf_stage(args) -> None:
+    from . import huggingface
+    s = huggingface.stage(args.data, args.out, args.snapshot_date.isoformat(), repo=args.repo, tag=args.tag)
+    for t in s.tables:
+        state = f"{t.bytes / 1e6:9.1f} MB" if t.staged else "  left out"
+        print(f"{t.rows:>12,} rows {state}  {t.path}" + (f"  ({t.reason})" if not t.staged else ""))
+    print(f"staged {len(s.included)} tables, {sum(t.rows for t in s.included):,} rows, snapshot {s.snapshot}, "
+          f"tag {s.tag}, commit {s.commit or 'unknown'}")
+    print(f"card {s.out / 'README.md'}; agent files and {huggingface.MANIFEST} beside it")
 
 if __name__ == "__main__":
     main()

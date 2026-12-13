@@ -1,0 +1,293 @@
+"""The words a release publishes beyond column descriptions: one place, three readers.
+
+The Hugging Face card (people), the agent files (``llms.txt``, ``agents/CONTEXT.md``,
+``agents/semantics.json``) and, where they overlap, BigQuery read from here, so a fact is
+changed once (Doc Watson standard 0.3.0, principle 6).
+
+What lives elsewhere, on purpose:
+
+* column descriptions: ``columns.py`` (BigQuery's column descriptions use the same text);
+* one-line table summaries, credit, NLM's statement and the caveats: ``bigquery.py``
+  (``DESCRIPTIONS``, ``CREDIT``, ``NLM_STATEMENT``, ``CAVEATS``), shown in BigQuery's
+  dataset and table descriptions.
+
+What lives here: the title, the grain, keys and joins of each gold table, the rules an
+agent must follow, the longer card sections, and the worked questions. Every
+``primary_key`` is checked on the staged files (``huggingface.key_problems``) and every
+worked question runs on them (``agent_docs.run_questions``), so neither is published
+unless it held on that release.
+"""
+
+from __future__ import annotations
+
+TITLE = "NDC drug crosswalk: FDA, RxNorm and CMS drug data by NDC"
+SUMMARY = (
+    "Every U.S. drug package and product known to FDA's NDC Directory and NSDE, joined by National Drug "
+    "Code to RxNorm concepts (NLM), Medicaid acquisition costs (NADAC), Medicare Part B payment limits and "
+    "HCPCS codes (ASP), Medicaid rebate status and Medicaid State Drug Utilization Data (CMS). A star schema "
+    "with Type 2 history, rebuilt from the government files each week; ndc_wide gives one flat current row "
+    "per package."
+)
+PIPELINE_URL = "https://github.com/dhk/computational-experiments/tree/main/experiments/002-ndc-drug-crosswalk"
+
+# Rules an agent must read before writing a query. Plain text; the card shows them too.
+RULES = (
+    "Key packages on ndc11: 11 digits, 5-4-2, no hyphens. ndc11_hyphenated is for display. A 10-digit NDC "
+    "is ambiguous (4-4-2, 5-3-2 or 5-4-1 with a leading zero added in different places); convert it from its "
+    "hyphenated form, never by guessing. Products key on ndc_product11 (the first 9 digits of ndc11).",
+    "Tables with valid_from, valid_to and is_current are SCD Type 2. For the current state filter is_current. "
+    "For the state on a date d use valid_from <= d and d < coalesce(valid_to, date '9999-12-31'). These are "
+    "the dates the pipeline observed a change in a weekly snapshot, not marketing or effective dates.",
+    "fact_package_snapshot has one row per package per weekly snapshot. Filter one snapshot_date before "
+    "counting packages, or every package is counted once per snapshot.",
+    "In fact_medicaid_utilisation, exclude is_national_total rows (state XX) when adding up states. Rows with "
+    "suppressed = true have null counts because CMS suppresses counts under 11: sums are lower bounds, and "
+    "a null is never a zero. Add both utilization_type values (FFSU and MCOU) for a state's total.",
+    "NADAC is per pricing_unit (EA, ML or GM), not per package, and is an average pharmacy acquisition cost, "
+    "not what a payer or patient pays.",
+    "ASP payment_limit is per HCPCS billing unit, not per NDC unit; bridge_ndc_hcpcs.bill_units_per_pkg "
+    "converts a package into billing units.",
+    "Only HCPCS Level II codes appear. CPT codes are withheld under the AMA licence, so the absence of a CPT "
+    "code says nothing about how a drug is billed.",
+    "An NDC listing does not mean FDA approval, and presence in a CMS file does not mean Medicare or Medicaid "
+    "coverage. Nothing here is for clinical or dosing decisions.",
+    "Pin the release tag when reading the files, so a result can be reproduced.",
+)
+
+# Gold tables: grain, primary key (checked unique and non-null on the staged files), joins, notes.
+# Order is the card's order: the flat table first, then dimensions, bridges and facts.
+TABLES: dict[str, dict] = {
+    "ndc_wide": {
+        "grain": "One row per package NDC (ndc11), current state only.",
+        "primary_key": ("ndc11",),
+        "joins": ("Any table on ndc11 or ndc_product11; labeler_code to dim_labeler.",),
+        "notes": ("Lists (substances, classes, RxCUIs, HCPCS codes) are '; '-separated strings. Use the bridges "
+                  "for one row per item.",
+                  "The NADAC columns hold the latest rate in the files, whatever its date."),
+    },
+    "dim_package": {
+        "grain": "One row per package NDC per version (SCD Type 2).",
+        "primary_key": ("package_sk",),
+        "joins": ("fact_package_snapshot.package_sk; ndc_product11 to dim_product.",),
+        "notes": ("directory_status is listed, excluded_ plus FDA's flag, or absent (known only from NSDE).",
+                  "ndc_as_delivered, ndc_layout and ndc12 record how the source wrote the code."),
+    },
+    "dim_product": {
+        "grain": "One row per product NDC (ndc_product11) per version.",
+        "primary_key": ("product_sk",),
+        "joins": ("fact_package_snapshot.product_sk; labeler_code to dim_labeler; ndc_product11 to the "
+                  "product bridges.",),
+        "notes": (),
+    },
+    "dim_labeler": {
+        "grain": "One row per labeler code per version; a rename opens a new version.",
+        "primary_key": ("labeler_sk",),
+        "joins": ("fact_package_snapshot.labeler_sk; labeler_code to dim_product.",),
+        "notes": ("Labeler names are published as FDA lists them, including labelers named after a person.",),
+    },
+    "dim_substance": {
+        "grain": "One row per active substance name.",
+        "primary_key": ("substance_sk",),
+        "joins": ("bridge_product_substance.substance_sk.",),
+        "notes": (),
+    },
+    "dim_pharm_class": {
+        "grain": "One row per FDA pharmacologic class and class type.",
+        "primary_key": ("pharm_class_sk",),
+        "joins": ("bridge_product_pharm_class.pharm_class_sk.",),
+        "notes": (),
+    },
+    "dim_rxnorm_concept": {
+        "grain": "One row per RxNorm concept (rxcui) per version.",
+        "primary_key": ("rxnorm_concept_sk",),
+        "joins": ("rxcui to bridge_ndc_rxcui (filter is_current on both, or join as of a date).",),
+        "notes": ("Current Prescribable Content only, with RxNorm's own names (SAB RXNORM).",),
+    },
+    "dim_hcpcs": {
+        "grain": "One row per HCPCS Level II code per version.",
+        "primary_key": ("hcpcs_sk",),
+        "joins": ("hcpcs_code to bridge_ndc_hcpcs and fact_asp_payment_limit.",),
+        "notes": (),
+    },
+    "dim_medicaid_rebate": {
+        "grain": "One row per package NDC per version of its Medicaid Drug Rebate Program record.",
+        "primary_key": ("mdrp_sk",),
+        "joins": ("ndc11 to dim_package or ndc_wide.",),
+        "notes": ("Only packages in the rebate program's product file appear.",),
+    },
+    "bridge_product_substance": {
+        "grain": "One row per product, active substance and version, with strength.",
+        "primary_key": ("ndc_product11", "substance_sk", "valid_from"),
+        "joins": ("ndc_product11 to dim_product; substance_sk to dim_substance.",),
+        "notes": ("strength is text as FDA delivers it; ordinal keeps FDA's order.",),
+    },
+    "bridge_product_pharm_class": {
+        "grain": "One row per product, pharmacologic class and version.",
+        "primary_key": ("ndc_product11", "class_name", "valid_from"),
+        "joins": ("ndc_product11 to dim_product; pharm_class_sk to dim_pharm_class.",),
+        "notes": ("class_type EPC is the established pharmacologic class most readers want.",),
+    },
+    "bridge_ndc_rxcui": {
+        "grain": "One row per package, RxNorm concept and version.",
+        "primary_key": ("ndc11", "rxcui", "valid_from"),
+        "joins": ("ndc11 to dim_package or ndc_wide; rxcui to dim_rxnorm_concept.",),
+        "notes": ("A package can map to several concepts, and many packages have none.",),
+    },
+    "bridge_ndc_hcpcs": {
+        "grain": "One row per package, HCPCS Level II code and version, with billing units.",
+        "primary_key": ("ndc11", "hcpcs_code", "valid_from"),
+        "joins": ("ndc11 to dim_package or ndc_wide; hcpcs_code to dim_hcpcs and fact_asp_payment_limit.",),
+        "notes": ("Only Part B drugs in CMS's ASP crosswalk appear.",),
+    },
+    "fact_package_snapshot": {
+        "grain": "One row per package NDC per weekly snapshot.",
+        "primary_key": ("snapshot_date", "ndc11"),
+        "joins": ("package_sk, product_sk and labeler_sk to the version that held on snapshot_date.",),
+        "notes": ("The NADAC columns hold the rate in effect on snapshot_date (latest effective_date on or "
+                  "before it).",),
+    },
+    "fact_package_change": {
+        "grain": "One row per change the pipeline observed between snapshots.",
+        "primary_key": (),
+        "joins": ("ndc11, ndc_product11 or labeler_code, depending on change_type.",),
+        "notes": ("The first snapshot is the baseline and records no changes.",),
+    },
+    "fact_nadac_price": {
+        "grain": "One row per package NDC per NADAC effective date.",
+        "primary_key": ("ndc11", "effective_date"),
+        "joins": ("ndc11 to dim_package or ndc_wide.",),
+        "notes": ("When CMS restates a rate, the row from the latest weekly file (as_of_date) is kept.",),
+    },
+    "fact_asp_payment_limit": {
+        "grain": "One row per HCPCS Level II code per quarter.",
+        "primary_key": ("hcpcs_code", "effective_quarter"),
+        "joins": ("hcpcs_code to dim_hcpcs and bridge_ndc_hcpcs.",),
+        "notes": (),
+    },
+    "fact_medicaid_utilisation": {
+        "grain": "One row per package NDC, state, quarter and utilisation type.",
+        "primary_key": ("ndc11", "state", "year", "quarter", "utilization_type"),
+        "joins": ("ndc11 to dim_package or ndc_wide.",),
+        "notes": ("CMS revises past quarters; the row from the latest snapshot that carried it is kept "
+                  "(source_snapshot_date).",),
+    },
+    "dim_date": {
+        "grain": "One row per calendar day from the earliest to the latest date in the facts.",
+        "primary_key": ("date_day",),
+        "joins": ("Any date column.",),
+        "notes": (),
+    },
+}
+
+# Longer card sections, markdown. CREDIT, NLM_STATEMENT and CAVEATS come from bigquery.py.
+SECTIONS = (
+    ("sources", "Sources", (
+        "- **FDA NDC Directory** and **NDC SPL Data Elements (NSDE):** packages, products, labelers, substances, "
+        "pharmacologic classes, marketing dates.\n"
+        "- **NLM RxNorm, Current Prescribable Content:** concepts and the NDC to RxCUI mapping.\n"
+        "- **CMS NADAC:** weekly national average drug acquisition cost per unit.\n"
+        "- **CMS ASP pricing files:** Medicare Part B payment limits and the NDC to HCPCS crosswalk.\n"
+        "- **CMS Medicaid Drug Rebate Program product file** and **State Drug Utilization Data.**")),
+    ("withheld", "What is withheld", (
+        "- **CPT codes** (AMA licence) never reach silver or gold. The stager refuses a file that holds a "
+        "CPT-shaped code.\n"
+        "- **Medicaid small cells** stay null as CMS suppresses them (counts under 11); they are never filled.\n"
+        "- **Silver and bronze** are not on Hugging Face. Silver (typed tables, histories, rejects) is public "
+        "in BigQuery; bronze, the files as delivered, is private.")),
+    ("limits", "Limits", (
+        "- Type 2 history starts with the first snapshot this pipeline built; earlier changes are not "
+        "reconstructed.\n"
+        "- NADAC covers retail community pharmacy drugs; ASP covers Part B drugs; SDUD covers Medicaid only. A "
+        "package missing from one of them is out of that program's scope, not necessarily unpriced or unused.\n"
+        "- RxNorm and HCPCS mappings are as the sources publish them; this pipeline adds none.")),
+)
+
+# Worked questions: run on the staged files when staging, results published with the engine and release.
+# SQL uses bare table names and only functions DuckDB and BigQuery share. {snapshot} is the pinned snapshot.
+QUESTIONS = (
+    {"id": "packages_by_status",
+     "question": "How many packages does the pinned snapshot hold, by FDA Directory status?",
+     "sql": """
+select directory_status, count(*) as packages
+from fact_package_snapshot
+where snapshot_date = date '{snapshot}'
+group by directory_status
+order by packages desc, directory_status"""},
+    {"id": "top_labelers",
+     "question": "Which labelers have the most listed packages in the pinned snapshot? (Surrogate-key join to "
+                 "the labeler version that held on that date.)",
+     "sql": """
+select l.labeler_code, l.labeler_name, count(*) as listed_packages
+from fact_package_snapshot f
+join dim_labeler l on l.labeler_sk = f.labeler_sk
+where f.snapshot_date = date '{snapshot}' and f.directory_status = 'listed'
+group by l.labeler_code, l.labeler_name
+order by listed_packages desc, l.labeler_code
+limit 10"""},
+    {"id": "top_epc_classes",
+     "question": "Which established pharmacologic classes (EPC) cover the most current products?",
+     "sql": """
+select class_name, count(distinct ndc_product11) as products
+from bridge_product_pharm_class
+where is_current and class_type = 'EPC'
+group by class_name
+order by products desc, class_name
+limit 10"""},
+    {"id": "nadac_coverage",
+     "question": "How many packages have a NADAC rate, by pricing unit and rate-setting class, taking each "
+                 "package's latest rate?",
+     "sql": """
+with latest as (
+  select ndc11, max(effective_date) as effective_date
+  from fact_nadac_price
+  group by ndc11
+)
+select p.pricing_unit, p.classification_for_rate_setting, count(*) as packages
+from fact_nadac_price p
+join latest l on l.ndc11 = p.ndc11 and l.effective_date = p.effective_date
+group by p.pricing_unit, p.classification_for_rate_setting
+order by packages desc, p.pricing_unit, p.classification_for_rate_setting"""},
+    {"id": "medicaid_by_state",
+     "question": "Which states reimbursed the most Medicaid dollars in the latest quarter, and how many of "
+                 "their rows are suppressed?",
+     "sql": """
+with q as (select max(quarter_start_date) as d from fact_medicaid_utilisation)
+select u.state,
+       sum(u.number_of_prescriptions) as prescriptions,
+       sum(u.medicaid_amount_reimbursed) as medicaid_amount_reimbursed,
+       sum(case when u.suppressed then 1 else 0 end) as suppressed_rows
+from fact_medicaid_utilisation u
+join q on u.quarter_start_date = q.d
+where not u.is_national_total
+group by u.state
+order by medicaid_amount_reimbursed desc, u.state
+limit 10"""},
+    {"id": "part_b_codes",
+     "question": "Which HCPCS codes map to the most current packages, with their latest Part B payment limit "
+                 "per billing unit?",
+     "sql": """
+with latest as (
+  select hcpcs_code, max(quarter_start_date) as d
+  from fact_asp_payment_limit
+  group by hcpcs_code
+)
+select b.hcpcs_code, count(distinct b.ndc11) as packages, a.effective_quarter, a.payment_limit
+from bridge_ndc_hcpcs b
+left join latest l on l.hcpcs_code = b.hcpcs_code
+left join fact_asp_payment_limit a on a.hcpcs_code = l.hcpcs_code and a.quarter_start_date = l.d
+where b.is_current
+group by b.hcpcs_code, a.effective_quarter, a.payment_limit
+order by packages desc, b.hcpcs_code
+limit 10"""},
+    {"id": "changes_this_week",
+     "question": "What changed in the pinned snapshot compared with the one before?",
+     "sql": """
+select change_type, count(*) as changes
+from fact_package_change
+where change_date = date '{snapshot}'
+group by change_type
+order by changes desc, change_type"""},
+)
+
+CITATION = {"key": "holmeskinsella_ndc_drug_crosswalk", "author": "Holmes-Kinsella, Dave",
+            "publisher": "Hugging Face"}
