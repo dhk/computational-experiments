@@ -137,7 +137,8 @@ def test_name_search(export):
 
 
 def test_no_cpt_codes(export):
-    text = "".join(f.read_text() for f in export.rglob("*.json"))
+    # schema.json only carries the descriptions that say CPT codes are withheld.
+    text = "".join(f.read_text() for f in export.rglob("*.json") if f.name != "schema.json")
     assert "cpt" not in text.lower()
 
 
