@@ -158,3 +158,13 @@ def test_refuses_to_replace_other_folders(data, tmp_path):
     with pytest.raises(site.SiteExportError, match="not a site export"):
         site.export_site(data, tmp_path)
     assert (tmp_path / "keep.txt").exists()
+
+
+def test_schema_document(export):
+    doc = load(export / "schema.json")
+    names = {t["name"] for t in doc["tables"]}
+    assert {"ndc_wide", "fact_medicaid_utilisation", "fact_nadac_price"} <= names
+    assert all(f["description"] for t in doc["tables"] for f in t["fields"])
+    assert doc["datasets"] == {"gold": "ndc", "silver": "ndc_silver"}
+    assert "ndc_bronze" not in json.dumps(doc)
+    assert any(v["name"] == "dim_package_current" for v in doc["views"])

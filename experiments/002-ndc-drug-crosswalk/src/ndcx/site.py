@@ -31,6 +31,8 @@ from pathlib import Path
 
 import duckdb
 
+from . import bigquery
+
 log = logging.getLogger("ndcx")
 
 FORMAT_VERSION = 1
@@ -194,6 +196,25 @@ def states_block(cells: dict[str, dict[tuple[int, int], dict]] | None,
     }
 
 
+def schema_document() -> dict:
+    """Gold's tables, columns and views as BigQuery holds them, for the site's access page.
+
+    Read from the checked-in definitions (bigquery/schemas/gold.json, generated from columns.py),
+    so the page changes only when the dataset's own definitions do.
+    """
+    gold = json.loads((bigquery.SCHEMA_DIR / "gold.json").read_text())
+    return {
+        "project": bigquery.DEFAULT_PROJECT,
+        "datasets": {"gold": bigquery.DATASETS["gold"], "silver": bigquery.DATASETS["silver"]},
+        "dataset_descriptions": {"gold": bigquery.DATASET_DESCRIPTIONS["gold"],
+                                 "silver": bigquery.DATASET_DESCRIPTIONS["silver"]},
+        "tables": [{"name": t, "description": d["description"], "fields": d["fields"]} for t, d in sorted(gold.items())],
+        "views": [{"name": v, "source": src, "description": bigquery.view_description(v),
+                   "columns": [c["name"] for c in bigquery.view_columns(v, gold)]}
+                  for v, src in sorted(bigquery.CURRENT_VIEWS.items())],
+    }
+
+
 def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dict:
     """Write the site export for the snapshot in gold. Returns counts."""
     gold = Path(data_root) / "gold"
@@ -298,6 +319,7 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
 
     counts = {"packages": len(packages), "products": len(by_product), "product_pages": len(with_pages & set(by_product)),
               "ndc_shards": len(ndc_shards), "name_shards": len(name_shards)}
+    _write(out / "schema.json", schema_document())
     _write(out / "meta.json", {
         "format_version": FORMAT_VERSION,
         "snapshot_date": snap,
