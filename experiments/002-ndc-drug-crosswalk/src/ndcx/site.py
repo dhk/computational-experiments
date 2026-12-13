@@ -265,13 +265,14 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
         for p in pkgs:
             ndc_shards.setdefault(p["ndc11"][:3], []).append(
                 [p["ndc11"], p11, title, head["labeler_name"], p["directory_status"], page])
-        names = {head["proprietary_name"], head["nonproprietary_name"],
-                 *(re.sub(r"\s+[\d.]+.*$", "", s) for s in _split(head["substances"]))}
+        # A list, not a set, so the first spelling met (brand, then generic, then substance) wins on every run.
+        names = [head["proprietary_name"], head["nonproprietary_name"],
+                 *(re.sub(r"\s+[\d.]+.*$", "", s) for s in _split(head["substances"]))]
         for n in names:
             k = name_key(n) if n else None
             if k:
-                name_shards.setdefault(k, {})[(n.lower(), p11)] = [n, p11, title, head["labeler_name"], page,
-                                                                   len(pkgs)]
+                name_shards.setdefault(k, {}).setdefault(
+                    (n.lower(), p11), [n, p11, title, head["labeler_name"], page, len(pkgs)])
         if not page:
             continue
         product = {
