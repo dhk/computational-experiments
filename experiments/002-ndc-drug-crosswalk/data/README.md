@@ -26,7 +26,7 @@ Only the licence-free part of RxNorm is used. `register` and `build` refuse any 
 
 `uv run ndcx acquire --medicaid` also finds NADAC, State Drug Utilization Data and the Medicaid Drug Rebate Program product file in data.medicaid.gov's catalogue and downloads them as `nadac_<year>.csv`, `sdud_<year>.csv` and `mdrp_product.csv`. It takes the latest year of NADAC and SDUD unless you pass `--nadac-year` or `--sdud-year`; add `--list` to see the URLs without downloading. The catalogue address and dataset titles it matches are unverified, because this environment can't reach data.medicaid.gov; if it finds nothing, side-load the files as below.
 
-The ASP and NSDE files have no stable download address, so download them by hand into the same folder, give them a name that starts as below, then run `uv run ndcx register <date>` to add them to the manifest. The build refuses any file that isn't in the manifest.
+The weekly refresh (`docs/weekly-refresh.md`) also downloads NSDE from FDA's fixed zip address. The ASP files have no stable download address, and `acquire` doesn't fetch NSDE, so for a hand-made snapshot download them by hand into the same folder, give them a name that starts as below, then run `uv run ndcx register <date>` to add them to the manifest. The build refuses any file that isn't in the manifest.
 
 | Name starts with | Source | Notes |
 |---|---|---|

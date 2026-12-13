@@ -60,6 +60,9 @@ Good: tests pass, the heavy lock is free, about 8 GB or more is free, the projec
 
 ## Phase 1: download the automatic sources
 
+If the weekly refresh (`docs/weekly-refresh.md`) already made and built this week's snapshot,
+skip to phase 4 with its date: `cat "$D/logs/weekly-refresh.last.json"` shows it.
+
 Pick the snapshot date once (lobster runs on UTC) and use it everywhere after.
 
 ```bash
