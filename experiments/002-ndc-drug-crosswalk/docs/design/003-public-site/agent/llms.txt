@@ -1,0 +1,13 @@
+# DHK drug data
+
+> Public U.S. drug records keyed on the National Drug Code (NDC), from FDA, NLM and CMS files. Prices are pharmacy acquisition cost, not what a patient pays. Missing values carry a status; hidden is not zero.
+
+## Views
+
+- [A drug](/drugs/00000000000.md): identity, class, price history
+- [Medicaid use by state](/drugs/00000000000/states.md): state by quarter
+
+## Data
+
+- [State rows as JSON](/drugs/00000000000/states.json)
+- [BigQuery guide](https://github.com/dhk/computational-experiments/blob/main/experiments/002-ndc-drug-crosswalk/docs/start-here.md): tables and sample queries

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>For agents and developers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:#2b50e8}a:hover{color:#1a3bd4}
+:focus-visible{outline:2px solid #2b50e8;outline-offset:3px}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:16px;top:8px;background:#f5f6fa;padding:12px 16px;z-index:2}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:400;color:#5a5d78;text-align:left;padding:12px 16px;border-bottom:1px solid #c8cde0}
+.t tbody th{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;letter-spacing:0;text-transform:none;color:#0d0f1a}
+.t td{font-size:15px;color:#2a2d42;padding:12px 16px;border-bottom:1px solid #d8dbeb}
+</style>
+</helmet>
+<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f5f6fa;color:#2a2d42;font-size:16px;line-height:1.75;min-height:100%">
+<a class="skip" href="#main">Skip to content</a>
+<header style="border-bottom:1px solid #c8cde0">
+<div style="max-width:1200px;margin:0 auto;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 32px;min-height:56px">
+<a href="Main.dc.html" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none;color:#0d0f1a;font-weight:700"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#2b50e8"></span>DHK / Drugs</a>
+<nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0 24px"><a href="Main.dc.html" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#5a5d78;border-bottom:2px solid transparent">Search</a><a href="Passport.dc.html" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#5a5d78;border-bottom:2px solid transparent">A drug</a><a href="States.dc.html" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#5a5d78;border-bottom:2px solid transparent">States</a><a href="Compare.dc.html" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#5a5d78;border-bottom:2px solid transparent">Prices</a><a href="Encodings.dc.html" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#5a5d78;border-bottom:2px solid transparent">How to read</a><a href="Agents.dc.html" aria-current="page" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#2b50e8;border-bottom:2px solid #2b50e8">For agents</a></nav>
+</div>
+</header>
+<div style="background:#eceef5;border-bottom:1px solid #c8cde0">
+<p style="max-width:1200px;margin:0 auto;padding:8px 24px;font-family:'DM Mono',monospace;font-size:12px;color:#0d0f1a">Mockup. Drug names, codes, prices and counts of use are invented.</p>
+</div>
+<main id="main" style="max-width:1200px;margin:0 auto;padding:48px 24px 96px;display:flex;flex-direction:column;gap:64px">
+<div style="display:flex;flex-direction:column;gap:16px;border-bottom:1px solid #c8cde0;padding-bottom:32px">
+<div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#2b50e8">For agents and developers</div>
+<h1 style="margin:0;font-size:clamp(42px,5vw,64px);font-weight:700;letter-spacing:-.02em;line-height:1.1;color:#0d0f1a;max-width:900px;text-wrap:balance">The same chart, written for a machine</h1>
+<p style="margin:0;font-size:17px;color:#5a5d78;max-width:720px">An AI agent reads text, not pictures. Every view here has a written twin that states the answer, the units, the source and the limits, and a data file with the same numbers.</p>
+</div><section style="display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:16px"><h2 style="margin:0;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:400;color:#5a5d78">Four ways in</h2><span aria-hidden="true" style="flex:1;height:1px;background:#c8cde0"></span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;background:#c8cde0;border:1px solid #c8cde0;border-radius:4px;overflow:hidden"><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">1. Find</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a"><span style="font-family:'DM Mono',monospace;font-size:16px">/llms.txt</span></div><div style="font-size:14px;line-height:1.6;color:#2a2d42">A short map of the site in Markdown.</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">2. Read</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a"><span style="font-family:'DM Mono',monospace;font-size:16px">page.md</span></div><div style="font-size:14px;line-height:1.6;color:#2a2d42">The page as text, with its caveats.</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">3. Compute</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a"><span style="font-family:'DM Mono',monospace;font-size:16px">page.json</span></div><div style="font-size:14px;line-height:1.6;color:#2a2d42">Rows with a status on every missing value.</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">4. Go deeper</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a"><span style="font-family:'DM Mono',monospace;font-size:16px">BigQuery</span></div><div style="font-size:14px;line-height:1.6;color:#2a2d42">computational-experiments.ndc. Sign in; queries bill your own project.</div></div></div>
+</section><section style="display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:16px"><h2 style="margin:0;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:400;color:#5a5d78">What an agent reads for the state view</h2><span aria-hidden="true" style="flex:1;height:1px;background:#c8cde0"></span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:24px"><div style="background:#eceef5;border:1px solid #d8dbeb;border-left:2px solid #2b50e8;border-radius:4px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">states.md</div><pre tabindex="0" style="margin:0;font-family:'DM Mono',monospace;font-size:13px;line-height:1.7;color:#0d0f1a;white-space:pre-wrap;overflow-wrap:anywhere"># Examplastatin: Medicaid prescriptions by state
+Invented example.
+
+Answer: of 8 states, California is highest
+in quarter 4 (4,700 prescriptions).
+
+Unit: prescriptions per state per quarter
+Source: CMS State Drug Utilization Data
+Rule: counts under 11 are hidden by CMS.
+      Hidden is not zero.
+
+| State      | Q3    | Q4       |
+|------------|-------|----------|
+| California | 4,480 | 4,700    |
+| Montana    | 52    | 58       |
+| Vermont    | 19    | no row   |
+
+Do not: rank states per person;
+this data has no enrollment counts.</pre></div><div style="background:#eceef5;border:1px solid #d8dbeb;border-left:2px solid #2b50e8;border-radius:4px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">states.json, two rows</div><pre tabindex="0" style="margin:0;font-family:'DM Mono',monospace;font-size:13px;line-height:1.7;color:#0d0f1a;white-space:pre-wrap;overflow-wrap:anywhere">{
+  "state": "Vermont",
+  "quarter": 1,
+  "prescriptions": null,
+  "status": "suppressed",
+  "reason": "CMS hides counts under 11"
+}
+{
+  "state": "Vermont",
+  "quarter": 4,
+  "prescriptions": null,
+  "status": "no_row",
+  "reason": "nothing reported"
+}</pre></div><div style="background:#eceef5;border:1px solid #d8dbeb;border-left:2px solid #2b50e8;border-radius:4px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">llms.txt</div><pre tabindex="0" style="margin:0;font-family:'DM Mono',monospace;font-size:13px;line-height:1.7;color:#0d0f1a;white-space:pre-wrap;overflow-wrap:anywhere"># DHK drug data
+> Public U.S. drug records keyed on NDC.
+> Prices are pharmacy acquisition cost,
+> not what a patient pays.
+
+## Views
+- [A drug](/drugs/00000000000.md)
+- [By state](/drugs/00000000000/states.md)
+
+## Data
+- [Rows as JSON](/drugs/00000000000/states.json)
+- [Query guide](/agents/bigquery.md)</pre></div></div>
+</section><section style="display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:16px"><h2 style="margin:0;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:400;color:#5a5d78">Rules for every written view</h2><span aria-hidden="true" style="flex:1;height:1px;background:#c8cde0"></span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1px;background:#c8cde0;border:1px solid #c8cde0;border-radius:4px;overflow:hidden"><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">Answer first</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a">One sentence before any table</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">Nothing by colour</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a">Say what a shade or shape says</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">Missing is typed</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a">null plus a status, never 0 or blank</div></div><div style="background:#f5f6fa;padding:24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5d78">Same source</div><div style="font-size:20px;font-weight:600;line-height:1.35;color:#0d0f1a">Page, text and data built from one set of rows</div></div></div>
+</section>
+</main>
+<footer style="border-top:1px solid #c8cde0">
+<p style="max-width:1200px;margin:0 auto;padding:24px;font-family:'DM Mono',monospace;font-size:12px;line-height:1.8;color:#5a5d78">Source data: FDA, National Library of Medicine and CMS public files. CC BY 4.0, Dave Holmes-Kinsella. Not endorsed by FDA, NLM or CMS. Not medical advice.</p>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1750}}'>
+class Component extends DCLogic {
+
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

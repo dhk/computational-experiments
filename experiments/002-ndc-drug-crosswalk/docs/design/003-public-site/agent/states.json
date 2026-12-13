@@ -1,0 +1,210 @@
+{
+  "title": "Examplastatin: Medicaid prescriptions by state",
+  "invented": true,
+  "unit": "prescriptions per state per quarter",
+  "source": "CMS State Drug Utilization Data",
+  "source_snapshot_date": null,
+  "license": "CC BY 4.0",
+  "caveats": [
+    "Counts under 11 are hidden by CMS; hidden is not zero and totals are lower bounds.",
+    "No enrollment counts: do not compare states per person."
+  ],
+  "rows": [
+    {
+      "state": "California",
+      "quarter": 1,
+      "prescriptions": 4120,
+      "status": "reported"
+    },
+    {
+      "state": "California",
+      "quarter": 2,
+      "prescriptions": 4310,
+      "status": "reported"
+    },
+    {
+      "state": "California",
+      "quarter": 3,
+      "prescriptions": 4480,
+      "status": "reported"
+    },
+    {
+      "state": "California",
+      "quarter": 4,
+      "prescriptions": 4700,
+      "status": "reported"
+    },
+    {
+      "state": "Florida",
+      "quarter": 1,
+      "prescriptions": 1210,
+      "status": "reported"
+    },
+    {
+      "state": "Florida",
+      "quarter": 2,
+      "prescriptions": 1190,
+      "status": "reported"
+    },
+    {
+      "state": "Florida",
+      "quarter": 3,
+      "prescriptions": 1302,
+      "status": "reported"
+    },
+    {
+      "state": "Florida",
+      "quarter": 4,
+      "prescriptions": 1288,
+      "status": "reported"
+    },
+    {
+      "state": "Illinois",
+      "quarter": 1,
+      "prescriptions": 980,
+      "status": "reported"
+    },
+    {
+      "state": "Illinois",
+      "quarter": 2,
+      "prescriptions": 1020,
+      "status": "reported"
+    },
+    {
+      "state": "Illinois",
+      "quarter": 3,
+      "prescriptions": 1075,
+      "status": "reported"
+    },
+    {
+      "state": "Illinois",
+      "quarter": 4,
+      "prescriptions": 1130,
+      "status": "reported"
+    },
+    {
+      "state": "Montana",
+      "quarter": 1,
+      "prescriptions": 41,
+      "status": "reported"
+    },
+    {
+      "state": "Montana",
+      "quarter": 2,
+      "prescriptions": null,
+      "status": "suppressed",
+      "reason": "CMS hides counts under 11"
+    },
+    {
+      "state": "Montana",
+      "quarter": 3,
+      "prescriptions": 52,
+      "status": "reported"
+    },
+    {
+      "state": "Montana",
+      "quarter": 4,
+      "prescriptions": 58,
+      "status": "reported"
+    },
+    {
+      "state": "New York",
+      "quarter": 1,
+      "prescriptions": 2980,
+      "status": "reported"
+    },
+    {
+      "state": "New York",
+      "quarter": 2,
+      "prescriptions": 3050,
+      "status": "reported"
+    },
+    {
+      "state": "New York",
+      "quarter": 3,
+      "prescriptions": 3190,
+      "status": "reported"
+    },
+    {
+      "state": "New York",
+      "quarter": 4,
+      "prescriptions": 3260,
+      "status": "reported"
+    },
+    {
+      "state": "Ohio",
+      "quarter": 1,
+      "prescriptions": 1540,
+      "status": "reported"
+    },
+    {
+      "state": "Ohio",
+      "quarter": 2,
+      "prescriptions": 1610,
+      "status": "reported"
+    },
+    {
+      "state": "Ohio",
+      "quarter": 3,
+      "prescriptions": 1580,
+      "status": "reported"
+    },
+    {
+      "state": "Ohio",
+      "quarter": 4,
+      "prescriptions": 1702,
+      "status": "reported"
+    },
+    {
+      "state": "Texas",
+      "quarter": 1,
+      "prescriptions": 1890,
+      "status": "reported"
+    },
+    {
+      "state": "Texas",
+      "quarter": 2,
+      "prescriptions": 1930,
+      "status": "reported"
+    },
+    {
+      "state": "Texas",
+      "quarter": 3,
+      "prescriptions": 2010,
+      "status": "reported"
+    },
+    {
+      "state": "Texas",
+      "quarter": 4,
+      "prescriptions": 2080,
+      "status": "reported"
+    },
+    {
+      "state": "Vermont",
+      "quarter": 1,
+      "prescriptions": null,
+      "status": "suppressed",
+      "reason": "CMS hides counts under 11"
+    },
+    {
+      "state": "Vermont",
+      "quarter": 2,
+      "prescriptions": null,
+      "status": "suppressed",
+      "reason": "CMS hides counts under 11"
+    },
+    {
+      "state": "Vermont",
+      "quarter": 3,
+      "prescriptions": 19,
+      "status": "reported"
+    },
+    {
+      "state": "Vermont",
+      "quarter": 4,
+      "prescriptions": null,
+      "status": "no_row",
+      "reason": "nothing reported"
+    }
+  ]
+}
