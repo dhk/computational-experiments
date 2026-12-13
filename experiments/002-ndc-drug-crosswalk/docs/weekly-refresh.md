@@ -1,0 +1,100 @@
+# Weekly refresh
+
+`scripts/weekly-refresh.sh` keeps the NDC crosswalk current without anyone downloading by
+hand. Once a week it asks each source whether it has changed. It downloads only the sources
+that did, builds that snapshot and checks it against the last one. Then it stops before
+BigQuery, unless it was started with `--publish`.
+
+## How often each source changes
+
+| Source | Publisher's cadence | How the refresh tells it changed |
+|---|---|---|
+| FDA NDC Directory (`ndctext.zip`, `ndc_excluded.zip`) | daily: "the NDC directory which is updated daily" ([FDA](https://www.fda.gov/drugs/drug-approvals-and-databases/national-drug-code-directory)) | HTTP `Last-Modified` |
+| FDA NSDE | daily: "The report is updated every day" ([FDA](https://www.fda.gov/industry/structured-product-labeling/nsde)) | HTTP `Last-Modified` on FDA's fixed zip address |
+| RxNorm Current Prescribable Content | monthly, first Monday, with weekly updates that this pipeline doesn't use ([NLM](https://www.nlm.nih.gov/research/umls/rxnorm/docs/rxnormfiles.html)) | HTTP `Last-Modified` |
+| NADAC | weekly: "We update the National Average Drug Acquisition Cost (NADAC) data and comparison data weekly" ([CMS](https://www.medicaid.gov/medicaid/nadac)) | catalogue `modified` date |
+| MDRP product file | quarterly: the page refers to "the last quarterly update of the Drug Products in the Medicaid Drug Rebate Program (MDRP) database" ([CMS](https://www.medicaid.gov/medicaid/prescription-drugs/medicaid-drug-rebate-program/medicaid-drug-rebate-program-data)) | catalogue `modified` date |
+| SDUD | quarterly, one dataset per year; CMS states no fixed schedule ([CMS](https://www.medicaid.gov/medicaid/prescription-drugs/state-drug-utilization-data)) | catalogue `modified` date |
+| ASP payment limits and NDC–HCPCS crosswalk | quarterly (January, April, July, October), posted a few weeks before the quarter, with later revisions; the January 2027 files are dated 2026-12-07 ([CMS](https://www.cms.gov/medicare/payment/part-b-drugs/asp-pricing-files)) | none: no stable address, still placed by hand |
+
+In practice a weekly snapshot holds the FDA files and NADAC every week, RxNorm once a
+month, and MDRP and SDUD a few times a year. If a source's date is unchanged it is not
+downloaded. If its date changed but its bytes match the last copy, it is downloaded and
+then dropped. If a source gives no date, it is downloaded and kept only when its SHA-256
+differs. A source left out of a snapshot is normal: its layer isn't refreshed and no
+history is closed.
+
+NSDE used to be placed by hand. The refresh downloads FDA's zip from the address on FDA's
+NSDE page and keeps the one CSV inside it as `nsde_<yyyymmdd>.csv`. If the zip ever holds
+more or fewer than one CSV, that source is reported and skipped. This address was taken
+from FDA's page and has not yet been fetched by this code: the first real run checks it.
+
+ASP stays manual. The result has a `reminders` line when the next quarter's ASP files are
+probably posted but none are in `raw/`. To add them, follow runbook phase 2 in a snapshot
+of their own (`raw/<date>/`, then `register`, then `build`) between two weekly runs.
+
+## What one run does
+
+1. Refuses to start if a folder in `raw/` has no `manifest.json`, or an earlier snapshot
+   is downloaded but not built. It doesn't build out of order.
+2. Skips the run if the last snapshot is less than `--min-days` (6) days old. This makes a
+   retry later in the week harmless.
+3. Asks each source for its date and compares it with the last snapshot that downloaded
+   that address.
+4. Downloads what changed into `data/.weekly-staging/<date>/`, compares SHA-256, and moves
+   the changed files into `raw/<date>/` with a manifest. If nothing changed, there is no
+   snapshot and the status is `nothing-new`.
+5. Builds the snapshot with `--workers 1`, because it runs unattended and slow is fine.
+6. Compares the build with the last one. Any of these sends it to `needs-a-look`:
+   - a missing or unexpected column the last build didn't have;
+   - a gold table that lost more than 10% of its rows or went to zero;
+   - over 500 rejects for a reason the last build didn't have;
+   - a source that failed to download.
+7. Without `--publish`, it stops at `built-waiting-for-load`. Gate C in `runbook.md` then
+   loads it.
+8. With `--publish`, and only after a clean step 6, it runs `bq-sync` as a dry run. If that
+   shows any difference, it stops (gate B). Otherwise it runs `bq-load <date> --execute`,
+   then `bq-check <date>`.
+
+| Exit | Meaning |
+|---|---|
+| 0 | `nothing-new`, `too-soon`, `already-built`, `built-waiting-for-load` or `published` |
+| 1 | an error (the reason is in the log) |
+| 2 | `needs-a-look`: read `attention` in the result |
+
+Each run appends to `$DATA/logs/weekly-refresh.log` and writes the result to
+`$DATA/logs/weekly-refresh.last.json`. The run also shows in the shared `ce-run` log. It
+holds the heavy lock for the whole run, so it waits for any other build on lobster.
+
+## On lobster
+
+The cron runs from its own worktree, `/home/dhk/src/ce-ndc-cron`, detached at a commit you
+choose. A branch switch in another session can't change what runs at night. Its data is the
+one NDC data folder in `ce-ndc`.
+
+```bash
+git -C /home/dhk/src/computational-experiments fetch origin
+git -C /home/dhk/src/computational-experiments worktree add --detach /home/dhk/src/ce-ndc-cron origin/main
+cd /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk && uv sync --extra dev && uv run pytest -q
+DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data \
+  /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh --dry-run
+```
+
+The dry run downloads nothing. It lists each source as `new`, `changed`, `unchanged` or
+`no-date`. Drop `--dry-run` to download and build. Then load by runbook phases 4 and 5.
+
+To update the code the cron runs:
+`git -C /home/dhk/src/ce-ndc-cron fetch origin && git -C /home/dhk/src/ce-ndc-cron switch --detach origin/main`.
+
+Cron runs on lobster's clock, which is UTC. The main run is Tuesday 10:00, after RxNorm's
+first-Monday release and clear of the FCC download on Mondays. A Wednesday retry does
+nothing if Tuesday already made a snapshot.
+
+```
+0 10 * * 2 DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh >/dev/null 2>&1
+0 10 * * 3 DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh >/dev/null 2>&1
+```
+
+To have the cron also load BigQuery, add `--publish` to both lines. This replaces gate C
+for clean weeks: a week that needs a look still stops before BigQuery. Readers can see a
+mix of snapshots while a load runs (12 minutes on 2026-12-08).
