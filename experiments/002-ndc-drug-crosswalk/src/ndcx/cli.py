@@ -9,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import acquire, bigquery, pipeline, sample
+from . import acquire, bigquery, pipeline, sample, site
 from .bronze import LOG_FORMAT
 
 HERE = Path(__file__).resolve().parents[2]  # experiments/002-ndc-drug-crosswalk
@@ -86,6 +86,10 @@ def main(argv=None) -> None:
     rt_mode.add_argument("--execute", action="store_true")
     rt_mode.add_argument("--check", action="store_true")
 
+    se = sub.add_parser("site-export", help="write the static JSON for the public drug site (brief 003) from gold")
+    se.add_argument("--snapshot", type=date.fromisoformat, help="refuse unless gold holds this snapshot")
+    se.add_argument("--out", type=Path, help="output folder (default: <data>/site/<snapshot>)")
+
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
                         stream=sys.stderr)
@@ -143,6 +147,16 @@ def main(argv=None) -> None:
         sys.exit(1 if bigquery.public_check(args.data, args.snapshot_date, args.project) else 0)
     elif args.cmd == "retention":
         sys.exit(bigquery.retention(args.project, execute=args.execute, check=args.check))
+    elif args.cmd == "site-export":
+        out = args.out
+        if out is None:
+            snap = args.snapshot or site.snapshot_of(site._con(args.data / "gold"))
+            out = args.data / "site" / snap.isoformat()
+        try:
+            result = site.export_site(args.data, out, snapshot=args.snapshot)
+        except site.SiteExportError as e:
+            sys.exit(f"site-export: {e}")
+        print(json.dumps({"out": str(out), **result}, indent=2))
 
 
 if __name__ == "__main__":
