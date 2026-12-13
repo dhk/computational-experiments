@@ -31,7 +31,7 @@ Sources are in [`003-public-site/mockup/`](003-public-site/mockup/). They are De
 1. **Export at snapshot time.** BigQuery reads bill the reader's own project and need a sign-in, so the site should ship static files built from gold.
 2. **State view.** Exclude `is_national_total`. Sum across `utilization_type`. If any part is `suppressed`, the sum is partial: show it as a lower bound or as hidden, never as complete. The mockup does not draw the partial state; design it before building.
 3. **Change view.** Compute a change only when both quarters are complete.
-4. **Part B comparison.** Convert before comparing. Candidate: cost per billing unit = `nadac_per_unit × pkg_size × pkg_qty / bill_units_per_pkg`. This assumes `nadac_pricing_unit` matches the unit of `pkg_size`, which is **not verified**. Check it on real rows and drop rows that don't match. Where a HCPCS code covers several packages, state how they are combined.
+4. **Part B comparison.** Convert before comparing. Candidate: cost per billing unit = `nadac_per_unit × pkg_size × pkg_qty / bill_units_per_pkg`, with the last three from `bridge_ndc_hcpcs_current`. This assumes the NADAC unit (`fact_nadac_price.pricing_unit`) matches the unit of `pkg_size`, which is **not verified**. Check it on real rows and drop rows that don't match. Where a HCPCS code covers several packages, state how they are combined.
 5. **Joins multiply rows.** A package can have several RxNorm concepts and HCPCS codes; a product, several substances and classes.
 6. **History is short.** Versions start 2026-12-05; NADAC starts January 2025. Do not build time travel or lifecycle views yet.
 7. **Medicaid years.** The loader takes one year by default. Check which quarters are loaded before fixing the column count.
