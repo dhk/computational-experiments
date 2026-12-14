@@ -9,9 +9,9 @@ Changing a line here is allowed, but it is a scheduled change with a rebuild, no
 | What | Value | Status |
 |---|---|---|
 | BigQuery datasets | `computational-experiments.ndc` (gold), `ndc_silver`, `ndc_bronze` | Final: already loaded, not to be renamed |
-| Hugging Face repo | to be picked | Open: decided after BigQuery |
+| Hugging Face repo | `davehk/ndc-drug-crosswalk` (dataset, staged by `ndcx hf-stage`) | Picked by the owner on 2026-12-13; not created yet |
 | Web page address | to be picked | Open: decided with Hugging Face |
-| Public title | to be picked | Open: decided with Hugging Face |
+| Public title | proposed: "NDC drug crosswalk: FDA, RxNorm and CMS drug data by NDC" (`ndcx/release_text.py`) | Open: owner to confirm before the first upload |
 
 ## Where each layer goes
 
