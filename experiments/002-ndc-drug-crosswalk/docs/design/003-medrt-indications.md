@@ -32,7 +32,7 @@ Status: proposal, 2026-12-14. Nothing built, loaded or published. Asked by the o
 
 | Route | Use | Notes |
 |---|---|---|
-| NCI EVS release folder | **Pick** | Monthly files in MED-RT custom XML; MED-RT "is published ten times per calendar year", with combined Dec/Jan and Aug/Sep releases ([documentation](https://www.lhncbc.nlm.nih.gov/RxNav/assets/publications/MED-RT_Documentation.pdf); [HL7 page](https://terminology.hl7.org/en/ECS_MR-MEDRT.html) gives the folder as `https://evs.nci.nih.gov/ftp1/MED-RT/`) |
+| NCI EVS release folder | **Pick** | Monthly files in MED-RT custom XML; MED-RT "is published ten times per calendar year", with combined Dec/Jan and Aug/Sep releases ([documentation](https://www.lhncbc.nlm.nih.gov/RxNav/assets/publications/MED-RT_Documentation.pdf); [HL7 page](https://terminology.hl7.org/en/ECS_MR-MEDRT.html) gives the folder as `https://evs.nci.nih.gov/ftp1/MED-RT/`). The folder page is a JavaScript app, so fetch the fixed name `Core_MEDRT_XML.zip`, which holds the current release and is overwritten each month; the version is in the inner names `Core_MEDRT_YYYY.MM.DD_XML.xml`, and old releases are `Archive/Core_MEDRT_YYYY.MM.DD_XML.zip` ([documentation, table 1](https://evs.nci.nih.gov/ftp1/MED-RT/MED-RT%20Documentation.pdf); [UMLS source page](https://www.nlm.nih.gov/research/umls/sourcereleasedocs/current/MED-RT/sourcerepresentation.html)). |
 | RxClass API | No | Free, 20 requests a second, NLM attribution requested, caching advised; one call per drug and no versioned snapshot ([RxNav terms](https://lhncbc.nlm.nih.gov/RxNav/TermsofService.html)) |
 | UMLS | No | Needs a UMLS licence, against the licence-free decision in [001-ndc-public-dataset.md](001-ndc-public-dataset.md) |
 
@@ -58,3 +58,28 @@ Either ontology could join MeSH to ICD-10-CM through a shared disease, but cover
 - Credit line gains "VA MED-RT" and the MeSH version.
 
 Phase B needs the owner's yes after phase A's count.
+
+## 6. Phase A result (lobster, 2026-12-14)
+
+Run with `scripts/medrt_coverage.py` against MED-RT release 2026.11.02 (`Core_MEDRT_2026.11.02_XML.xml`, 45.6 MB) and RxNorm silver partition 2026-12-08. That is the newest RxNorm partition: the 2026-12-13 refresh found RxNorm unchanged and wrote none.
+
+| Measure | Count | Share |
+|---|---:|---:|
+| MED-RT `may_treat` links, RxNorm to MeSH | 15,429 | |
+| MED-RT `may_prevent` links, RxNorm to MeSH | 2,703 | |
+| Together: links / ingredients / MeSH conditions | 18,132 / 5,074 / 1,501 | |
+| Our current ingredients (IN, PIN, MIN) reached from an NDC | 5,101 | |
+| ...with a MED-RT link | 3,421 | 67% |
+| Current NDC packages with an RxCUI | 240,242 | |
+| ...reaching a MED-RT link | 230,474 | 96% |
+| Current NDC products (first 9 digits) with an RxCUI | 115,292 | |
+| ...reaching a MED-RT link | 110,030 | 95% |
+| MED-RT ingredients not in our RxNorm data | 1,432 | |
+
+What it means:
+
+- Where a package has an RxCUI, MED-RT covers it almost always (96%). The limit is upstream: only 240,242 of roughly 675,000 current packages have an RxCUI at all, so about a third of all current packages would carry a condition. Closing that gap is a separate question about the NDC-to-RxNorm bridge, not about MED-RT.
+- The 1,432 MED-RT ingredients missing from our data were not examined; they do not reduce coverage of our packages.
+- The release also holds `CI_with` (11,554), SNOMED CT links and class relations (`has_MoA`, `has_PE`, `has_TC`). The build keeps only `may_treat` and `may_prevent` from RxNorm to MeSH; SNOMED CT stays out under the licence-free rule.
+- The release's own text files were grepped for licence terms in step 2, but that output was not recorded; check it before phase B ships.
+
