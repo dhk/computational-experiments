@@ -298,17 +298,26 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
             join concept a on a.rxcui = r.x join concept b on b.rxcui = r.y
             where b.tty_rank < a.tty_rank and a.tty not in ({ingredients})
         ),
-        walk(ndc11, node, hops) as (
-            select distinct b.ndc11, b.rxcui, 0 from bridge_ndc_rxcui b where b.is_current
+        -- Walk from each distinct RxCUI, not each package: many packages share an RxCUI,
+        -- so this keeps the recursion small, and the packages are joined on afterwards.
+        walk(start, node, hops) as (
+            select distinct b.rxcui, b.rxcui, 0 from bridge_ndc_rxcui b where b.is_current
             union
-            select w.ndc11, e.dst, w.hops + 1 from walk w join edge e on e.src = w.node
+            select w.start, e.dst, w.hops + 1 from walk w join edge e on e.src = w.node
             where w.hops < {WALK_MAX_HOPS}
+        ),
+        reach as (
+            select w.start, w.node, min(w.hops) as hops
+            from walk w join concept c on c.rxcui = w.node and c.tty in ({ingredients})
+            group by w.start, w.node
         )
         , rel_snapshot as (select max(snapshot_date) as d from s_rxnorm_relationship)
-        select w.ndc11, w.node as ingredient_rxcui, c.tty as ingredient_tty, c.name as ingredient_name,
-               min(w.hops) as hops, any_value(r.d) as rxnorm_relationship_snapshot
-        from walk w join concept c on c.rxcui = w.node and c.tty in ({ingredients}), rel_snapshot r
-        group by w.ndc11, w.node, c.tty, c.name order by w.ndc11, ingredient_rxcui""")
+        select b.ndc11, r.node as ingredient_rxcui, c.tty as ingredient_tty, c.name as ingredient_name,
+               min(r.hops) as hops, any_value(rs.d) as rxnorm_relationship_snapshot
+        from bridge_ndc_rxcui b join reach r on r.start = b.rxcui
+             join concept c on c.rxcui = r.node, rel_snapshot rs
+        where b.is_current
+        group by b.ndc11, r.node, c.tty, c.name order by b.ndc11, ingredient_rxcui""")
 
     materialise("ndc_wide", """
         with pkg as (select * from dim_package where is_current),
