@@ -44,7 +44,8 @@ INGREDIENT_TTYS = ("IN", "PIN", "MIN")
 WALK_RELAS = ("has_ingredient", "ingredient_of", "has_ingredients", "ingredients_of", "has_precise_ingredient",
               "precise_ingredient_of", "tradename_of", "has_tradename", "consists_of", "constitutes",
               "contains", "contained_in", "has_part", "part_of")
-WALK_MAX_HOPS = 4
+# Each hop goes to a strictly lower rank, so no walk is longer than the number of ranks (6).
+WALK_MAX_HOPS = 6
 
 # Empty stand-ins, so gold builds before every source has been seen once.
 _EMPTY = {
@@ -286,36 +287,38 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
     rank = " ".join(f"when '{t}' then {r}" for t, r in TTY_RANK.items())
     relas = ", ".join(f"'{r}'" for r in WALK_RELAS)
     ingredients = ", ".join(f"'{t}'" for t in INGREDIENT_TTYS)
+    # The walk runs as a loop of plain joins, one hop at a time. A recursive CTE gave the
+    # same rows on made-up data but spilled more than 37 GB of temp files on real RxNorm
+    # (82k concepts, 63k edges, under 43k rows per hop), so DuckDB's plan for it was the problem.
+    con.sql(f"""create temp table walk_concept as
+        select rxcui, tty, name, case tty {rank} end as tty_rank from dim_rxnorm_concept where is_current""")
+    con.sql(f"""create temp table walk_edge as
+        select distinct a.rxcui as src, b.rxcui as dst
+        from (select rxcui1 as x, rxcui2 as y from s_rxnorm_relationship where rela in ({relas})
+              union select rxcui2, rxcui1 from s_rxnorm_relationship where rela in ({relas})) r
+        join walk_concept a on a.rxcui = r.x join walk_concept b on b.rxcui = r.y
+        where b.tty_rank < a.tty_rank and a.tty not in ({ingredients})""")
+    # Walk from each distinct RxCUI, not each package: many packages share an RxCUI.
+    con.sql("""create temp table walk_frontier as
+        select distinct rxcui as start, rxcui as node from bridge_ndc_rxcui where is_current""")
+    con.sql("create temp table walk_seen as select start, node, 0 as hops from walk_frontier")
+    for hop in range(1, WALK_MAX_HOPS + 1):
+        con.sql("""create or replace temp table walk_frontier as
+            select distinct f.start, e.dst as node from walk_frontier f join walk_edge e on e.src = f.node""")
+        if not con.sql("select count(*) from walk_frontier").fetchone()[0]:
+            break
+        con.sql(f"insert into walk_seen select start, node, {hop} from walk_frontier")
     materialise("bridge_ndc_ingredient", f"""
-        with recursive concept as (
-            select rxcui, tty, name, case tty {rank} end as tty_rank
-            from dim_rxnorm_concept where is_current
-        ),
-        edge as (
-            select distinct a.rxcui as src, b.rxcui as dst
-            from (select rxcui1 as x, rxcui2 as y from s_rxnorm_relationship where rela in ({relas})
-                  union select rxcui2, rxcui1 from s_rxnorm_relationship where rela in ({relas})) r
-            join concept a on a.rxcui = r.x join concept b on b.rxcui = r.y
-            where b.tty_rank < a.tty_rank and a.tty not in ({ingredients})
-        ),
-        -- Walk from each distinct RxCUI, not each package: many packages share an RxCUI,
-        -- so this keeps the recursion small, and the packages are joined on afterwards.
-        walk(start, node, hops) as (
-            select distinct b.rxcui, b.rxcui, 0 from bridge_ndc_rxcui b where b.is_current
-            union
-            select w.start, e.dst, w.hops + 1 from walk w join edge e on e.src = w.node
-            where w.hops < {WALK_MAX_HOPS}
-        ),
-        reach as (
+        with reach as (
             select w.start, w.node, min(w.hops) as hops
-            from walk w join concept c on c.rxcui = w.node and c.tty in ({ingredients})
+            from walk_seen w join walk_concept c on c.rxcui = w.node and c.tty in ({ingredients})
             group by w.start, w.node
-        )
-        , rel_snapshot as (select max(snapshot_date) as d from s_rxnorm_relationship)
+        ),
+        rel_snapshot as (select max(snapshot_date) as d from s_rxnorm_relationship)
         select b.ndc11, r.node as ingredient_rxcui, c.tty as ingredient_tty, c.name as ingredient_name,
                min(r.hops) as hops, any_value(rs.d) as rxnorm_relationship_snapshot
         from bridge_ndc_rxcui b join reach r on r.start = b.rxcui
-             join concept c on c.rxcui = r.node, rel_snapshot rs
+             join walk_concept c on c.rxcui = r.node, rel_snapshot rs
         where b.is_current
         group by b.ndc11, r.node, c.tty, c.name order by b.ndc11, ingredient_rxcui""")
 
