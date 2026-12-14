@@ -2,7 +2,8 @@
 
 Dimensions carry SCD2 validity from the silver histories; bridges link
 products and packages to substances, classes, RxNorm concepts and HCPCS codes
-with their own validity; facts are per package per snapshot, per change, per
+with their own validity, RxNorm ingredients to MeSH conditions (VA MED-RT), and
+packages to their RxNorm ingredients (current state only); facts are per package per snapshot, per change, per
 price and per state-quarter of Medicaid use. ``ndc_wide`` flattens the current
 state for dashboard tools that do not join well.
 
@@ -30,7 +31,20 @@ GOLD_TABLES = (
     "bridge_product_substance", "bridge_product_pharm_class", "bridge_ndc_rxcui", "bridge_ndc_hcpcs",
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
+    "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient",
 )
+
+# RxNorm term types ranked from pack down to ingredient. bridge_ndc_ingredient walks RxNorm
+# relationships only towards a lower rank, so a path can never climb from a component to another
+# drug that shares it and on to that drug's other ingredients. Relationships are taken in either
+# direction because the rank, not RxNorm's direction convention, decides which way is down.
+TTY_RANK = {"BPCK": 6, "GPCK": 6, "SBD": 5, "SCD": 4, "SBDG": 4, "SBDF": 4, "SBDC": 3,
+            "SCDG": 2, "SCDF": 2, "SCDC": 2, "MIN": 1, "PIN": 1, "IN": 0}
+INGREDIENT_TTYS = ("IN", "PIN", "MIN")
+WALK_RELAS = ("has_ingredient", "ingredient_of", "has_ingredients", "ingredients_of", "has_precise_ingredient",
+              "precise_ingredient_of", "tradename_of", "has_tradename", "consists_of", "constitutes",
+              "contains", "contained_in", "has_part", "part_of")
+WALK_MAX_HOPS = 4
 
 # Empty stand-ins, so gold builds before every source has been seen once.
 _EMPTY = {
@@ -50,6 +64,13 @@ _EMPTY = {
     "rxnorm_concept": "select null::varchar as rxcui, null::varchar as tty, null::varchar as name, "
                       "null::date as snapshot_date where false",
 }
+_EMPTY_RELATIONSHIP = ("select null::varchar as rxcui1, null::varchar as rela, null::varchar as rxcui2, "
+                       "null::date as snapshot_date where false")
+
+
+def _latest(silver_root: Path, table: str) -> Path | None:
+    files = sorted((silver_root / table).glob("*/data.parquet")) if (silver_root / table).exists() else []
+    return files[-1] if files else None
 
 
 def _history_sql(name: str) -> str:
@@ -79,6 +100,9 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         else:
             con.sql(f"create view s_{table} as select null::varchar as ndc11, null::date as snapshot_date where false")
 
+    rel = _latest(silver_root, "rxnorm_relationship")  # RxNorm is skipped in weeks it did not change
+    con.sql("create view s_rxnorm_relationship as "
+            + (f"select * from read_parquet('{rel}')" if rel else _EMPTY_RELATIONSHIP))
     con.sql("create temp table first_snapshot as select min(snapshot_date) as d from s_package_status")
 
     tables = {
@@ -126,6 +150,14 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
             select ndc11, hcpcs_code, effective_quarter, hcpcs_dosage, pkg_size, pkg_qty, bill_units,
                    bill_units_per_pkg, valid_from, valid_to, is_current
             from h_ndc_hcpcs order by ndc11, hcpcs_code, valid_from""",
+        "dim_condition": """
+            select mesh_id, arg_max(condition_name, valid_from) as condition_name,
+                   bool_or(is_current) as has_current_link
+            from h_medrt_indication group by mesh_id order by mesh_id""",
+        "bridge_ingredient_condition": """
+            select rxcui, ingredient_name, relation, mesh_id, condition_name, medrt_version,
+                   valid_from, valid_to, is_current
+            from h_medrt_indication order by rxcui, relation, mesh_id, valid_from""",
         "fact_nadac_price": """
             select ndc11, effective_date, nadac_per_unit, pricing_unit, pharmacy_type_indicator, otc,
                    explanation_code, classification_for_rate_setting, as_of_date, ndc_description
@@ -250,6 +282,33 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         union all select * from renames
         union all select * from membership
         order by change_date, change_type, ndc11, ndc_product11, labeler_code""")
+
+    rank = " ".join(f"when '{t}' then {r}" for t, r in TTY_RANK.items())
+    relas = ", ".join(f"'{r}'" for r in WALK_RELAS)
+    ingredients = ", ".join(f"'{t}'" for t in INGREDIENT_TTYS)
+    materialise("bridge_ndc_ingredient", f"""
+        with recursive concept as (
+            select rxcui, tty, name, case tty {rank} end as tty_rank
+            from dim_rxnorm_concept where is_current
+        ),
+        edge as (
+            select distinct a.rxcui as src, b.rxcui as dst
+            from (select rxcui1 as x, rxcui2 as y from s_rxnorm_relationship where rela in ({relas})
+                  union select rxcui2, rxcui1 from s_rxnorm_relationship where rela in ({relas})) r
+            join concept a on a.rxcui = r.x join concept b on b.rxcui = r.y
+            where b.tty_rank < a.tty_rank and a.tty not in ({ingredients})
+        ),
+        walk(ndc11, node, hops) as (
+            select distinct b.ndc11, b.rxcui, 0 from bridge_ndc_rxcui b where b.is_current
+            union
+            select w.ndc11, e.dst, w.hops + 1 from walk w join edge e on e.src = w.node
+            where w.hops < {WALK_MAX_HOPS}
+        )
+        , rel_snapshot as (select max(snapshot_date) as d from s_rxnorm_relationship)
+        select w.ndc11, w.node as ingredient_rxcui, c.tty as ingredient_tty, c.name as ingredient_name,
+               min(w.hops) as hops, any_value(r.d) as rxnorm_relationship_snapshot
+        from walk w join concept c on c.rxcui = w.node and c.tty in ({ingredients}), rel_snapshot r
+        group by w.ndc11, w.node, c.tty, c.name order by w.ndc11, ingredient_rxcui""")
 
     materialise("ndc_wide", """
         with pkg as (select * from dim_package where is_current),

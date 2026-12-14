@@ -265,6 +265,26 @@ PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "As delivered, every field as text: fda_nsde, per snapshot.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.medrt_association` (
+  `namespace` STRING OPTIONS (description = "As delivered, text. Namespace of the association type, MEDRT for MED-RT's own (association/namespace)."),
+  `name` STRING OPTIONS (description = "As delivered, text. Association type, for example may_treat, may_prevent, CI_with or has_MoA (association/name)."),
+  `from_namespace` STRING OPTIONS (description = "As delivered, text. Terminology of the starting concept, for example RxNorm or MEDRT (from_namespace)."),
+  `from_name` STRING OPTIONS (description = "As delivered, text. Name of the starting concept (from_name)."),
+  `from_code` STRING OPTIONS (description = "As delivered, text. Code of the starting concept in its terminology, an RxCUI for RxNorm (from_code)."),
+  `to_namespace` STRING OPTIONS (description = "As delivered, text. Terminology of the target concept, for example MeSH or SNOMED CT (to_namespace)."),
+  `to_name` STRING OPTIONS (description = "As delivered, text. Name of the target concept (to_name)."),
+  `to_code` STRING OPTIONS (description = "As delivered, text. Code of the target concept in its terminology, a MeSH descriptor ID for MeSH (to_code)."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
+  `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
+  `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),
+  `_source_sha256` STRING OPTIONS (description = "SHA-256 of the source file as downloaded, to tie the row to an exact file."),
+  `_line_number` INT64 OPTIONS (description = "Position of the association element in the XML file, counting from 1."),
+  `_source_field_count` INT64 OPTIONS (description = "Number of child elements the association element had."),
+  `_extra_fields` STRING OPTIONS (description = "Fields beyond the expected columns, or under headers the pipeline did not expect, as JSON; null when none.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "As delivered, every field as text: medrt_association, per snapshot.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.rxnorm_rxnconso` (
   `rxcui` STRING OPTIONS (description = "As delivered, text. RxNorm concept unique identifier (RXCUI)."),
   `lat` STRING OPTIONS (description = "As delivered, text. Language of the string; ENG for RxNorm (LAT)."),

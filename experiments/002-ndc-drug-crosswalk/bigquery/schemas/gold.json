@@ -1,4 +1,63 @@
 {
+  "bridge_ingredient_condition": {
+    "description": "RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), SCD Type 2 validity. Reference links, not FDA-approved indications.",
+    "fields": [
+      {
+        "name": "rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."
+      },
+      {
+        "name": "ingredient_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ingredient name as MED-RT gives it for the RxCUI."
+      },
+      {
+        "name": "relation",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT association: may_treat or may_prevent."
+      },
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+      },
+      {
+        "name": "condition_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Condition name as MED-RT gives it for the MeSH ID."
+      },
+      {
+        "name": "medrt_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT release the link was read from, YYYY.MM.DD, from the file name."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
   "bridge_ndc_hcpcs": {
     "description": "Package to HCPCS code with billing units, SCD Type 2 validity.",
     "fields": [
@@ -67,6 +126,47 @@
         "type": "BOOLEAN",
         "mode": "NULLABLE",
         "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "bridge_ndc_ingredient": {
+    "description": "Current package to its RxNorm ingredients (IN, PIN, MIN), walked down RxNorm's ingredient relationships from the package's current RxCUIs.",
+    "fields": [
+      {
+        "name": "ndc11",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."
+      },
+      {
+        "name": "ingredient_rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm ingredient concept (IN, PIN or MIN) reached from the package."
+      },
+      {
+        "name": "ingredient_tty",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Term type of the ingredient: IN, PIN or MIN."
+      },
+      {
+        "name": "ingredient_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ingredient name as MED-RT gives it for the RxCUI."
+      },
+      {
+        "name": "hops",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RxNorm relationships walked from the package's mapped concept to the ingredient; 0 when it is one."
+      },
+      {
+        "name": "rxnorm_relationship_snapshot",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date of the RxNorm relationship file the walk used."
       }
     ]
   },
@@ -208,6 +308,29 @@
         "type": "BOOLEAN",
         "mode": "NULLABLE",
         "description": "true for the version in effect at the latest snapshot."
+      }
+    ]
+  },
+  "dim_condition": {
+    "description": "MeSH conditions that VA MED-RT links to at least one RxNorm ingredient.",
+    "fields": [
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+      },
+      {
+        "name": "condition_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Condition name as MED-RT gives it for the MeSH ID."
+      },
+      {
+        "name": "has_current_link",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when at least one current MED-RT link points to the condition."
       }
     ]
   },

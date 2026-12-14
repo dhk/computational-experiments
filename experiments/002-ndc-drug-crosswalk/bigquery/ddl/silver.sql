@@ -115,6 +115,36 @@ PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "CMS Medicaid Drug Rebate Program product file, latest quarter per ndc11.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication` (
+  `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
+  `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
+  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
+  `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
+  `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+CLUSTER BY rxcui
+OPTIONS (description = "VA MED-RT may_treat and may_prevent links from an RxNorm ingredient to a MeSH condition (reference links, not FDA-approved indications).");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication_history` (
+  `medrt_indication_sk` STRING OPTIONS (description = "Surrogate key for this version of the ingredient to condition link."),
+  `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
+  `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
+  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
+  `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
+  `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
+  `attr_hash` STRING OPTIONS (description = "Hash of the tracked attributes; a change opens a new version."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `history_source` STRING OPTIONS (description = "How the version was found: observed means seen in a snapshot.")
+)
+CLUSTER BY rxcui
+OPTIONS (description = "SCD Type 2 history: medrt_indication. valid_from/valid_to are observation dates.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.nadac` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),
   `ndc_zero_padded` BOOL OPTIONS (description = "true when the delivered NDC lost leading zeros and was padded back to 11 digits."),

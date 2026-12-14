@@ -24,7 +24,8 @@ TITLE = "NDC drug crosswalk: FDA, RxNorm and CMS drug data by NDC"
 SUMMARY = (
     "Every U.S. drug package and product known to FDA's NDC Directory and NSDE, joined by National Drug "
     "Code to RxNorm concepts (NLM), Medicaid acquisition costs (NADAC), Medicare Part B payment limits and "
-    "HCPCS codes (ASP), Medicaid rebate status and Medicaid State Drug Utilization Data (CMS). A star schema "
+    "HCPCS codes (ASP), Medicaid rebate status and Medicaid State Drug Utilization Data (CMS), and the "
+    "conditions VA MED-RT says each ingredient may treat or prevent. A star schema "
     "with Type 2 history, rebuilt from the government files each week; ndc_wide gives one flat current row "
     "per package."
 )
@@ -51,6 +52,9 @@ RULES = (
     "code says nothing about how a drug is billed.",
     "An NDC listing does not mean FDA approval, and presence in a CMS file does not mean Medicare or Medicaid "
     "coverage. Nothing here is for clinical or dosing decisions.",
+    "bridge_ingredient_condition holds VA MED-RT reference links: say an ingredient 'may treat' or 'may "
+    "prevent' a condition (VA MED-RT), never that a drug is approved or indicated for it. Contraindications "
+    "are not published. To reach a package, join bridge_ndc_ingredient on ingredient_rxcui = rxcui.",
     "Pin the release tag when reading the files, so a result can be reproduced.",
 )
 
@@ -139,6 +143,28 @@ TABLES: dict[str, dict] = {
         "joins": ("ndc11 to dim_package or ndc_wide; hcpcs_code to dim_hcpcs and fact_asp_payment_limit.",),
         "notes": ("Only Part B drugs in CMS's ASP crosswalk appear.",),
     },
+    "dim_condition": {
+        "grain": "One row per MeSH condition that MED-RT links to an ingredient.",
+        "primary_key": ("mesh_id",),
+        "joins": ("mesh_id to bridge_ingredient_condition.",),
+        "notes": ("condition_name is MED-RT's latest name for the MeSH ID; has_current_link is false once every "
+                  "link to it has closed.",),
+    },
+    "bridge_ingredient_condition": {
+        "grain": "One row per RxNorm ingredient, MED-RT relation, MeSH condition and version.",
+        "primary_key": ("rxcui", "relation", "mesh_id", "valid_from"),
+        "joins": ("rxcui to bridge_ndc_ingredient.ingredient_rxcui or dim_rxnorm_concept; mesh_id to "
+                  "dim_condition.",),
+        "notes": ("relation is may_treat or may_prevent. These are VA reference links, not FDA-approved "
+                  "indications.",),
+    },
+    "bridge_ndc_ingredient": {
+        "grain": "One row per current package and RxNorm ingredient (IN, PIN or MIN).",
+        "primary_key": ("ndc11", "ingredient_rxcui"),
+        "joins": ("ndc11 to dim_package or ndc_wide; ingredient_rxcui to bridge_ingredient_condition.rxcui.",),
+        "notes": ("Built from the current bridge_ndc_rxcui by walking RxNorm's ingredient relationships "
+                  "downwards only; packages without an RxCUI have no rows.",),
+    },
     "fact_package_snapshot": {
         "grain": "One row per package NDC per weekly snapshot.",
         "primary_key": ("snapshot_date", "ndc11"),
@@ -187,7 +213,8 @@ SECTIONS = (
         "- **NLM RxNorm, Current Prescribable Content:** concepts and the NDC to RxCUI mapping.\n"
         "- **CMS NADAC:** weekly national average drug acquisition cost per unit.\n"
         "- **CMS ASP pricing files:** Medicare Part B payment limits and the NDC to HCPCS crosswalk.\n"
-        "- **CMS Medicaid Drug Rebate Program product file** and **State Drug Utilization Data.**")),
+        "- **CMS Medicaid Drug Rebate Program product file** and **State Drug Utilization Data.**\n"
+        "- **VA MED-RT:** may_treat and may_prevent links from RxNorm ingredients to MeSH conditions.")),
     ("withheld", "What is withheld", (
         "- **CPT codes** (AMA licence) never reach silver or gold. The stager refuses a file that holds a "
         "CPT-shaped code.\n"
@@ -199,7 +226,9 @@ SECTIONS = (
         "reconstructed.\n"
         "- NADAC covers retail community pharmacy drugs; ASP covers Part B drugs; SDUD covers Medicaid only. A "
         "package missing from one of them is out of that program's scope, not necessarily unpriced or unused.\n"
-        "- RxNorm and HCPCS mappings are as the sources publish them; this pipeline adds none.")),
+        "- RxNorm and HCPCS mappings are as the sources publish them; this pipeline adds none.\n"
+        "- Package to ingredient rows are derived by walking RxNorm's own relationships; MED-RT conditions "
+        "are reference links, not FDA-approved indications, and contraindications are not published.")),
 )
 
 # Worked questions: run on the staged files when staging, results published with the engine and release.

@@ -490,6 +490,130 @@
       }
     ]
   },
+  "medrt_indication": {
+    "description": "VA MED-RT may_treat and may_prevent links from an RxNorm ingredient to a MeSH condition (reference links, not FDA-approved indications).",
+    "fields": [
+      {
+        "name": "rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."
+      },
+      {
+        "name": "relation",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT association: may_treat or may_prevent."
+      },
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+      },
+      {
+        "name": "condition_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Condition name as MED-RT gives it for the MeSH ID."
+      },
+      {
+        "name": "ingredient_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ingredient name as MED-RT gives it for the RxCUI."
+      },
+      {
+        "name": "medrt_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT release the link was read from, YYYY.MM.DD, from the file name."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
+  "medrt_indication_history": {
+    "description": "SCD Type 2 history: medrt_indication. valid_from/valid_to are observation dates.",
+    "fields": [
+      {
+        "name": "medrt_indication_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key for this version of the ingredient to condition link."
+      },
+      {
+        "name": "rxcui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."
+      },
+      {
+        "name": "relation",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT association: may_treat or may_prevent."
+      },
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+      },
+      {
+        "name": "condition_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Condition name as MED-RT gives it for the MeSH ID."
+      },
+      {
+        "name": "ingredient_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ingredient name as MED-RT gives it for the RxCUI."
+      },
+      {
+        "name": "medrt_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT release the link was read from, YYYY.MM.DD, from the file name."
+      },
+      {
+        "name": "attr_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the tracked attributes; a change opens a new version."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
   "nadac": {
     "description": "CMS National Average Drug Acquisition Cost rows as delivered in the snapshot, typed.",
     "fields": [

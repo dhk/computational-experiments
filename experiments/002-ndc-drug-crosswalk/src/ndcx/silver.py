@@ -88,7 +88,14 @@ HISTORIES = {
     "hcpcs": (scd2.SCD2Spec(
         "hcpcs", ("hcpcs_code",), tracked=("short_description", "hcpcs_code_dosage"),
         carried=("effective_quarter",)), "asp_payment_limit", "cms_asp_payment_limit"),
+    "medrt_indication": (scd2.SCD2Spec(
+        "medrt_indication", ("rxcui", "relation", "mesh_id"), tracked=("condition_name", "ingredient_name"),
+        carried=("medrt_version",)), "medrt_indication", "medrt_association"),
 }
+
+# MED-RT relations published: an ingredient's reference indications. CI_with (contraindications),
+# may_diagnose and the class relations stay in bronze (docs/design/003-medrt-indications.md).
+MEDRT_RELATIONS = ("may_treat", "may_prevent")
 
 
 def history_path(silver_root: Path, name: str) -> Path:
@@ -481,6 +488,43 @@ class Silver:
                 order by 1, 2, 3
             """)
 
+    # -- VA MED-RT ----------------------------------------------------------------
+    def medrt(self) -> None:
+        """Ingredient to condition links: MED-RT may_treat and may_prevent, RxNorm RxCUI to MeSH ID.
+
+        The release version comes from the XML file's name (Core_MEDRT_YYYY.MM.DD_XML.xml).
+        A key repeated in the file (same RxCUI, relation and MeSH ID, for example with a
+        different qualifier) is kept once and counted in the report.
+        """
+        if not self.bronze("medrt_association"):
+            return
+        rels = ", ".join(f"'{r}'" for r in MEDRT_RELATIONS)
+        self.con.sql(f"""
+            create or replace temp view medrt_typed as
+            select *, pstr(from_code) as rxcui, pstr(name) as relation, upper(pstr(to_code)) as mesh_id,
+                   nullif(regexp_extract(_source_member, '([0-9]{{4}}\\.[0-9]{{2}}\\.[0-9]{{2}})', 1), '')
+                       as medrt_version,
+                   case when not regexp_full_match(coalesce(pstr(from_code), ''), '[0-9]+') then 'rxcui_not_numeric'
+                        when not regexp_full_match(coalesce(upper(pstr(to_code)), ''), '[CD][0-9]{{6,9}}')
+                            then 'mesh_id_malformed' end as medrt_reason
+            from medrt_association
+            where pstr(name) in ({rels}) and lower(pstr(from_namespace)) = 'rxnorm'
+              and lower(pstr(to_namespace)) = 'mesh'
+        """)
+        for reason, field in (("rxcui_not_numeric", "from_code"), ("mesh_id_malformed", "to_code")):
+            self.reject("medrt_association", field, field, "medrt_reason", f"medrt_reason = '{reason}'",
+                        "medrt_typed")
+        t = self.write("medrt_indication", f"""
+            select rxcui, relation, mesh_id, pstr(to_name) as condition_name, pstr(from_name) as ingredient_name,
+                   medrt_version, date '{self.snap.isoformat()}' as snapshot_date
+            from medrt_typed where medrt_reason is null
+            qualify row_number() over (partition by rxcui, relation, mesh_id order by _line_number) = 1
+            order by rxcui, relation, mesh_id
+        """)
+        valid = self.con.sql("select count(*) from medrt_typed where medrt_reason is null").fetchone()[0]
+        self.report["medrt"] = {"links": t.num_rows, "duplicates_collapsed": valid - t.num_rows,
+                                "versions": sorted({v for v in t.column("medrt_version").to_pylist() if v})}
+
     # -- CMS -------------------------------------------------------------------
     def nadac(self) -> None:
         if not self.bronze("cms_nadac"):
@@ -675,7 +719,7 @@ class Silver:
 
 def build_silver(bronze_root: Path, silver_root: Path, snapshot_date: date, present: dict[str, bool]) -> dict:
     s = Silver(bronze_root, silver_root, snapshot_date, present)
-    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.nadac, s.asp, s.mdrp, s.sdud,
+    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.medrt, s.nadac, s.asp, s.mdrp, s.sdud,
                  s.write_rejects, s.merge_histories):
         t0 = time.monotonic()
         log.info("silver %s: starting", step.__name__)
