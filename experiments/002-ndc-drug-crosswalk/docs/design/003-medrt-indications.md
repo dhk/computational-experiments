@@ -81,5 +81,5 @@ What it means:
 - Where a package has an RxCUI, MED-RT covers it almost always (96%). The limit is upstream: only 240,242 of roughly 675,000 current packages have an RxCUI at all, so about a third of all current packages would carry a condition. Closing that gap is a separate question about the NDC-to-RxNorm bridge, not about MED-RT.
 - The 1,432 MED-RT ingredients missing from our data were not examined; they do not reduce coverage of our packages.
 - The release also holds `CI_with` (11,554), SNOMED CT links and class relations (`has_MoA`, `has_PE`, `has_TC`). The build keeps only `may_treat` and `may_prevent` from RxNorm to MeSH; SNOMED CT stays out under the licence-free rule.
-- The release's own text files were grepped for licence terms in step 2, but that output was not recorded; check it before phase B ships.
+- The release's own text files hold no licence terms: a case-insensitive search of every `.txt` file in the unzipped release for licen, copyright, terms of use and restrict found nothing (lobster, 2026-12-14). The XML and the bundled documentation PDF were not searched; section 1's sources still govern.
 
