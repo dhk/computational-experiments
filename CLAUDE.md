@@ -29,6 +29,7 @@ project with its own CLI, tests and CI workflow.
 | 001 build | `/home/dhk/src/computational-experiments` | `/home/dhk/src/computational-experiments/experiments/001-spatial-density/data` |
 | 001 publish | `/home/dhk/src/ce-publish` | same as 001 build |
 | 002 | `/home/dhk/src/ce-ndc` | `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data` |
+| 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
 | 005 | `/home/dhk/src/ce-mcp` (proposed) | synthetic fixtures only |
 

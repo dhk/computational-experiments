@@ -25,6 +25,10 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - Heavy (use `../../scripts/ce-run --heavy`): `build`, `rebuild`. `build --workers 1`
   parses one source at a time when memory is tight.
 - SDUD is the large source. Load one recent year and check its size before history.
+- Weekly: `scripts/weekly-refresh.sh` (cron, from `/home/dhk/src/ce-ndc-cron`) downloads only the
+  sources that changed, builds and checks the snapshot, and stops before BigQuery unless
+  `--publish`. NSDE now downloads from FDA's fixed zip; ASP stays by hand. See
+  `docs/weekly-refresh.md`.
 
 ## BigQuery
 
