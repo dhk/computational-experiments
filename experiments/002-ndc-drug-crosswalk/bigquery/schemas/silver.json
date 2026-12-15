@@ -509,7 +509,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
       },
       {
         "name": "condition_name",
@@ -562,7 +562,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
       },
       {
         "name": "condition_name",

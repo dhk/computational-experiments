@@ -273,7 +273,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.medrt_associati
   `from_code` STRING OPTIONS (description = "As delivered, text. Code of the starting concept in its terminology, an RxCUI for RxNorm (from_code)."),
   `to_namespace` STRING OPTIONS (description = "As delivered, text. Terminology of the target concept, for example MeSH or SNOMED CT (to_namespace)."),
   `to_name` STRING OPTIONS (description = "As delivered, text. Name of the target concept (to_name)."),
-  `to_code` STRING OPTIONS (description = "As delivered, text. Code of the target concept in its terminology, a MeSH descriptor ID for MeSH (to_code)."),
+  `to_code` STRING OPTIONS (description = "As delivered, text. Code of the target concept in its terminology; for MeSH, a MeSH concept ID such as M0027589 (to_code)."),
   `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
   `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
   `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),

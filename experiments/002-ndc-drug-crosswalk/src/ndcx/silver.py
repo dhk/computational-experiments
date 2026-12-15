@@ -505,7 +505,10 @@ class Silver:
                    nullif(regexp_extract(_source_member, '([0-9]{{4}}\\.[0-9]{{2}}\\.[0-9]{{2}})', 1), '')
                        as medrt_version,
                    case when not regexp_full_match(coalesce(pstr(from_code), ''), '[0-9]+') then 'rxcui_not_numeric'
-                        when not regexp_full_match(coalesce(upper(pstr(to_code)), ''), '[CD][0-9]{{6,9}}')
+                        -- MED-RT gives MeSH concept IDs (M + 7 digits, for example M0027589);
+                        -- descriptor (D...) and supplementary (C...) IDs are accepted too.
+                        when not regexp_full_match(coalesce(upper(pstr(to_code)), ''),
+                                                   'M[0-9]{{7}}|[CD][0-9]{{6}}([0-9]{{3}})?')
                             then 'mesh_id_malformed' end as medrt_reason
             from medrt_association
             where pstr(name) in ({rels}) and lower(pstr(from_namespace)) = 'rxnorm'

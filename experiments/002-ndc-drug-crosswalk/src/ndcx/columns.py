@@ -96,7 +96,7 @@ BRONZE = {
     "from_code": "Code of the starting concept in its terminology, an RxCUI for RxNorm (from_code).",
     "to_namespace": "Terminology of the target concept, for example MeSH or SNOMED CT (to_namespace).",
     "to_name": "Name of the target concept (to_name).",
-    "to_code": "Code of the target concept in its terminology, a MeSH descriptor ID for MeSH (to_code).",
+    "to_code": "Code of the target concept in its terminology; for MeSH, a MeSH concept ID such as M0027589 (to_code).",
     "rui": "Relationship unique identifier (RUI).",
     "srui": "Relationship identifier in the contributing source (SRUI).",
     "sl": "Source of the relationship label (SL).",
@@ -316,7 +316,7 @@ COLUMNS = {
     "hcpcs_codes": "Current HCPCS Level II codes mapped to the package, separated by '; '.",
     # VA MED-RT ingredient to condition links
     "relation": "MED-RT association: may_treat or may_prevent.",
-    "mesh_id": "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition.",
+    "mesh_id": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID.",
     "condition_name": "Condition name as MED-RT gives it for the MeSH ID.",
     "ingredient_name": "Ingredient name as MED-RT gives it for the RxCUI.",
     "medrt_version": "MED-RT release the link was read from, YYYY.MM.DD, from the file name.",

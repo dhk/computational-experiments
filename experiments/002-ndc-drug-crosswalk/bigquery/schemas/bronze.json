@@ -1358,7 +1358,7 @@
         "name": "to_code",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "As delivered, text. Code of the target concept in its terminology, a MeSH descriptor ID for MeSH (to_code)."
+        "description": "As delivered, text. Code of the target concept in its terminology; for MeSH, a MeSH concept ID such as M0027589 (to_code)."
       },
       {
         "name": "snapshot_date",

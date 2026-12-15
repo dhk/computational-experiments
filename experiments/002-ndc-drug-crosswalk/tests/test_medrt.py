@@ -12,7 +12,7 @@ def test_bronze_keeps_every_association_with_nested_children_as_extras(q):
     assert {r[0] for r in rows} == {"may_treat", "may_prevent", "CI_with", "has_MoA"}
     assert [r[4] for r in rows] == list(range(1, 10))
     repeat = rows[2]
-    assert repeat[:3] == ("may_treat", "900020", "D010146") and repeat[5] == 9
+    assert repeat[:3] == ("may_treat", "900020", "M0900002") and repeat[5] == 9
     assert json.loads(repeat[3]) == {"qualifier": [{"namespace": "MEDRT", "name": "source", "value": "made-up"}]}
     assert all(r[3] is None for r in rows if r is not repeat)
 
@@ -21,10 +21,10 @@ def test_silver_keeps_only_rxnorm_to_mesh_treat_and_prevent(q):
     rows = q(f"select rxcui, relation, mesh_id, condition_name, ingredient_name, medrt_version "
              f"from '$root/silver/medrt_indication/{S1}/data.parquet' order by all")
     assert rows == [
-        ("900010", "may_treat", "D006973", "Hypertension", "Examplol", "2026.11.02"),
-        ("900020", "may_treat", "D010146", "Pain", "Alphamade", "2026.11.02"),
-        ("900021", "may_prevent", "D020521", "Stroke", "Betamade", "2026.11.02"),
-        ("900026", "may_treat", "D003920", "Diabetes Mellitus", "Gammamade", "2026.11.02"),
+        ("900010", "may_treat", "M0900001", "Hypertension", "Examplol", "2026.11.02"),
+        ("900020", "may_treat", "M0900002", "Pain", "Alphamade", "2026.11.02"),
+        ("900021", "may_prevent", "M0900003", "Stroke", "Betamade", "2026.11.02"),
+        ("900026", "may_treat", "M0900004", "Diabetes Mellitus", "Gammamade", "2026.11.02"),
     ]
 
 
@@ -33,20 +33,20 @@ def test_malformed_mesh_code_is_rejected_and_contraindications_never_reach_silve
         f"select source_table, field, value, reason from '$root/silver/rejects/{S1}/data.parquet'")
     for f in sorted((built / "silver").rglob("*.parquet")):
         assert q(f"select count(*) from (select * from '{f}') t where t::varchar like '%CI_with%' "
-                 f"or t::varchar like '%D008107%'") == [(0,)], f
+                 f"or t::varchar like '%M0900005%'") == [(0,)], f
 
 
 def test_history_records_a_rename_an_added_and_a_dropped_link(q):
     rows = q("select rxcui, relation, mesh_id, condition_name, medrt_version, valid_from, valid_to, is_current "
              "from '$root/gold/bridge_ingredient_condition.parquet' order by rxcui, mesh_id, valid_from")
     got = [(r[0], r[1], r[2], r[3], r[4], str(r[5]), r[6] and str(r[6]), r[7]) for r in rows]
-    assert ("900020", "may_treat", "D010146", "Pain", "2026.11.02", S1, S2, False) in got
-    assert ("900020", "may_treat", "D010146", "Pain, Acute", "2026.12.07", S2, None, True) in got
-    assert ("900021", "may_prevent", "D020521", "Stroke", "2026.11.02", S1, S2, False) in got
-    assert ("900021", "may_treat", "D006973", "Hypertension", "2026.12.07", S2, None, True) in got
+    assert ("900020", "may_treat", "M0900002", "Pain", "2026.11.02", S1, S2, False) in got
+    assert ("900020", "may_treat", "M0900002", "Pain, Acute", "2026.12.07", S2, None, True) in got
+    assert ("900021", "may_prevent", "M0900003", "Stroke", "2026.11.02", S1, S2, False) in got
+    assert ("900021", "may_treat", "M0900001", "Hypertension", "2026.12.07", S2, None, True) in got
     assert q("select mesh_id, condition_name, has_current_link from '$root/gold/dim_condition.parquet' "
-             "where mesh_id in ('D010146', 'D020521') order by 1") == [
-        ("D010146", "Pain, Acute", True), ("D020521", "Stroke", False)]
+             "where mesh_id in ('M0900002', 'M0900003') order by 1") == [
+        ("M0900002", "Pain, Acute", True), ("M0900003", "Stroke", False)]
 
 
 def test_packages_reach_their_ingredients_without_climbing_to_other_drugs(q):

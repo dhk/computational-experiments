@@ -209,21 +209,21 @@ def medrt(snap: date) -> dict[str, str]:
     qualifier = ("    <qualifier>\n      <namespace>MEDRT</namespace>\n      <name>source</name>\n"
                  "      <value>made-up</value>\n    </qualifier>\n")
     rows = [
-        assoc("may_treat", "RxNorm", "Examplol", "900010", "MeSH", "Hypertension", "D006973"),
+        assoc("may_treat", "RxNorm", "Examplol", "900010", "MeSH", "Hypertension", "M0900001"),
         # MED-RT renames the condition in the second release: a new version of the link.
         assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Pain, Acute" if second else "Pain",
-              "D010146"),
-        assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Pain", "D010146", qualifier),  # repeat
-        assoc("CI_with", "RxNorm", "Alphamade", "900020", "MeSH", "Liver Diseases", "D008107"),  # not published
+              "M0900002"),
+        assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Pain", "M0900002", qualifier),  # repeat
+        assoc("CI_with", "RxNorm", "Alphamade", "900020", "MeSH", "Liver Diseases", "M0900005"),  # not published
         assoc("may_treat", "RxNorm", "Betamade", "900021", "SNOMED CT", "Made-up finding", "38341003"),
         assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Bad code", "X12345"),  # rejected
-        assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Diabetes Mellitus", "D003920"),
+        assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Diabetes Mellitus", "M0900004"),
         assoc("has_MoA", "MEDRT", "Made-up Class", "N0000000001", "MEDRT", "Made-up Mechanism", "N0000000002"),
     ]
     if second:  # one link added, one dropped
-        rows.append(assoc("may_treat", "RxNorm", "Betamade", "900021", "MeSH", "Hypertension", "D006973"))
+        rows.append(assoc("may_treat", "RxNorm", "Betamade", "900021", "MeSH", "Hypertension", "M0900001"))
     else:
-        rows.append(assoc("may_prevent", "RxNorm", "Betamade", "900021", "MeSH", "Stroke", "D020521"))
+        rows.append(assoc("may_prevent", "RxNorm", "Betamade", "900021", "MeSH", "Stroke", "M0900003"))
     version = MEDRT_VERSIONS[snap]
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<terminology>\n  <namespace>MEDRT</namespace>\n'
            f"  <version>{version}</version>\n"

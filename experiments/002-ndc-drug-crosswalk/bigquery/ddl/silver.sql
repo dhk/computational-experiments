@@ -118,7 +118,7 @@ OPTIONS (description = "CMS Medicaid Drug Rebate Program product file, latest qu
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication` (
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indicatio
   `medrt_indication_sk` STRING OPTIONS (description = "Surrogate key for this version of the ingredient to condition link."),
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),

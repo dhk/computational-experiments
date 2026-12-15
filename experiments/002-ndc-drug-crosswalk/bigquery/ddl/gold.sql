@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.bridge_ingredient_cond
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
   `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
@@ -78,7 +78,7 @@ CLUSTER BY ndc_product11
 OPTIONS (description = "Product to substance, with strength, SCD Type 2 validity.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_condition` (
-  `mesh_id` STRING OPTIONS (description = "MeSH descriptor (D...) or supplementary concept (C...) ID of the condition."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `has_current_link` BOOL OPTIONS (description = "true when at least one current MED-RT link points to the condition.")
 )
