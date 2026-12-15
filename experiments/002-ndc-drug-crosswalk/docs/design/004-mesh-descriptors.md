@@ -4,7 +4,7 @@ Status: built on made-up data; not yet run on real files or loaded to BigQuery.
 
 ## Why
 
-VA MED-RT names each condition by a MeSH **concept** ID (M followed by 7 digits, for example
+VA MED-RT names each condition by a MeSH **concept** ID (M followed by 7 or 9 digits, for example
 M0027589). A MeSH **descriptor** (D...) is the main heading; it holds one or more concepts, its
 preferred meaning and narrower variants, so several M IDs can roll up to one D
 ([NLM, MeSH concept structure](https://www.nlm.nih.gov/mesh/concept_structure.html)). PubMed
@@ -41,7 +41,7 @@ these terms don't cover, are not used. This fits the CC BY 4.0 release with NLM 
   - A descriptor's concepts map to that descriptor, preferred or not.
   - An SCR's concepts map to each descriptor the SCR is indexed under. A heading repeated
     with different qualifiers is kept once; `is_major_heading` is true when any copy is starred.
-  - IDs are checked (M + 7 digits, D + 6 or 9 digits); a bad one goes to `rejects`.
+  - IDs are checked (M + 7 or 9 digits, D + 6 or 9 digits); a bad one goes to `rejects`.
   - The two files arrive on different schedules, so a snapshot with either one uses the
     latest partition of the other. SCD Type 2 history on (mesh_id, descriptor_id).
 - **Gold**:

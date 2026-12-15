@@ -118,7 +118,7 @@ OPTIONS (description = "CMS Medicaid Drug Rebate Program product file, latest qu
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication` (
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indicatio
   `medrt_indication_sk` STRING OPTIONS (description = "Surrogate key for this version of the ingredient to condition link."),
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."),
   `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
@@ -146,7 +146,7 @@ CLUSTER BY rxcui
 OPTIONS (description = "SCD Type 2 history: medrt_indication. valid_from/valid_to are observation dates.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.mesh_concept_descriptor` (
-  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 digits."),
+  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 or 9 digits."),
   `descriptor_id` STRING OPTIONS (description = "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."),
   `descriptor_name` STRING OPTIONS (description = "MeSH descriptor name, from the MeSH year in mesh_year."),
   `record_type` STRING OPTIONS (description = "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."),
@@ -164,7 +164,7 @@ OPTIONS (description = "NLM MeSH: each concept (M...) and the descriptor (D...) 
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.mesh_concept_descriptor_history` (
   `mesh_concept_descriptor_sk` STRING OPTIONS (description = "Surrogate key for this version of the concept to descriptor mapping."),
-  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 digits."),
+  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 or 9 digits."),
   `descriptor_id` STRING OPTIONS (description = "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."),
   `descriptor_name` STRING OPTIONS (description = "MeSH descriptor name, from the MeSH year in mesh_year."),
   `record_type` STRING OPTIONS (description = "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."),

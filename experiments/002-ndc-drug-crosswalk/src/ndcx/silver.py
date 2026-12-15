@@ -510,10 +510,10 @@ class Silver:
                    nullif(regexp_extract(_source_member, '([0-9]{{4}}\\.[0-9]{{2}}\\.[0-9]{{2}})', 1), '')
                        as medrt_version,
                    case when not regexp_full_match(coalesce(pstr(from_code), ''), '[0-9]+') then 'rxcui_not_numeric'
-                        -- MED-RT gives MeSH concept IDs (M + 7 digits, for example M0027589);
+                        -- MED-RT gives MeSH concept IDs (M + 7 or 9 digits, for example M0027589);
                         -- descriptor (D...) and supplementary (C...) IDs are accepted too.
                         when not regexp_full_match(coalesce(upper(pstr(to_code)), ''),
-                                                   'M[0-9]{{7}}|[CD][0-9]{{6}}([0-9]{{3}})?')
+                                                   'M[0-9]{{7}}([0-9]{{2}})?|[CD][0-9]{{6}}([0-9]{{3}})?')
                             then 'mesh_id_malformed' end as medrt_reason
             from medrt_association
             where pstr(name) in ({rels}) and lower(pstr(from_namespace)) = 'rxnorm'
@@ -548,7 +548,8 @@ class Silver:
             return
         has_desc = self.bronze("mesh_descriptor_concept", latest=True)
         has_scr = self.bronze("mesh_scr_concept", latest=True) and self.bronze("mesh_scr_heading", latest=True)
-        concept_ok, descriptor_ok = "'M[0-9]{7}'", "'D[0-9]{6}([0-9]{3})?'"
+        # NLM's older IDs have 7 digits after the M; newer ones 9 (M000615203), like D and C's 6 and 9.
+        concept_ok, descriptor_ok = "'M[0-9]{7}([0-9]{2})?'", "'D[0-9]{6}([0-9]{3})?'"
         year = "nullif(regexp_extract(_source_member, '(desc|supp)([0-9]{4})', 2), '')"
         parts = []
         if has_desc:

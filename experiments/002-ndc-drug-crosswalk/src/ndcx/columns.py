@@ -176,7 +176,7 @@ BRONZE = {
     "descriptor_ui": "MeSH descriptor ID, D followed by 6 or 9 digits (DescriptorUI).",
     "descriptor_name": "MeSH descriptor name, its main heading (DescriptorName/String).",
     "descriptor_class": "MeSH descriptor class: 1 topical, 2 publication type, 3 check tag, 4 geographic (DescriptorClass attribute).",
-    "concept_ui": "MeSH concept ID, M followed by 7 digits (ConceptUI).",
+    "concept_ui": "MeSH concept ID, M followed by 7 or 9 digits (ConceptUI).",
     "concept_name": "MeSH concept name (ConceptName/String).",
     "preferred_concept_yn": "Y when the concept is its record's preferred concept (PreferredConceptYN attribute).",
     "supplemental_record_ui": "MeSH supplementary concept record ID, C followed by 6 or 9 digits (SupplementalRecordUI).",
@@ -328,7 +328,7 @@ COLUMNS = {
     "hcpcs_codes": "Current HCPCS Level II codes mapped to the package, separated by '; '.",
     # VA MED-RT ingredient to condition links
     "relation": "MED-RT association: may_treat or may_prevent.",
-    "mesh_id": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...).",
+    "mesh_id": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...).",
     "condition_name": "Condition name as MED-RT gives it for the MeSH ID.",
     "ingredient_name": "Ingredient name as MED-RT gives it for the RxCUI.",
     "medrt_version": "MED-RT release the link was read from, YYYY.MM.DD, from the file name.",
@@ -423,8 +423,8 @@ TABLE_COLUMNS = {
     ("mesh_scr_heading", "descriptor_ui"): ("As delivered, text. Descriptor the supplementary record is indexed under; a "
                                             "leading * marks a major heading (HeadingMappedTo/DescriptorReferredTo/DescriptorUI)."),
     ("mesh_scr_heading", "descriptor_name"): "As delivered, text. Name of that descriptor (DescriptorReferredTo/DescriptorName/String).",
-    ("mesh_concept_descriptor", "mesh_id"): "MeSH concept ID, M followed by 7 digits.",
-    ("mesh_concept_descriptor_history", "mesh_id"): "MeSH concept ID, M followed by 7 digits.",
+    ("mesh_concept_descriptor", "mesh_id"): "MeSH concept ID, M followed by 7 or 9 digits.",
+    ("mesh_concept_descriptor_history", "mesh_id"): "MeSH concept ID, M followed by 7 or 9 digits.",
 }
 
 

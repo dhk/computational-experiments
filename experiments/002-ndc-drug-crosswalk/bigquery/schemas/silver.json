@@ -509,7 +509,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -562,7 +562,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -621,7 +621,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH concept ID, M followed by 7 digits."
+        "description": "MeSH concept ID, M followed by 7 or 9 digits."
       },
       {
         "name": "descriptor_id",
@@ -704,7 +704,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH concept ID, M followed by 7 digits."
+        "description": "MeSH concept ID, M followed by 7 or 9 digits."
       },
       {
         "name": "descriptor_id",

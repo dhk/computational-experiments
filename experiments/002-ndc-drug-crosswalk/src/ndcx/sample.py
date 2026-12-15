@@ -334,9 +334,9 @@ def mesh_desc() -> dict[str, str]:
     xml = ('<?xml version="1.0"?>\n<DescriptorRecordSet LanguageCode="eng">\n'
            + record("D900001", "Hypertension", [("M0900001", "Hypertension"), ("M0900011", "Blood Pressure, High")])
            + record("D900002", "Pain", [("M0900002", "Pain")])
-           + record("D900003", "Stroke", [("M0900003", "Stroke")])
+           + record("D900003", "Stroke", [("M0900003", "Stroke"), ("M000900013", "Brain Infarction")])  # 9-digit ID
            + record("D900004", "Diabetes Mellitus", [("M0900014", "Diabetes Mellitus")])
-           + record("D900005", "Rare Diseases", [("M0900015", "Rare Diseases")])
+           + record("D900005", "Rare Diseases", [("M0900015", "Rare Diseases"), ("M09X", "Bad Concept")])  # rejected
            + record("D900006", "Made-up Organ Diseases", [("M0900016", "Made-up Organ Diseases")])
            + record("D9X", "Bad Descriptor", [("M0900099", "Bad Descriptor")])  # rejected
            + "</DescriptorRecordSet>\n")

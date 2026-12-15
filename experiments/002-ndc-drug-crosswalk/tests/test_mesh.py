@@ -31,6 +31,15 @@ def test_silver_maps_each_concept_to_its_descriptors(q):
         f"select source_table, field, value, reason from '$root/silver/rejects/{S1}/data.parquet'")
 
 
+def test_concept_ids_with_seven_or_nine_digits_are_kept_and_others_rejected(q):
+    # NLM's newer concept IDs have 9 digits after the M (for example M000615203).
+    assert q(f"select mesh_id, descriptor_id from '$root/silver/mesh_concept_descriptor/{S1}/data.parquet' "
+             f"where mesh_id = 'M000900013'") == [("M000900013", "D900003")]
+    rejected = q(f"select value, reason from '$root/silver/rejects/{S1}/data.parquet' "
+                 f"where reason = 'mesh_concept_ui_malformed'")
+    assert rejected == [("M09X", "mesh_concept_ui_malformed")]
+
+
 def test_supplementary_records_carry_over_to_a_snapshot_without_a_new_file(q):
     # The second snapshot has only a descriptor file: its mapping still holds the supplementary rows.
     assert q(f"select count(*) from '$root/silver/mesh_concept_descriptor/{S2}/data.parquet' "

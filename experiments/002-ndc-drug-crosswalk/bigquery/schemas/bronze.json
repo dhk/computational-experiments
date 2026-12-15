@@ -1429,7 +1429,7 @@
         "name": "concept_ui",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "As delivered, text. MeSH concept ID, M followed by 7 digits (ConceptUI)."
+        "description": "As delivered, text. MeSH concept ID, M followed by 7 or 9 digits (ConceptUI)."
       },
       {
         "name": "concept_name",
@@ -1512,7 +1512,7 @@
         "name": "concept_ui",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "As delivered, text. MeSH concept ID, M followed by 7 digits (ConceptUI)."
+        "description": "As delivered, text. MeSH concept ID, M followed by 7 or 9 digits (ConceptUI)."
       },
       {
         "name": "concept_name",

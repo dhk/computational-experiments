@@ -4,7 +4,7 @@ CREATE OR REPLACE VIEW `computational-experiments.ndc.bridge_ingredient_conditio
   `rxcui` OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `ingredient_name` OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
   `relation` OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
-  `mesh_id` OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."),
+  `mesh_id` OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."),
   `condition_name` OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
   `medrt_version` OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
   `valid_from` OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
