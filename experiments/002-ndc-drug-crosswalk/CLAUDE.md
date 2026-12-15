@@ -57,5 +57,6 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
   (CI_with) and every other association stay in bronze. Call them "may treat (VA MED-RT)", never
   approved indications (docs/design/003-medrt-indications.md).
 - MeSH: MED-RT gives MeSH concept IDs (M...). Gold maps them to descriptors (D...) from NLM's MeSH
-  XML, which outside data keys on (docs/design/004-mesh-descriptors.md). Bump `MESH_YEAR` in
-  `sources.py` each November when NLM publishes the next year's files.
+  XML, which outside data keys on (docs/design/004-mesh-descriptors.md). `MESH_YEAR` in
+  `sources.py` names the production year acquire fetches (2026); bump it once NLM's next-year
+  files download as real zips, usually in January.
