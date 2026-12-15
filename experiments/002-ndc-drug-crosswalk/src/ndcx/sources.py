@@ -52,6 +52,7 @@ import fnmatch
 import re
 import zipfile
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 
@@ -200,6 +201,35 @@ SOURCES: tuple[Source, ...] = (
         """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord", xml_rows="scr_headings"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
+
+# File families that every build of a snapshot on or after the date must have loaded, in that
+# snapshot or an earlier one. A family that is still missing fails the build before gold, and
+# bq-load and bq-check refuse it. On 2026-12-15 MED-RT and MeSH had been downloaded only into a
+# trial data folder, and the shared build quietly made their tables empty and published them.
+# The other dates: the 2026-12-14 weekly refresh found an earlier copy of the FDA, NSDE, RxNorm and
+# Medicaid files, and the runbook records the ASP files in the 2026-12-05 and 12-08 snapshots, so
+# all were loaded by 2026-12-13. The FDA excluded file is left out until its load is confirmed.
+# Add a family here once its first snapshot lands in the shared data folder.
+EXPECTED_FROM: dict[str, date] = {
+    "fda_ndc": date(2026, 12, 13),
+    "fda_nsde": date(2026, 12, 13),
+    "rxnorm": date(2026, 12, 13),
+    "cms_nadac": date(2026, 12, 13),
+    "cms_asp": date(2026, 12, 13),
+    "cms_mdrp": date(2026, 12, 13),
+    "cms_sdud": date(2026, 12, 13),
+    "medrt": date(2026, 12, 14),
+    "mesh_desc": date(2026, 12, 14),
+    "mesh_supp": date(2026, 12, 14),
+}
+
+
+def family_tables() -> dict[str, list[str]]:
+    """Each file family's bronze tables, in SOURCES order."""
+    out: dict[str, list[str]] = {}
+    for s in SOURCES:
+        out.setdefault(s.family, []).append(s.table)
+    return out
 
 
 def find_files(snap_dir: Path, pattern: str) -> list[Path]:

@@ -13,13 +13,28 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 
 - Worktree: `/home/dhk/src/ce-ndc`. main is checked out here, so use a branch or a
   detached `origin/main`, and never check main out anywhere else.
-- Data: `--data /home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data`.
+- Data: one shared folder for every 002 worktree,
+  `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data`. Pass it as `--data` or set
+  `NDCX_DATA`; `ndcx` has no default, so a worktree's own `data/` is never used by accident.
+  The folder carries `.ndcx-data-root.json` (role `shared`), written once with
+  `ndcx --data <folder> data-root shared --execute`.
+- Trials: a scratch build goes in a folder marked `trial` (`data-root trial --execute`) whose
+  `raw/` is hard-linked from the shared folder. `acquire`, `register`, `bq-load`, `bq-check`,
+  `site-export` and `hf-stage` refuse a trial folder, so every download lands in the shared
+  folder and nothing is published from a trial. `sample` goes only into a trial folder.
 - Set up: `uv sync --extra dev`. Tests: `uv run pytest -q`.
 
 ## Pipeline
 
-- `acquire --medicaid` downloads FDA, NLM, NADAC, SDUD and the rebate file. ASP and
-  NSDE are placed by hand (`data/README.md`), then `register <date>`.
+- `acquire --medicaid` downloads FDA, NLM, MED-RT, MeSH, NADAC, SDUD and the rebate file.
+  `acquire --source <family>` (repeatable) downloads only those families. It never replaces
+  a file already in the snapshot. ASP is placed by hand (`data/README.md`), then
+  `register <date>`.
+- Expected sources: `sources.EXPECTED_FROM` lists each file family and the first snapshot that
+  must have it. `rebuild` refuses before deleting anything if an expected family has no raw
+  file, `build` refuses gold if one was never loaded, and `bq-load` and `bq-check` refuse it
+  too. Add a family there once its first snapshot is in the shared folder. Each build report
+  lists every family's state (`sources`) and the gold tables whose rows changed (`gold_changes`).
 - `build <date>` builds one snapshot. A second build of a date already in history
   skips the history merge, so after a code fix use `rebuild` (no date), which starts
   again from `raw/`.
@@ -36,6 +51,9 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - After a change to tables: `bq-sync` (dry run), then `bq-sync --execute`.
 - Load: `bq-load <date>`, then `--execute`; it re-runs `bq-sync` afterwards to restore
   descriptions. Per-snapshot partitions load with `--replace`, so reloading is safe.
+  Before loading, `--execute` refuses an expected source that was never loaded, a gold file
+  that is missing, and any whole table whose BigQuery rows an empty local file would replace
+  (`--allow-empty <dataset.table>` when that is meant).
 - Retention: `retention --check` fails if anything expires; `retention` prints the
   statements that clear it and `--execute` runs them (a change: DHK's yes first).
   `bq-load --execute` runs the check after every load.

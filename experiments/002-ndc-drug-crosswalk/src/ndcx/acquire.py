@@ -26,18 +26,23 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .sources import SOURCES, find_files, check_licence_free
+from .sources import SOURCES, check_licence_free, family_of, find_files
 
 CHUNK = 1 << 20
 MANIFEST = "manifest.json"
 
 
-def acquire_targets() -> dict[str, str]:
-    """File name -> URL for every source with a stable download address."""
+def acquire_targets(families=None) -> dict[str, str]:
+    """File name -> URL for every source with a stable download address (only ``families``, if given)."""
     out = {}
     for s in SOURCES:
-        if s.acquire_url:
+        if s.acquire_url and (families is None or s.family in families):
             out[s.acquire_url.rsplit("/", 1)[1]] = s.acquire_url
+    if families is not None:
+        unknown = sorted(set(families) - {s.family for s in SOURCES if s.acquire_url})
+        if unknown:
+            known = sorted({s.family for s in SOURCES if s.acquire_url})
+            raise ValueError(f"no download address for {unknown}; families with one: {known}")
     return out
 
 
@@ -82,13 +87,24 @@ def acquire(raw_root: Path, snapshot_date: date | None = None, targets: dict[str
     """Download each stable-URL source into ``raw/<snapshot_date>/`` (default: today, UTC).
 
     Files already registered in that snapshot are kept, so hand-placed CMS
-    files and downloads can share one snapshot.
+    files and downloads can share one snapshot. A file already in the snapshot,
+    or another file of the same family (except families that append several files), is never replaced: raw files are the
+    record of what was downloaded, so the call refuses before downloading anything.
     """
     snap = snapshot_date or datetime.now(timezone.utc).date()
     snap_dir = Path(raw_root) / snap.isoformat()
-    snap_dir.mkdir(parents=True, exist_ok=True)
+    targets = targets or acquire_targets()
     files = read_manifest(snap_dir)["files"] if (snap_dir / MANIFEST).exists() else {}
-    for name, url in (targets or acquire_targets()).items():
+    present = [p.name for p in snap_dir.iterdir() if p.is_file()] if snap_dir.exists() else []
+    multi = {s.family for s in SOURCES if s.multi}  # these append several files to one partition
+    clash = sorted({n for n in targets if n in files or n in present}
+                   | {p for p in present for n in targets
+                      if family_of(p) and family_of(p) == family_of(n) and family_of(p) not in multi})
+    if clash:
+        raise FileExistsError(f"{snap_dir} already has {clash}; raw files are never replaced. "
+                              "Pick the sources still missing with --source, or a new --snapshot-date")
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    for name, url in targets.items():
         files[name] = _fetch(url, snap_dir / name, via=via)
     write_manifest(snap_dir, snap, files)
     return snap_dir

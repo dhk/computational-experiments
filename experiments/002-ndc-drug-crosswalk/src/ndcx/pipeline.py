@@ -15,9 +15,20 @@ from .acquire import read_manifest
 from .bronze import build_bronze
 from .gold import build_gold
 from .silver import build_silver
-from .sources import check_licence_free, family_of
+from .sources import (
+    EXPECTED_FROM,
+    check_licence_free,
+    family_of,
+    family_patterns,
+    family_tables,
+    find_files,
+)
 
 log = logging.getLogger("ndcx")
+
+
+class MissingSourceError(RuntimeError):
+    """A source family listed in ``sources.EXPECTED_FROM`` has never been loaded up to this snapshot."""
 
 
 def paths(data_root: Path) -> dict[str, Path]:
@@ -73,7 +84,12 @@ def backfill_ledger(data_root: Path, upto: date) -> list[date]:
 
 
 def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
-                   workers: int | None = None) -> dict:
+                   workers: int | None = None, expected: dict[str, date] | None = None) -> dict:
+    """Build one raw snapshot through bronze and silver, and gold when ``gold``.
+
+    Gold is refused (``MissingSourceError``) while a family in ``expected`` (default
+    ``sources.EXPECTED_FROM``) has never been loaded up to this snapshot.
+    """
     p = paths(data_root)
     snap_dir = p["raw"] / snapshot_date.isoformat()
     check_licence_free(snap_dir)
@@ -94,10 +110,21 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
         "silver": _silver(p["bronze"], p["silver"], snapshot_date, present),
     }
     write_ledger(p["ledger"], snapshot_date, manifest)
+    report["sources"] = source_status(p["bronze"], snapshot_date, expected)
     if gold:
+        missing = missing_expected(p["bronze"], snapshot_date, expected)
+        if missing:
+            raise MissingSourceError(f"build {snapshot_date}: gold not built, an expected source is missing:\n  - "
+                                     + "\n  - ".join(missing))
         log.info("build %s: gold", snapshot_date)
         backfill_ledger(data_root, snapshot_date)
+        before = _previous_gold(p["reports"], snapshot_date)
         report["gold"] = build_gold(p["silver"], p["gold"], p["ledger"])
+        report["gold_changes"] = gold_changes(before, report["gold"])
+        for table, c in report["gold_changes"].items():
+            log.info("build %s: gold %s rows %s -> %s", snapshot_date, table, c["before"], c["after"])
+    for family, st in report["sources"].items():
+        log.info("build %s: source %s %s", snapshot_date, family, st["state"])
     p["reports"].mkdir(parents=True, exist_ok=True)
     out = p["reports"] / f"{snapshot_date.isoformat()}.json"
     out.write_text(json.dumps(report, indent=2, default=str) + "\n")
@@ -116,16 +143,117 @@ def raw_snapshots(data_root: Path) -> list[date]:
                   if d.is_dir() and (d / "manifest.json").exists()) if raw.exists() else []
 
 
-def rebuild(data_root: Path) -> list[dict]:
+def last_loaded(bronze_root: Path, table: str, snapshot_date: date) -> date | None:
+    """The newest snapshot, up to ``snapshot_date``, whose bronze partition of ``table`` exists."""
+    folder = Path(bronze_root) / table
+    found = []
+    for d in folder.iterdir() if folder.exists() else []:
+        try:
+            when = date.fromisoformat(d.name)
+        except ValueError:
+            continue
+        if when <= snapshot_date and (d / "data.parquet").exists():
+            found.append(when)
+    return max(found) if found else None
+
+
+def source_status(bronze_root: Path, snapshot_date: date, expected: dict[str, date] | None = None) -> dict:
+    """Per file family: when each of its bronze tables was last loaded, and whether it is expected.
+
+    ``state`` is ``loaded`` (every table has a partition up to this snapshot), ``missing`` (expected
+    by now and at least one table never loaded), or ``not loaded`` (not expected yet).
+    """
+    expected = EXPECTED_FROM if expected is None else expected
+    out = {}
+    for family, tables in family_tables().items():
+        loaded = {t: last_loaded(bronze_root, t, snapshot_date) for t in tables}
+        due = expected.get(family)
+        if all(loaded.values()):
+            state = "loaded"
+        elif due is not None and due <= snapshot_date:
+            state = "missing"
+        else:
+            state = "not loaded"
+        out[family] = {"state": state, "expected_from": due.isoformat() if due else None,
+                       "last_loaded": {t: (d.isoformat() if d else None) for t, d in loaded.items()}}
+    return out
+
+
+def missing_expected(bronze_root: Path, snapshot_date: date, expected: dict[str, date] | None = None) -> list[str]:
+    """One line per expected family that bronze has never loaded up to ``snapshot_date``."""
+    lines = []
+    for family, s in source_status(bronze_root, snapshot_date, expected).items():
+        if s["state"] == "missing":
+            never = [t for t, d in s["last_loaded"].items() if d is None]
+            lines.append(f"{family} is expected from {s['expected_from']} but was never loaded up to "
+                         f"{snapshot_date} (no bronze {', '.join(never)}); download it into the shared "
+                         f"data folder with `ndcx acquire --source {family}`")
+    return lines
+
+
+def raw_missing_expected(data_root: Path, upto: date, expected: dict[str, date] | None = None) -> list[str]:
+    """Expected families with no file in any raw snapshot up to ``upto``: a rebuild could only make them empty."""
+    expected = EXPECTED_FROM if expected is None else expected
+    raw = paths(data_root)["raw"]
+    snaps = [s for s in raw_snapshots(data_root) if s <= upto]
+    lines = []
+    for family, due in sorted(expected.items()):
+        if due > upto:
+            continue
+        patterns = family_patterns().get(family, [])
+        if not any(find_files(raw / s.isoformat(), pat) for s in snaps for pat in patterns):
+            lines.append(f"{family} is expected from {due} but no raw snapshot up to {upto} has its file "
+                         f"({', '.join(patterns)})")
+    return lines
+
+
+def gold_changes(before: dict | None, after: dict) -> dict:
+    """Gold tables whose row count changed since ``before`` (an earlier build's ``gold`` counts)."""
+    before = before or {}
+    out = {}
+    for table in sorted(set(before) | set(after)):
+        b, a = before.get(table), after.get(table)
+        if b != a:
+            out[table] = {"before": b, "after": a}
+    return out
+
+
+def _previous_gold(reports: Path, snapshot_date: date) -> dict | None:
+    """Gold counts from this snapshot's last build, or else the newest earlier snapshot's."""
+    if not reports.exists():
+        return None
+    same = reports / f"{snapshot_date.isoformat()}.json"
+    candidates = [same] if same.exists() else []
+    earlier = []
+    for f in reports.glob("*.json"):
+        try:
+            when = date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if when < snapshot_date:
+            earlier.append((when, f))
+    candidates += [f for _, f in sorted(earlier, reverse=True)]
+    for f in candidates:
+        gold = json.loads(f.read_text()).get("gold")
+        if gold:
+            return gold
+    return None
+
+
+def rebuild(data_root: Path, expected: dict[str, date] | None = None) -> list[dict]:
     """Rebuild bronze, silver, the ledger and gold from every raw snapshot, oldest first."""
     p = paths(data_root)
+    snaps = raw_snapshots(data_root)
+    missing = raw_missing_expected(data_root, snaps[-1], expected) if snaps else []
+    if missing:  # checked before anything is deleted
+        raise MissingSourceError("rebuild: nothing deleted, an expected source has no raw file:\n  - "
+                                 + "\n  - ".join(missing))
     for layer in ("bronze", "silver", "gold", "ledger"):
         target = p[layer]
         if target.exists():
             assert target.name == layer and target.parent == Path(data_root)
             shutil.rmtree(target)
-    snaps = raw_snapshots(data_root)
-    return [build_snapshot(data_root, d, gold=(d == snaps[-1])) for d in snaps]
+    return [build_snapshot(data_root, d, gold=(d == snaps[-1]), expected=expected) for d in snaps]
 
 
 def summary(report: dict) -> dict:
@@ -148,6 +276,10 @@ def summary(report: dict) -> dict:
            "silver_rows": report["silver"]["tables"],
            "rejects_by_reason": report["silver"].get("rejects_by_reason", {}),
            "histories": report["silver"].get("histories", {})}
+    if "sources" in report:
+        out["sources"] = {f: s["state"] for f, s in report["sources"].items()}
     if "gold" in report:
         out["gold_rows"] = report["gold"]
+    if "gold_changes" in report:
+        out["gold_changes"] = report["gold_changes"]
     return out

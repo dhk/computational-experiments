@@ -47,7 +47,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from . import __version__, acquire, pipeline
+from . import __version__, acquire, dataroot, pipeline
 from .acquire import MANIFEST, read_manifest, sha256_file, write_manifest
 
 # FDA's page for NSDE gives this fixed address and says "The report is updated every day".
@@ -320,7 +320,11 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
     if not build:
         return done("downloaded")
 
-    report = pipeline.build_snapshot(data_root, snap, workers=workers)
+    try:
+        report = pipeline.build_snapshot(data_root, snap, workers=workers)
+    except pipeline.MissingSourceError as exc:  # downloaded and in bronze/silver; gold left as it was
+        att.append(str(exc))
+        return done("needs-a-look")
     summary = pipeline.summary(report)
     result["build"] = {k: summary[k] for k in ("gold_rows", "rejects_by_reason") if k in summary}
     prev_report = reports / f"{earlier[-1].isoformat()}.json" if earlier else None
@@ -355,6 +359,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if not args.data.is_dir():
         ap.error(f"--data {args.data} is not a folder")
+    dataroot.require(args.data, "weekly-refresh", ("shared",))  # downloads land in the shared folder only
     started = datetime.now(UTC).isoformat(timespec="seconds")
     try:
         result = run(args.data, args.snapshot_date, dry_run=args.dry_run, build=not args.no_build,
