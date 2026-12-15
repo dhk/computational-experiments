@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ask-bodley:method-schemas:0.1",
+  "$defs": {
+    "fcc_count_input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "FCC count registration input",
+      "type": "object",
+      "properties": {
+        "snapshot_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "status_code": {
+          "type": "string",
+          "enum": [
+            "A",
+            "C",
+            "D",
+            "G",
+            "I",
+            "N",
+            "O",
+            "P",
+            "R",
+            "T",
+            "W"
+          ]
+        }
+      },
+      "required": [
+        "snapshot_date"
+      ],
+      "additionalProperties": false
+    },
+    "fcc_count_output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "FCC count registration output",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unit": {
+          "const": "registrations"
+        }
+      },
+      "required": [
+        "count",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "drug_lookup_input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Drug package lookup input",
+      "type": "object",
+      "properties": {
+        "snapshot_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "ndc11": {
+          "type": "string",
+          "pattern": "^[0-9]{11}$"
+        }
+      },
+      "required": [
+        "snapshot_date",
+        "ndc11"
+      ],
+      "additionalProperties": false
+    },
+    "drug_lookup_output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Drug package lookup output",
+      "type": "object",
+      "properties": {
+        "packages": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ndc11": {
+                "type": "string",
+                "pattern": "^[0-9]{11}$"
+              },
+              "ndc_product11": {
+                "type": "string",
+                "minLength": 1
+              },
+              "package_description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "product_name": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "ndc11",
+              "ndc_product11",
+              "package_description",
+              "product_name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "packages"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
