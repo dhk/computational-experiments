@@ -491,12 +491,14 @@ def _sources(con, have: set[str], cur: date) -> list[dict]:
     """
     loads: dict[str, dict] = {}
     for family, when, files, modified, retrieved in con.execute("""
-            select family, snapshot_date, list(file order by file), max(last_modified), max(retrieved_at)
+            select family, snapshot_date, list(file order by file), max(last_modified),
+                   -- Formatted in SQL: fetching a timestamptz into Python needs pytz, which isn't installed.
+                   strftime(max(retrieved_at) at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ')
             from fact_source_load where family is not null and snapshot_date <= ?
             group by family, snapshot_date
             qualify row_number() over (partition by family order by snapshot_date desc) = 1""", [cur]).fetchall():
         loads[family] = {"fetched_in_snapshot": when, "files": list(files), "last_modified": modified,
-                         "retrieved_at": retrieved.isoformat().replace("+00:00", "Z") if retrieved else None}
+                         "retrieved_at": retrieved}
     package_date = _package_date(con, cur)
     nadac = con.execute("select max(nadac_effective_date) from fact_package_snapshot where snapshot_date = ?",
                         [package_date]).fetchone()[0] if package_date else None

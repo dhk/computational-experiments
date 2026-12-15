@@ -61,6 +61,10 @@ def _raw(root: Path) -> Path:
         if f.name.startswith(("ndctext", "ndc_excluded", "nadac_")):
             shutil.copy2(f, q / f.name)
     acquire.register_local(q, QUIET)
+    # Downloaded files carry the time they were fetched, as acquire records it.
+    m = acquire.read_manifest(q)
+    m["files"]["ndctext.zip"]["retrieved_at"] = "2026-12-06T02:15:07-08:00"
+    acquire.write_manifest(q, QUIET, m["files"])
     return raw
 
 
@@ -105,7 +109,9 @@ def _weeks(export: Path) -> dict[str, dict]:
 
 
 def _gold(root: Path, table: str, order: str):
-    return duckdb.sql(f"select * from '{root}/gold/{table}.parquet' order by {order}").fetchall()
+    # A timestamptz fetched into Python needs pytz, which the project doesn't install; read it as text.
+    cols = "* replace (retrieved_at::varchar as retrieved_at)" if table == "fact_source_load" else "*"
+    return duckdb.sql(f"select {cols} from '{root}/gold/{table}.parquet' order by {order}").fetchall()
 
 
 def test_dim_snapshot_lists_every_snapshot_built(runs):
@@ -170,6 +176,9 @@ def test_source_dates_are_resolved_as_of_each_week(runs):
                                                         WEEK if d >= WEEK.isoformat() else BASE).isoformat()
     assert {s["family"]: s["as_of"] for s in weeks[REFRESH.isoformat()]["sources"]}["cms_sdud"] == "2025 Q4"
     assert {s["family"]: s["as_of"] for s in weeks[WEEK.isoformat()]["sources"]}["cms_sdud"] == "2026 Q1"
+    # A download time is given in UTC, whatever offset the manifest wrote it with.
+    assert {s["family"]: s for s in weeks[QUIET.isoformat()]["sources"]}["fda_ndc"]["retrieved_at"] == \
+        "2026-12-06T10:15:07Z"
     sdud = {s["family"]: s for s in weeks[EMPTY.isoformat()]["sources"]}["cms_sdud"]
     assert (sdud["fetched_in_snapshot"], sdud["files"]) == (AGAIN.isoformat(), ["sdud_2025.csv"])
 
