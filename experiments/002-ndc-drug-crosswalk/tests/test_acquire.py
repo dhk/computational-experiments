@@ -101,3 +101,14 @@ def test_medicaid_catalogue_picks_latest_year_csvs_and_canonical_names():
     import fnmatch
     for name in t:  # every name lands on a source pattern the build reads
         assert any(fnmatch.fnmatch(name, s.pattern) for s in BY_TABLE.values()), name
+
+
+def test_acquire_refuses_a_zip_that_is_not_a_zip(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "desc2027.zip").write_text("<html>bad url</html>")
+    with pytest.raises(ValueError, match="did not return a zip file"):
+        acquire(tmp_path / "raw", snapshot_date=date(2026, 11, 22),
+                targets={"desc2027.zip": (src / "desc2027.zip").as_uri()}, via="python")
+    snap = tmp_path / "raw" / "2026-11-22"
+    assert not (snap / "desc2027.zip").exists() and not (snap / "desc2027.zip.part").exists()
