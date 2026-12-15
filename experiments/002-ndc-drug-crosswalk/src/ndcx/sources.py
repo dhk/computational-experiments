@@ -118,9 +118,11 @@ FDA_EXCLUDED_ZIP = "ndc_excluded.zip"
 RXNORM_ZIP = "RxNorm_full_prescribe_*.zip"
 # The fixed name holds the current release; an archived one is Core_MEDRT_YYYY.MM.DD_XML.zip.
 MEDRT_ZIP = "core_medrt*_xml.zip"
-# NLM publishes MeSH per production year: the next year's files appear each November, and the
-# year in the download address moves with them. Any year's file is read; acquire fetches this one.
-MESH_YEAR = 2027
+# NLM publishes MeSH per production year. Next year's files can be listed from November, but on
+# 2026-12-15 the 2027 addresses redirected to an error page, so this stays on the current
+# production year until NLM releases the next one (2026's came out the week of January 5).
+# Any year's file is read; acquire fetches this one.
+MESH_YEAR = 2026
 MESH_DESC_ZIP = "desc[0-9][0-9][0-9][0-9].zip"
 MESH_SUPP_ZIP = "supp[0-9][0-9][0-9][0-9].zip"
 _MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
