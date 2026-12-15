@@ -1,0 +1,128 @@
+[
+  {
+    "name": "change_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "Snapshot date in which the change was seen. The table is partitioned on it."
+  },
+  {
+    "name": "change_date_key",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "change_date as an integer YYYYMMDD, to join dim_date."
+  },
+  {
+    "name": "previous_snapshot_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "The snapshot compared against, the one before change_date."
+  },
+  {
+    "name": "entity",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which record changed: licence (uls_hd), location (uls_lo), antenna (uls_an), frequency (uls_fr) or path (uls_pa). The key columns that apply to it are filled; the others are null."
+  },
+  {
+    "name": "change_type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "insert (the record is new in this snapshot), delete (it was in the previous snapshot and is not in this one) or update (it is in both and at least one tracked field changed; see changed_fields)."
+  },
+  {
+    "name": "unique_system_identifier",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "ULS's own number for the licence the record belongs to."
+  },
+  {
+    "name": "location_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Location number, for location, antenna and frequency rows."
+  },
+  {
+    "name": "antenna_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Antenna number within its location, for antenna and frequency rows."
+  },
+  {
+    "name": "frequency_assigned",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "Assigned frequency in MHz, for frequency rows."
+  },
+  {
+    "name": "freq_seq_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Sequence number that tells apart repeated records of one frequency on one antenna, for frequency rows; can be null."
+  },
+  {
+    "name": "path_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Microwave path number within the licence, for path rows."
+  },
+  {
+    "name": "call_sign",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Call sign of the licence, after the change (before it, for a delete)."
+  },
+  {
+    "name": "changed_fields",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "For an update, the tracked fields whose value differs, comma-separated, in the order the history tracks them (for example license_status,cancellation_date). Null for an insert or delete. Fields the history only carries, such as last_action_date, never count as a change."
+  },
+  {
+    "name": "version_sk_before",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the version in force in the previous snapshot. Null for an insert."
+  },
+  {
+    "name": "version_sk_after",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Surrogate key of the version in force in this snapshot. Null for a delete."
+  },
+  {
+    "name": "license_status_before",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Licence status code in the previous snapshot, for licence rows. A is active."
+  },
+  {
+    "name": "license_status_after",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Licence status code in this snapshot, for licence rows. A is active."
+  },
+  {
+    "name": "latitude_before",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location, as in uls_bridge_structure_location."
+  },
+  {
+    "name": "longitude_before",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location."
+  },
+  {
+    "name": "latitude_after",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal latitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location."
+  },
+  {
+    "name": "longitude_after",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Signed decimal longitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location."
+  }
+]

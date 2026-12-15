@@ -290,3 +290,25 @@ tables:
     frequency_min_mhz: {description: Lowest assigned frequency on the transmitting antenna, in MHz.}
     frequency_max_mhz: {description: Highest assigned frequency or band edge on the transmitting antenna, in MHz.}
     frequency_range_valid: {description: "Same rule as in uls_fact_antenna_snapshot, for the transmitting antenna's range: false when an end is zero, negative or missing or the minimum is above the maximum; null when no frequency was filed."}
+  uls_fact_change:
+    change_date: {description: "Snapshot date in which the change was seen. The table is partitioned on it."}
+    change_date_key: {description: "change_date as an integer YYYYMMDD, to join dim_date."}
+    previous_snapshot_date: {description: "The snapshot compared against, the one before change_date."}
+    entity: {description: "Which record changed: licence (uls_hd), location (uls_lo), antenna (uls_an), frequency (uls_fr) or path (uls_pa). The key columns that apply to it are filled; the others are null."}
+    change_type: {description: "insert (the record is new in this snapshot), delete (it was in the previous snapshot and is not in this one) or update (it is in both and at least one tracked field changed; see changed_fields)."}
+    unique_system_identifier: {description: "ULS's own number for the licence the record belongs to."}
+    location_number: {description: "Location number, for location, antenna and frequency rows."}
+    antenna_number: {description: "Antenna number within its location, for antenna and frequency rows."}
+    frequency_assigned: {description: "Assigned frequency in MHz, for frequency rows."}
+    freq_seq_id: {description: "Sequence number that tells apart repeated records of one frequency on one antenna, for frequency rows; can be null."}
+    path_number: {description: "Microwave path number within the licence, for path rows."}
+    call_sign: {description: "Call sign of the licence, after the change (before it, for a delete)."}
+    changed_fields: {description: "For an update, the tracked fields whose value differs, comma-separated, in the order the history tracks them (for example license_status,cancellation_date). Null for an insert or delete. Fields the history only carries, such as last_action_date, never count as a change."}
+    version_sk_before: {description: "Surrogate key of the version in force in the previous snapshot. Null for an insert."}
+    version_sk_after: {description: "Surrogate key of the version in force in this snapshot. Null for a delete."}
+    license_status_before: {description: "Licence status code in the previous snapshot, for licence rows. A is active."}
+    license_status_after: {description: "Licence status code in this snapshot, for licence rows. A is active."}
+    latitude_before: {description: "Signed decimal latitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location, as in uls_bridge_structure_location."}
+    longitude_before: {description: "Signed decimal longitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location."}
+    latitude_after: {description: "Signed decimal latitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location."}
+    longitude_after: {description: "Signed decimal longitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location."}

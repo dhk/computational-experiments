@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.fact_registra
   `change_date_key` INT64 OPTIONS (description = "change_date as an integer YYYYMMDD, to join dim_date."),
   `previous_snapshot_date` DATE OPTIONS (description = "The snapshot compared against, the one before change_date."),
   `registration_number` STRING OPTIONS (description = "Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications."),
-  `change_type` STRING OPTIONS (description = "insert (new registration), delete (registration gone), relocate (point moved more than about 1 cm), status_change or owner_change. One change per row, so a registration can have several rows on one date."),
+  `change_type` STRING OPTIONS (description = "insert (new registration), delete (registration gone), relocate (point moved more than about 1 cm), status_change, owner_change or height_change (overall height above ground or above mean sea level edited). One change per row, so a registration can have several rows on one date."),
   `lat_before` FLOAT64 OPTIONS (description = "Latitude in the previous snapshot, decimal degrees NAD83. Null for an insert."),
   `lon_before` FLOAT64 OPTIONS (description = "Longitude in the previous snapshot, decimal degrees NAD83. Null for an insert."),
   `lat_after` FLOAT64 OPTIONS (description = "Latitude in this snapshot, decimal degrees NAD83. Null for a delete."),
@@ -98,11 +98,15 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.fact_registra
   `status_before` STRING OPTIONS (description = "status_code in the previous snapshot. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn."),
   `status_after` STRING OPTIONS (description = "status_code in this snapshot. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn."),
   `owner_sk_before` STRING OPTIONS (description = "Ownership version (dim_owner.owner_sk) in the previous snapshot."),
-  `owner_sk_after` STRING OPTIONS (description = "Ownership version (dim_owner.owner_sk) in this snapshot.")
+  `owner_sk_after` STRING OPTIONS (description = "Ownership version (dim_owner.owner_sk) in this snapshot."),
+  `height_agl_before` NUMERIC OPTIONS (description = "Overall height above ground in the previous snapshot, in metres, as filed. Null for an insert."),
+  `height_agl_after` NUMERIC OPTIONS (description = "Overall height above ground in this snapshot, in metres, as filed. Null for a delete."),
+  `height_amsl_before` NUMERIC OPTIONS (description = "Overall height above mean sea level in the previous snapshot, in metres, as filed. Null for an insert."),
+  `height_amsl_after` NUMERIC OPTIONS (description = "Overall height above mean sea level in this snapshot, in metres, as filed. Null for a delete.")
 )
 PARTITION BY change_date
 CLUSTER BY registration_number
-OPTIONS (description = "Inserts, deletes, relocations, status and owner changes between consecutive snapshots. Empty until two comparable snapshots have been built. Grain: one row per registration per change between consecutive snapshots. Primary key: change_date, registration_number, change_type. Join: registration_number to dim_structure; owner_sk_before and owner_sk_after to dim_owner. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.");
+OPTIONS (description = "The weekly delta for structures: inserts, deletes, relocations, status, owner and height changes between consecutive snapshots. Empty until two comparable snapshots have been built. Grain: one row per registration per change between consecutive snapshots. Primary key: change_date, registration_number, change_type. Join: registration_number to dim_structure; owner_sk_before and owner_sk_after to dim_owner. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.fact_registration_snapshot` (
   `snapshot_date` DATE OPTIONS (description = "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."),
