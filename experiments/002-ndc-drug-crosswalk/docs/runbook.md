@@ -212,6 +212,8 @@ Send DHK one short report:
 4. `retention --check` and `bq-check` results, word for word.
 5. What is public now, and what still waits for him.
 6. The run-log lines: `"$RUN" --tail 20 ndcx`.
+7. The week's change counts (read-only, reads gold only): `uv run ndcx --data "$D" changes | head -30`.
+   This is the weekly change report the site publishes at /changes/; the counts show what moved.
 
 ## Not in this runbook
 

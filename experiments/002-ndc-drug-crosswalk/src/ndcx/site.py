@@ -31,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import bigquery
+from . import bigquery, changes
 
 log = logging.getLogger("ndcx")
 
@@ -318,8 +318,11 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
     for k, entries in name_shards.items():
         _write(out / "search" / "names" / f"{k}.json", sorted(entries.values(), key=lambda e: (e[0].lower(), e[1])))
 
+    weekly = changes.export_changes(gold, out, with_pages & set(by_product), _write, title_for,
+                                    {"license": LICENSE, "credit": CREDIT})
+
     counts = {"packages": len(packages), "products": len(by_product), "product_pages": len(with_pages & set(by_product)),
-              "ndc_shards": len(ndc_shards), "name_shards": len(name_shards)}
+              "ndc_shards": len(ndc_shards), "name_shards": len(name_shards), "change_weeks": len(weekly["weeks"])}
     _write(out / "schema.json", schema_document())
     _write(out / "meta.json", {
         "format_version": FORMAT_VERSION,
@@ -331,6 +334,8 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
                    "ndc_row": ["ndc11", "ndc_product11", "title", "labeler_name", "directory_status", "has_page"],
                    "name_shard": "first 2 letters or digits of the name, lower case",
                    "name_row": ["name", "ndc_product11", "title", "labeler_name", "has_page", "package_count"]},
+        "changes": {"index": "changes/index.json", "week": "changes/<snapshot_date>.json",
+                    "latest": weekly["weeks"][0]["snapshot_date"] if weekly["weeks"] else None},
         "license": LICENSE,
         "credit": CREDIT,
         "sources": ["FDA NDC Directory", "FDA NSDE", "NLM RxNorm (Current Prescribable Content)",

@@ -90,6 +90,9 @@ def main(argv=None) -> None:
     se.add_argument("--snapshot", type=date.fromisoformat, help="refuse unless gold holds this snapshot")
     se.add_argument("--out", type=Path, help="output folder (default: <data>/site/<snapshot>)")
 
+    ch = sub.add_parser("changes", help="print each week's change counts from gold (writes nothing)")
+    ch.add_argument("--week", type=date.fromisoformat, help="print this week's full report instead of the counts")
+
     hf = sub.add_parser("hf-stage", help="copy one snapshot's gold Parquet files and write the Hugging Face card, "
                         "agent files and release manifest into an empty folder (uploads nothing)")
     hf.add_argument("snapshot_date", type=date.fromisoformat, help="the snapshot loaded into BigQuery; the gold "
@@ -179,6 +182,13 @@ def main(argv=None) -> None:
         except site.SiteExportError as e:
             sys.exit(f"site-export: {e}")
         print(json.dumps({"out": str(out), **result}, indent=2))
+    elif args.cmd == "changes":
+        from . import changes
+        try:
+            result = changes.summary(args.data / "gold", week_ending=args.week)
+        except changes.ChangesError as e:
+            sys.exit(f"changes: {e}")
+        print(json.dumps(result, indent=2, default=site._jsonable))
 
 
 
