@@ -172,6 +172,18 @@ BRONZE = {
     "total_amount_reimbursed": "Total amount reimbursed, in US dollars (Total Amount Reimbursed).",
     "medicaid_amount_reimbursed": "Amount Medicaid reimbursed, in US dollars (Medicaid Amount Reimbursed).",
     "non_medicaid_amount_reimbursed": "Amount reimbursed by other payers, in US dollars (Non Medicaid Amount Reimbursed).",
+    # NLM MeSH: descriptor and supplementary concept records (only the fields the mapping needs)
+    "descriptor_ui": "MeSH descriptor ID, D followed by 6 or 9 digits (DescriptorUI).",
+    "descriptor_name": "MeSH descriptor name, its main heading (DescriptorName/String).",
+    "descriptor_class": "MeSH descriptor class: 1 topical, 2 publication type, 3 check tag, 4 geographic (DescriptorClass attribute).",
+    "concept_ui": "MeSH concept ID, M followed by 7 or 9 digits (ConceptUI).",
+    "concept_name": "MeSH concept name (ConceptName/String).",
+    "preferred_concept_yn": "Y when the concept is its record's preferred concept (PreferredConceptYN attribute).",
+    "supplemental_record_ui": "MeSH supplementary concept record ID, C followed by 6 or 9 digits (SupplementalRecordUI).",
+    "supplemental_record_name": "MeSH supplementary concept record name (SupplementalRecordName/String).",
+    "scr_class": "Supplementary record class: 1 chemical, 2 protocol, 3 disease, 4 organism (SCRClass attribute).",
+    "qualifier_ui": "MeSH qualifier (subheading) ID the heading is paired with, Q followed by 6 digits (QualifierUI).",
+    "qualifier_name": "MeSH qualifier name the heading is paired with (QualifierName/String).",
 }
 
 _SCD2 = {
@@ -316,7 +328,7 @@ COLUMNS = {
     "hcpcs_codes": "Current HCPCS Level II codes mapped to the package, separated by '; '.",
     # VA MED-RT ingredient to condition links
     "relation": "MED-RT association: may_treat or may_prevent.",
-    "mesh_id": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID.",
+    "mesh_id": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...).",
     "condition_name": "Condition name as MED-RT gives it for the MeSH ID.",
     "ingredient_name": "Ingredient name as MED-RT gives it for the RxCUI.",
     "medrt_version": "MED-RT release the link was read from, YYYY.MM.DD, from the file name.",
@@ -332,6 +344,23 @@ COLUMNS = {
     "field": "Column the rejected value was in.",
     "value": "The rejected value; null for CPT-coded rows, which are counted but never shown.",
     "reason": "Why the value was rejected, for example bad_date, duplicate_key or cpt_withheld.",
+    # NLM MeSH concept to descriptor mapping
+    "descriptor_id": "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on.",
+    "descriptor_name": "MeSH descriptor name, from the MeSH year in mesh_year.",
+    "record_type": "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...).",
+    "record_ui": "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...).",
+    "record_name": "Name of the MeSH record holding the concept.",
+    "record_class": "Class of that record: for descriptors 1 topical; for supplementary records 1 chemical, 2 protocol, 3 disease, 4 organism.",
+    "concept_name": "MeSH concept name.",
+    "is_preferred_concept": "true when the concept is its record's preferred concept.",
+    "is_major_heading": "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts.",
+    "mesh_year": "MeSH production year of the file the mapping was read from.",
+    "mesh_concept_descriptor_sk": "Surrogate key for this version of the concept to descriptor mapping.",
+    "is_primary": "true for the one descriptor the condition rolls up to: its only descriptor, or its only major heading; no row is primary when that is ambiguous.",
+    "mesh_descriptor_id": "MeSH descriptor ID (D...) the condition rolls up to in the current MeSH; null when it has several and none is the only major heading, or MeSH lacks it.",
+    "mesh_descriptor_name": "Name of that MeSH descriptor.",
+    "mesh_record_type": "MeSH record the condition's ID was found in: descriptor or supplementary; null when MeSH lacks it.",
+    "mesh_descriptor_count": "Number of MeSH descriptors the condition rolls up to; more than 1 only for supplementary records.",
 }
 
 # Where a name means something more specific in one table.
@@ -382,6 +411,20 @@ TABLE_COLUMNS = {
     ("medrt_indication_history", "rxcui"): "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from.",
     ("bridge_ingredient_condition", "rxcui"): "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from.",
     ("fact_nadac_price", "as_of_date"): "Date of the latest weekly NADAC file that carried this rate.",
+    ("mesh_descriptor_concept", "_line_number"): "Position of the DescriptorRecord in the XML file, counting from 1; one row per concept.",
+    ("mesh_descriptor_concept", "_source_field_count"): "Number of child elements the DescriptorRecord had.",
+    ("mesh_descriptor_concept", "_extra_fields"): "Always null: the extractor reads named fields only; the full record stays in the raw file.",
+    ("mesh_scr_concept", "_line_number"): "Position of the SupplementalRecord in the XML file, counting from 1; one row per concept.",
+    ("mesh_scr_concept", "_source_field_count"): "Number of child elements the SupplementalRecord had.",
+    ("mesh_scr_concept", "_extra_fields"): "Always null: the extractor reads named fields only; the full record stays in the raw file.",
+    ("mesh_scr_heading", "_line_number"): "Position of the SupplementalRecord in the XML file, counting from 1; one row per heading.",
+    ("mesh_scr_heading", "_source_field_count"): "Number of child elements the SupplementalRecord had.",
+    ("mesh_scr_heading", "_extra_fields"): "Always null: the extractor reads named fields only; the full record stays in the raw file.",
+    ("mesh_scr_heading", "descriptor_ui"): ("As delivered, text. Descriptor the supplementary record is indexed under; a "
+                                            "leading * marks a major heading (HeadingMappedTo/DescriptorReferredTo/DescriptorUI)."),
+    ("mesh_scr_heading", "descriptor_name"): "As delivered, text. Name of that descriptor (DescriptorReferredTo/DescriptorName/String).",
+    ("mesh_concept_descriptor", "mesh_id"): "MeSH concept ID, M followed by 7 or 9 digits.",
+    ("mesh_concept_descriptor_history", "mesh_id"): "MeSH concept ID, M followed by 7 or 9 digits.",
 }
 
 

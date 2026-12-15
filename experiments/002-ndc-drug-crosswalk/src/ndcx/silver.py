@@ -49,7 +49,7 @@ create or replace macro pbool(s) as case
 create or replace macro bad(raw, parsed) as nullif(trim(raw), '') is not null and parsed is null;
 """
 
-# name -> (spec, silver input table, required bronze source)
+# name -> (spec, silver input table, required bronze source or sources, any one of which will do)
 HISTORIES = {
     "package": (scd2.SCD2Spec(
         "package", ("ndc11",),
@@ -91,6 +91,11 @@ HISTORIES = {
     "medrt_indication": (scd2.SCD2Spec(
         "medrt_indication", ("rxcui", "relation", "mesh_id"), tracked=("condition_name", "ingredient_name"),
         carried=("medrt_version",)), "medrt_indication", "medrt_association"),
+    "mesh_concept_descriptor": (scd2.SCD2Spec(
+        "mesh_concept_descriptor", ("mesh_id", "descriptor_id"),
+        tracked=("descriptor_name", "record_type", "record_ui", "is_major_heading"),
+        carried=("record_name", "record_class", "concept_name", "is_preferred_concept", "mesh_year")),
+        "mesh_concept_descriptor", ("mesh_descriptor_concept", "mesh_scr_concept")),
 }
 
 # MED-RT relations published: an ingredient's reference indications. CI_with (contraindications),
@@ -505,10 +510,10 @@ class Silver:
                    nullif(regexp_extract(_source_member, '([0-9]{{4}}\\.[0-9]{{2}}\\.[0-9]{{2}})', 1), '')
                        as medrt_version,
                    case when not regexp_full_match(coalesce(pstr(from_code), ''), '[0-9]+') then 'rxcui_not_numeric'
-                        -- MED-RT gives MeSH concept IDs (M + 7 digits, for example M0027589);
+                        -- MED-RT gives MeSH concept IDs (M + 7 or 9 digits, for example M0027589);
                         -- descriptor (D...) and supplementary (C...) IDs are accepted too.
                         when not regexp_full_match(coalesce(upper(pstr(to_code)), ''),
-                                                   'M[0-9]{{7}}|[CD][0-9]{{6}}([0-9]{{3}})?')
+                                                   'M[0-9]{{7}}([0-9]{{2}})?|[CD][0-9]{{6}}([0-9]{{3}})?')
                             then 'mesh_id_malformed' end as medrt_reason
             from medrt_association
             where pstr(name) in ({rels}) and lower(pstr(from_namespace)) = 'rxnorm'
@@ -527,6 +532,97 @@ class Silver:
         valid = self.con.sql("select count(*) from medrt_typed where medrt_reason is null").fetchone()[0]
         self.report["medrt"] = {"links": t.num_rows, "duplicates_collapsed": valid - t.num_rows,
                                 "versions": sorted({v for v in t.column("medrt_version").to_pylist() if v})}
+
+    # -- NLM MeSH ----------------------------------------------------------------
+    def mesh(self) -> None:
+        """MeSH concept (M...) to descriptor (D...): one row per concept and descriptor it rolls up to.
+
+        A concept in a descriptor record belongs to that descriptor. A concept in a
+        supplementary concept record (C...) rolls up to each descriptor the record is
+        indexed under (its HeadingMappedTo list), so it can have several; NLM's ``*``
+        marks a major heading. A heading repeated with different qualifiers is kept
+        once. Descriptor and supplementary files arrive on their own schedules, so a
+        snapshot holding either one is merged with the latest partition of the other.
+        """
+        if not (self.present.get("mesh_descriptor_concept") or self.present.get("mesh_scr_concept")):
+            return
+        has_desc = self.bronze("mesh_descriptor_concept", latest=True)
+        has_scr = self.bronze("mesh_scr_concept", latest=True) and self.bronze("mesh_scr_heading", latest=True)
+        # NLM's older IDs have 7 digits after the M; newer ones 9 (M000615203), like D and C's 6 and 9.
+        concept_ok, descriptor_ok = "'M[0-9]{7}([0-9]{2})?'", "'D[0-9]{6}([0-9]{3})?'"
+        year = "nullif(regexp_extract(_source_member, '(desc|supp)([0-9]{4})', 2), '')"
+        parts = []
+        if has_desc:
+            self.con.sql(f"""
+                create or replace temp view mesh_desc_typed as
+                select *, upper(pstr(concept_ui)) as mesh_id, upper(pstr(descriptor_ui)) as descriptor_id,
+                       {year} as mesh_year,
+                       case when not regexp_full_match(coalesce(upper(pstr(concept_ui)), ''), {concept_ok})
+                                then 'mesh_concept_ui_malformed'
+                            when not regexp_full_match(coalesce(upper(pstr(descriptor_ui)), ''), {descriptor_ok})
+                                then 'mesh_descriptor_ui_malformed' end as mesh_reason
+                from mesh_descriptor_concept""")
+            parts.append("""
+                select mesh_id, descriptor_id, pstr(descriptor_name) as descriptor_name, 'descriptor' as record_type,
+                       descriptor_id as record_ui, pstr(descriptor_name) as record_name,
+                       pstr(descriptor_class) as record_class, pstr(concept_name) as concept_name,
+                       pbool(preferred_concept_yn) as is_preferred_concept, false as is_major_heading, mesh_year
+                from mesh_desc_typed where mesh_reason is null""")
+            if self.present.get("mesh_descriptor_concept"):
+                for reason, field in (("mesh_concept_ui_malformed", "concept_ui"),
+                                      ("mesh_descriptor_ui_malformed", "descriptor_ui")):
+                    self.reject("mesh_descriptor_concept", field, field, "mesh_reason",
+                                f"mesh_reason = '{reason}'", "mesh_desc_typed")
+        if has_scr:
+            self.con.sql(f"""
+                create or replace temp view mesh_scr_typed as
+                select c.*, upper(pstr(c.concept_ui)) as mesh_id, upper(pstr(c.supplemental_record_ui)) as record_ui,
+                       {year} as mesh_year,
+                       case when not regexp_full_match(coalesce(upper(pstr(c.concept_ui)), ''), {concept_ok})
+                            then 'mesh_concept_ui_malformed' end as mesh_reason
+                from mesh_scr_concept c""")
+            self.con.sql(f"""
+                create or replace temp view mesh_heading_typed as
+                select h.*, upper(pstr(h.supplemental_record_ui)) as record_ui,
+                       upper(ltrim(pstr(h.descriptor_ui), '*')) as descriptor_id,
+                       starts_with(coalesce(pstr(h.descriptor_ui), ''), '*') as is_major_heading,
+                       case when not regexp_full_match(coalesce(upper(ltrim(pstr(h.descriptor_ui), '*')), ''),
+                                                       {descriptor_ok})
+                            then 'mesh_descriptor_ui_malformed' end as mesh_reason
+                from mesh_scr_heading h""")
+            parts.append("""
+                select c.mesh_id, h.descriptor_id, pstr(h.descriptor_name) as descriptor_name,
+                       'supplementary' as record_type, c.record_ui, pstr(c.supplemental_record_name) as record_name,
+                       pstr(c.scr_class) as record_class, pstr(c.concept_name) as concept_name,
+                       pbool(c.preferred_concept_yn) as is_preferred_concept, h.is_major_heading, c.mesh_year
+                from mesh_scr_typed c join mesh_heading_typed h on h.record_ui = c.record_ui
+                where c.mesh_reason is null and h.mesh_reason is null""")
+            if self.present.get("mesh_scr_concept"):
+                self.reject("mesh_scr_concept", "concept_ui", "concept_ui", "mesh_reason",
+                            "mesh_reason = 'mesh_concept_ui_malformed'", "mesh_scr_typed")
+                self.reject("mesh_scr_heading", "descriptor_ui", "descriptor_ui", "mesh_reason",
+                            "mesh_reason = 'mesh_descriptor_ui_malformed'", "mesh_heading_typed")
+        if not parts:
+            return
+        t = self.write("mesh_concept_descriptor", f"""
+            with m as ({" union all ".join(parts)})
+            select mesh_id, descriptor_id, arg_max(descriptor_name, is_major_heading) as descriptor_name,
+                   any_value(record_type) as record_type, any_value(record_ui) as record_ui,
+                   any_value(record_name) as record_name, any_value(record_class) as record_class,
+                   any_value(concept_name) as concept_name, bool_or(is_preferred_concept) as is_preferred_concept,
+                   bool_or(is_major_heading) as is_major_heading, max(mesh_year) as mesh_year,
+                   date '{self.snap.isoformat()}' as snapshot_date
+            from m group by mesh_id, descriptor_id order by mesh_id, descriptor_id""")
+        report = {"mappings": t.num_rows,
+                  "concepts": self.con.sql("select count(distinct mesh_id) from s_mesh_concept_descriptor").fetchone()[0],
+                  "years": sorted({y for y in t.column("mesh_year").to_pylist() if y})}
+        if has_scr:
+            report["scr_concepts_without_heading"] = self.con.sql("""
+                select count(distinct c.mesh_id) from mesh_scr_typed c
+                where c.mesh_reason is null
+                  and not exists (select 1 from mesh_heading_typed h where h.record_ui = c.record_ui
+                                  and h.mesh_reason is null)""").fetchone()[0]
+        self.report["mesh"] = report
 
     # -- CMS -------------------------------------------------------------------
     def nadac(self) -> None:
@@ -707,7 +803,8 @@ class Silver:
     def merge_histories(self) -> None:
         merged = {}
         for name, (spec, table, required) in HISTORIES.items():
-            if not self.present.get(required) or table not in self.report["tables"]:
+            needed = (required,) if isinstance(required, str) else required
+            if not any(self.present.get(r) for r in needed) or table not in self.report["tables"]:
                 merged[name] = "skipped: source absent"
                 continue
             path = history_path(self.silver_root, name)
@@ -722,7 +819,7 @@ class Silver:
 
 def build_silver(bronze_root: Path, silver_root: Path, snapshot_date: date, present: dict[str, bool]) -> dict:
     s = Silver(bronze_root, silver_root, snapshot_date, present)
-    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.medrt, s.nadac, s.asp, s.mdrp, s.sdud,
+    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.medrt, s.mesh, s.nadac, s.asp, s.mdrp, s.sdud,
                  s.write_rejects, s.merge_histories):
         t0 = time.monotonic()
         log.info("silver %s: starting", step.__name__)

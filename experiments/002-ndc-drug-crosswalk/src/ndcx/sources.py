@@ -31,11 +31,19 @@ is how they get corrected.
 * CMS Medicaid Drug Rebate Program product file, CSV.
 * CMS Medicaid State Drug Utilization Data, CSV, one file per year (field
   descriptions: https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf).
-* VA MED-RT, the one XML source: ``Core_MEDRT_YYYY.MM.DD_XML.xml`` inside
+* VA MED-RT, XML: ``Core_MEDRT_YYYY.MM.DD_XML.xml`` inside
   ``Core_MEDRT_XML.zip``, which NCI EVS overwrites with each monthly release
   (https://evs.nci.nih.gov/ftp1/MED-RT/; MED-RT Documentation, table 1). Bronze
   reads its ``<association>`` records, one row each, with these child elements
   as columns; nested children (qualifiers) go to ``_extra_fields``.
+* NLM MeSH, XML: descriptor records (``desc<year>.xml`` in ``desc<year>.zip``)
+  and supplementary concept records (``supp<year>.xml`` in ``supp<year>.zip``)
+  (https://www.nlm.nih.gov/databases/download/mesh.html). MeSH records are
+  large and deeply nested, so ``mesh.py`` reads only the fields the
+  concept-to-descriptor mapping needs, one row per concept or per heading
+  mapping; the files themselves stay in ``raw/``. Terms: free, crediting NLM
+  and naming the MeSH year
+  (https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html).
 """
 
 from __future__ import annotations
@@ -69,6 +77,7 @@ class Source:
     multi: bool = False             # several matching files append to one partition
     acquire_url: str | None = None  # stable download URL, if there is one
     xml_record: str | None = None   # XML source: the element that is one record (its children are columns)
+    xml_rows: str | None = None     # XML source whose rows a named extractor in mesh.py makes from each record
 
     def canonical(self, delivered: str) -> str | None:
         n = normalise(delivered)
@@ -109,6 +118,12 @@ FDA_EXCLUDED_ZIP = "ndc_excluded.zip"
 RXNORM_ZIP = "RxNorm_full_prescribe_*.zip"
 # The fixed name holds the current release; an archived one is Core_MEDRT_YYYY.MM.DD_XML.zip.
 MEDRT_ZIP = "core_medrt*_xml.zip"
+# NLM publishes MeSH per production year: the next year's files appear each November, and the
+# year in the download address moves with them. Any year's file is read; acquire fetches this one.
+MESH_YEAR = 2027
+MESH_DESC_ZIP = "desc[0-9][0-9][0-9][0-9].zip"
+MESH_SUPP_ZIP = "supp[0-9][0-9][0-9][0-9].zip"
+_MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
 
 SOURCES: tuple[Source, ...] = (
     Source("fda_ndc_product", "fda_ndc", FDA_NDC_ZIP, FDA_PRODUCT, "\t", r"(?i)(.*/)?product\.txt",
@@ -170,6 +185,17 @@ SOURCES: tuple[Source, ...] = (
         namespace name from_namespace from_name from_code to_namespace to_name to_code
         """), member=r"(?i)(.*/)?core_medrt_[0-9.]*_?xml\.xml", xml_record="association",
            acquire_url="https://evs.nci.nih.gov/ftp1/MED-RT/Core_MEDRT_XML.zip"),
+    Source("mesh_descriptor_concept", "mesh_desc", MESH_DESC_ZIP, _cols("""
+        descriptor_ui descriptor_name descriptor_class concept_ui concept_name preferred_concept_yn
+        """), member=r"(?i)(.*/)?desc[0-9]{4}\.xml", xml_record="DescriptorRecord",
+           xml_rows="descriptor_concepts", acquire_url=f"{_MESH_URL}desc{MESH_YEAR}.zip"),
+    Source("mesh_scr_concept", "mesh_supp", MESH_SUPP_ZIP, _cols("""
+        supplemental_record_ui supplemental_record_name scr_class concept_ui concept_name preferred_concept_yn
+        """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord",
+           xml_rows="scr_concepts", acquire_url=f"{_MESH_URL}supp{MESH_YEAR}.zip"),
+    Source("mesh_scr_heading", "mesh_supp", MESH_SUPP_ZIP, _cols("""
+        supplemental_record_ui descriptor_ui descriptor_name qualifier_ui qualifier_name
+        """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord", xml_rows="scr_headings"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
 

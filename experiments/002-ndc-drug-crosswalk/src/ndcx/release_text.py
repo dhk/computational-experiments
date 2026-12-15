@@ -25,7 +25,7 @@ SUMMARY = (
     "Every U.S. drug package and product known to FDA's NDC Directory and NSDE, joined by National Drug "
     "Code to RxNorm concepts (NLM), Medicaid acquisition costs (NADAC), Medicare Part B payment limits and "
     "HCPCS codes (ASP), Medicaid rebate status and Medicaid State Drug Utilization Data (CMS), and the "
-    "conditions VA MED-RT says each ingredient may treat or prevent. A star schema "
+    "conditions VA MED-RT says each ingredient may treat or prevent, keyed to MeSH descriptors (NLM). A star schema "
     "with Type 2 history, rebuilt from the government files each week; ndc_wide gives one flat current row "
     "per package."
 )
@@ -54,7 +54,9 @@ RULES = (
     "coverage. Nothing here is for clinical or dosing decisions.",
     "bridge_ingredient_condition holds VA MED-RT reference links: say an ingredient 'may treat' or 'may "
     "prevent' a condition (VA MED-RT), never that a drug is approved or indicated for it. Contraindications "
-    "are not published. To reach a package, join bridge_ndc_ingredient on ingredient_rxcui = rxcui.",
+    "are not published. To reach a package, join bridge_ndc_ingredient on ingredient_rxcui = rxcui. To join "
+    "conditions to PubMed, ClinicalTrials.gov or Wikidata, use mesh_descriptor_id (D...), not mesh_id (a MeSH "
+    "concept, M...); it is null where a condition rolls up to several descriptors, which bridge_condition_descriptor lists.",
     "Pin the release tag when reading the files, so a result can be reproduced.",
 )
 
@@ -146,9 +148,21 @@ TABLES: dict[str, dict] = {
     "dim_condition": {
         "grain": "One row per MeSH condition that MED-RT links to an ingredient.",
         "primary_key": ("mesh_id",),
-        "joins": ("mesh_id to bridge_ingredient_condition.",),
+        "joins": ("mesh_id to bridge_ingredient_condition and bridge_condition_descriptor; mesh_descriptor_id to "
+                  "MeSH descriptors elsewhere (PubMed, ClinicalTrials.gov, Wikidata).",),
         "notes": ("condition_name is MED-RT's latest name for the MeSH ID; has_current_link is false once every "
-                  "link to it has closed.",),
+                  "link to it has closed.",
+                  "mesh_id is a MeSH concept (M...); mesh_descriptor_id is the descriptor (D...) it rolls up to in "
+                  "the current MeSH, null when there are several and none is the only major heading, or MeSH "
+                  "lacks the concept."),
+    },
+    "bridge_condition_descriptor": {
+        "grain": "One row per MED-RT condition and MeSH descriptor it rolls up to, in the current MeSH.",
+        "primary_key": ("mesh_id", "descriptor_id"),
+        "joins": ("mesh_id to dim_condition and bridge_ingredient_condition.",),
+        "notes": ("A concept in a descriptor record has one descriptor; one in a supplementary record (C...) has "
+                  "a row per heading NLM indexes it under. is_primary marks the one dim_condition uses.",
+                  "Current state only: the mapping is from the latest MeSH files the pipeline read (mesh_year)."),
     },
     "bridge_ingredient_condition": {
         "grain": "One row per RxNorm ingredient, MED-RT relation, MeSH condition and version.",
@@ -156,7 +170,9 @@ TABLES: dict[str, dict] = {
         "joins": ("rxcui to bridge_ndc_ingredient.ingredient_rxcui or dim_rxnorm_concept; mesh_id to "
                   "dim_condition.",),
         "notes": ("relation is may_treat or may_prevent. These are VA reference links, not FDA-approved "
-                  "indications.",),
+                  "indications.",
+                  "mesh_descriptor_id is the condition's descriptor in the current MeSH, the same on every version "
+                  "of a link."),
     },
     "bridge_ndc_ingredient": {
         "grain": "One row per current package and RxNorm ingredient (IN, PIN or MIN).",
@@ -214,7 +230,9 @@ SECTIONS = (
         "- **CMS NADAC:** weekly national average drug acquisition cost per unit.\n"
         "- **CMS ASP pricing files:** Medicare Part B payment limits and the NDC to HCPCS crosswalk.\n"
         "- **CMS Medicaid Drug Rebate Program product file** and **State Drug Utilization Data.**\n"
-        "- **VA MED-RT:** may_treat and may_prevent links from RxNorm ingredients to MeSH conditions.")),
+        "- **VA MED-RT:** may_treat and may_prevent links from RxNorm ingredients to MeSH conditions.\n"
+        "- **NLM MeSH:** each condition's MeSH concept rolled up to its descriptor (main heading); the MeSH year is "
+        "in mesh_year.")),
     ("withheld", "What is withheld", (
         "- **CPT codes** (AMA licence) never reach silver or gold. The stager refuses a file that holds a "
         "CPT-shaped code.\n"

@@ -21,7 +21,11 @@ MED-RT is XML. Each record element (``Source.xml_record``) becomes a row: its
 child elements' text fills the canonical columns, and any other child, or a
 nested one such as a qualifier, goes to ``_extra_fields``. For XML rows
 ``_line_number`` is the record's position in the file, from 1, and
-``_source_field_count`` its number of child elements. The parser is the
+``_source_field_count`` its number of child elements. MeSH records are read by
+an extractor (``Source.xml_rows``, ``mesh.py``) that makes one row per concept
+or heading mapping from the fields it needs; those rows carry their record's
+position and child count, and no extras: the full records stay in ``raw/``.
+The parser is the
 standard library's expat, which fetches no external entities and, from expat
 2.4, refuses entity-expansion attacks.
 """
@@ -46,6 +50,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .mesh import EXTRACTORS
 from .sources import SOURCES, Source, find_files
 
 BATCH_ROWS = 100_000
@@ -191,8 +196,9 @@ def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: di
     cols = writer.cols
     seen: set[str] = set()
     unexpected: set[str] = set()
-    rows = depth = 0
+    rows = depth = records = 0
     root = None
+    extract = EXTRACTORS[source.xml_rows] if source.xml_rows else None
     for event, el in iterparse(fh, events=("start", "end")):
         if event == "start":
             if root is None:
@@ -200,7 +206,20 @@ def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: di
             depth += 1
             continue
         depth -= 1
-        if _local(el.tag) == source.xml_record:
+        if extract is not None and _local(el.tag) == source.xml_record:
+            records += 1  # MeSH: the extractor's rows, each carrying the record's position
+            for values in extract(el):
+                seen.update(k for k, v in values.items() if v is not None)
+                for c in source.columns:
+                    cols[c].append(values.get(c))
+                cols["_line_number"].append(records)
+                cols["_source_field_count"].append(len(el))
+                cols["_extra_fields"].append(None)
+                rows += 1
+                if rows % BATCH_ROWS == 0:
+                    writer.flush()
+            el.clear()
+        elif _local(el.tag) == source.xml_record:
             values: dict[str, str] = {}
             extras: dict[str, list] = {}
             children = list(el)
