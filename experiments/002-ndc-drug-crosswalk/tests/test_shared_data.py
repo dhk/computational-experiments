@@ -18,6 +18,20 @@ FIRST, SECOND = sample.SNAPSHOTS
 EXPECT_MEDRT = {"medrt": FIRST}
 
 
+@pytest.fixture(autouse=True)
+def own_config(tmp_path, monkeypatch):
+    """Each test names its own shared folder, apart from the session's ``built`` one."""
+    monkeypatch.setenv(dataroot.CONFIG_ENV, str(tmp_path / "config" / "shared-data.json"))
+
+
+def _shared_copy(built, tmp_path):
+    """A copy of the built sample that is this test's one shared folder."""
+    root = tmp_path / "data"
+    shutil.copytree(built, root)
+    dataroot.mark(root, "shared", execute=True, out=lambda *_: None)  # keeps the copied id, writes the config
+    return root
+
+
 # -- the data folder ------------------------------------------------------------------------
 
 def test_there_is_no_default_data_folder(monkeypatch):
@@ -61,25 +75,73 @@ def test_downloads_go_only_into_the_shared_folder_and_the_sample_only_into_a_tri
 
 # -- acquire ---------------------------------------------------------------------------------
 
+def _fake_fetch(calls, fail=()):
+    def fetch(url, dest, via="auto", finish=True):
+        calls.append(url)
+        if url in fail:
+            dest.with_name(dest.name + ".part").write_bytes(b"half")
+            raise OSError(f"curl failed for {url}")
+        part = dest.with_name(dest.name + ".part")
+        part.write_bytes(url.encode())
+        info = {"url": url, "sha256": acquire.sha256_file(part), "bytes": part.stat().st_size}
+        if finish:
+            part.replace(dest)
+        return info
+    return fetch
+
+
 def test_acquire_picks_families_and_never_replaces_a_raw_file(tmp_path, monkeypatch):
     assert set(acquire.acquire_targets({"medrt"})) == {"Core_MEDRT_XML.zip"}
     with pytest.raises(ValueError, match="no download address"):
         acquire.acquire_targets({"cms_asp"})
     calls = []
-
-    def fake_fetch(url, dest, via="auto"):
-        calls.append(url)
-        dest.write_bytes(b"x")
-        return {"url": url, "sha256": "x", "bytes": 1}
-
-    monkeypatch.setattr(acquire, "_fetch", fake_fetch)
+    monkeypatch.setattr(acquire, "_fetch", _fake_fetch(calls))
     raw = tmp_path / "raw"
-    acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"medrt"}))
+    snap_dir = raw / "2026-12-14"
+    snap_dir.mkdir(parents=True)
+    (snap_dir / "desc2026.zip").write_bytes(b"placed by hand")  # not a recorded download
     with pytest.raises(FileExistsError, match="never replaced"):
         acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"medrt", "mesh_desc"}))
-    assert len(calls) == 1  # refused before downloading anything
-    acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"mesh_desc"}))
-    assert set(acquire.read_manifest(raw / "2026-12-14")["files"]) == {"Core_MEDRT_XML.zip", "desc2026.zip"}
+    assert calls == []  # refused before downloading anything
+    (snap_dir / "desc2026.zip").unlink()
+    acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"medrt"}))
+    acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"medrt", "mesh_desc"}))
+    assert len(calls) == 2  # MED-RT was not fetched again
+    assert set(acquire.read_manifest(snap_dir)["files"]) == {"Core_MEDRT_XML.zip", "desc2026.zip"}
+    (snap_dir / "Core_MEDRT_XML.zip").write_bytes(b"changed")
+    with pytest.raises(FileExistsError, match="no longer matches"):
+        acquire.acquire(raw, date(2026, 12, 14), acquire.acquire_targets({"medrt"}))
+
+
+def test_acquire_retried_after_a_failed_download_fetches_only_the_rest(tmp_path, monkeypatch):
+    targets = acquire.acquire_targets({"medrt", "mesh_desc", "mesh_supp"})
+    desc = targets["desc2026.zip"]
+    calls = []
+    monkeypatch.setattr(acquire, "_fetch", _fake_fetch(calls, fail={desc}))
+    raw = tmp_path / "raw"
+    snap_dir = raw / "2026-12-14"
+    with pytest.raises(OSError, match="curl failed"):
+        acquire.acquire(raw, date(2026, 12, 14), targets)
+    assert set(acquire.read_manifest(snap_dir)["files"]) == {"Core_MEDRT_XML.zip"}  # recorded as it finished
+    assert not list(snap_dir.glob("*.part"))
+    calls.clear()
+    monkeypatch.setattr(acquire, "_fetch", _fake_fetch(calls))
+    acquire.acquire(raw, date(2026, 12, 14), targets)  # the same command again
+    assert sorted(calls) == sorted(u for n, u in targets.items() if n != "Core_MEDRT_XML.zip")
+    m = acquire.read_manifest(snap_dir)["files"]
+    assert set(m) == set(targets) and m["Core_MEDRT_XML.zip"]["url"] == targets["Core_MEDRT_XML.zip"]
+
+
+def test_acquire_finishes_a_move_a_crash_interrupted(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(acquire, "_fetch", _fake_fetch(calls))
+    raw = tmp_path / "raw"
+    snap_dir = raw / "2026-12-14"
+    targets = acquire.acquire_targets({"medrt"})
+    acquire.acquire(raw, date(2026, 12, 14), targets)
+    (snap_dir / "Core_MEDRT_XML.zip").replace(snap_dir / "Core_MEDRT_XML.zip.part")  # recorded, not yet renamed
+    acquire.acquire(raw, date(2026, 12, 14), targets)
+    assert len(calls) == 1 and (snap_dir / "Core_MEDRT_XML.zip").exists()
 
 
 # -- builds ----------------------------------------------------------------------------------
@@ -101,7 +163,7 @@ def test_rebuild_refuses_before_deleting_when_an_expected_source_has_no_raw_file
     root = _sample_without(tmp_path, "Core_MEDRT*")
     (root / "gold").mkdir()
     (root / "gold" / "keep.parquet").write_bytes(b"kept")
-    with pytest.raises(pipeline.MissingSourceError, match="(?s)nothing deleted.*medrt"):
+    with pytest.raises(pipeline.MissingSourceError, match="(?s)nothing changed.*medrt"):
         pipeline.rebuild(root, expected=EXPECT_MEDRT)
     assert (root / "gold" / "keep.parquet").exists()
     pipeline.rebuild(root, expected={"medrt": date(2027, 1, 1)})  # not expected yet: builds, empty
@@ -155,6 +217,7 @@ def test_load_refuses_to_replace_rows_with_an_empty_table(built, tmp_path):
     shutil.copytree(built, root)
     path = root / "gold" / "bridge_ingredient_condition.parquet"
     pq.write_table(pq.read_table(path).slice(0, 0), path)
+    pipeline.write_build_record(root, SECOND)  # as if the build itself had made it empty
     name = "ndc.bridge_ingredient_condition"
 
     def live(_project, sql):
@@ -168,9 +231,9 @@ def test_load_refuses_to_replace_rows_with_an_empty_table(built, tmp_path):
 
 
 def test_load_and_check_name_a_missing_expected_source(built, tmp_path, monkeypatch):
-    root = tmp_path / "data"
-    shutil.copytree(built, root)
+    root = _shared_copy(built, tmp_path)
     shutil.rmtree(root / "bronze" / "medrt_association")
+    pipeline.write_build_record(root, SECOND)
     monkeypatch.setattr(pipeline, "EXPECTED_FROM", {"medrt": FIRST})
     problems = bigquery.load_problems(root, SECOND, live=False, query=_no_query)
     assert len(problems) == 1 and problems[0].startswith("source: medrt is expected from")
@@ -188,7 +251,11 @@ def test_only_a_missing_gold_file_is_a_local_problem(built, tmp_path):
     shutil.copytree(built, root)
     path = root / "gold" / "dim_condition.parquet"
     pq.write_table(pq.read_table(path).slice(0, 0), path)
+    pipeline.write_build_record(root, SECOND)
     assert bigquery.local_problems(root, SECOND) == []  # empty is caught against BigQuery, not here
     path.unlink()
+    assert bigquery.local_problems(root, SECOND) == [
+        "build: gold/dim_condition.parquet is gone since the 2026-11-29 build"]
+    pipeline.write_build_record(root, SECOND)  # a build that did not make it
     assert bigquery.local_problems(root, SECOND) == [
         "local build has no ndc.dim_condition: build 2026-11-29 first"]

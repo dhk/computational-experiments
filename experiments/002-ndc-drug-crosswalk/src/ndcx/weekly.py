@@ -322,7 +322,7 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
 
     try:
         report = pipeline.build_snapshot(data_root, snap, workers=workers)
-    except pipeline.MissingSourceError as exc:  # downloaded and in bronze/silver; gold left as it was
+    except pipeline.MissingSourceError as exc:  # a file did not load, or a source is missing: no gold, no record
         att.append(str(exc))
         return done("needs-a-look")
     summary = pipeline.summary(report)
@@ -362,8 +362,9 @@ def main(argv=None) -> int:
     dataroot.require(args.data, "weekly-refresh", ("shared",))  # downloads land in the shared folder only
     started = datetime.now(UTC).isoformat(timespec="seconds")
     try:
-        result = run(args.data, args.snapshot_date, dry_run=args.dry_run, build=not args.no_build,
-                     publish_after=args.publish, workers=args.workers, min_days=args.min_days, via=args.via)
+        with dataroot.lock(args.data, "weekly-refresh"):  # no rebuild or hand download at the same time
+            result = run(args.data, args.snapshot_date, dry_run=args.dry_run, build=not args.no_build,
+                         publish_after=args.publish, workers=args.workers, min_days=args.min_days, via=args.via)
         code = 0 if result["status"] in OK and not result["attention"] else 2
     except Exception as exc:  # noqa: BLE001 - the cron log needs the reason
         result, code = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}, 1

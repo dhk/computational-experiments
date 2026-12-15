@@ -22,7 +22,8 @@ def world(tmp_path):
     src.mkdir()
     snap = sample.SNAPSHOTS[1]
     sample._zip(src / "ndctext.zip", sample.ndc_zip(snap))
-    sample._zip(src / "ndc_excluded.zip", sample.excluded_zip(snap))
+    # FDA never posts an empty excluded file, and a file with no rows does not load
+    sample._zip(src / "ndc_excluded.zip", sample.excluded_zip(sample.SNAPSHOTS[0]))
     (src / "nadac_2026.csv").write_text(sample.nadac(snap), newline="")
     sample._zip(src / "nsde.zip", {"Comprehensive NDC SPL Data Elements File.csv": sample.nsde()})
     targets = [
@@ -147,6 +148,7 @@ def test_asp_reminder_names_the_quarter_that_is_due(tmp_path):
 
 
 def test_main_writes_the_last_result_and_exits_2_when_something_needs_a_look(tmp_path, monkeypatch):
+    monkeypatch.setenv(dataroot.CONFIG_ENV, str(tmp_path / "shared-data.json"))
     root = tmp_path / "data"
     (root / "raw" / "2026-12-06").mkdir(parents=True)
     dataroot.mark(root, "shared", execute=True)

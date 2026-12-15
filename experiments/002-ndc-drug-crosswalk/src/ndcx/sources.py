@@ -79,6 +79,7 @@ class Source:
     acquire_url: str | None = None  # stable download URL, if there is one
     xml_record: str | None = None   # XML source: the element that is one record (its children are columns)
     xml_rows: str | None = None     # XML source whose rows a named extractor in mesh.py makes from each record
+    allow_empty: bool = False       # True: a file with a header and no rows still counts as loaded (none today)
 
     def canonical(self, delivered: str) -> str | None:
         n = normalise(delivered)

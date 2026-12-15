@@ -13,6 +13,16 @@ only for sources present in the snapshot; the report says which were absent,
 and silver merges a history only when its source was present, so a quarterly
 CMS file missing from a weekly snapshot never closes its history.
 
+A partition counts as loaded only when its file parsed: every matching file
+had a member the source names, every member had a recognised header, and at
+least one row came out. The rows go to ``data.parquet.part`` and are moved to
+``data.parquet`` only then, beside a ``_loaded.json`` that names the snapshot,
+files, their SHA-256 from the manifest, members and rows (``LOADED``). A
+present file that fails leaves no partition at all, and the report says why
+(``failed``); the pipeline then stops the build, so silver never carries an
+older partition forward in place of a file that arrived but could not be read.
+No source is allowed zero rows (``Source.allow_empty`` is False for all).
+
 Header rows are found, not assumed: CMS's ASP files carry title lines above
 the header, so the header is the first of the first 50 rows that contains one
 of the source's anchor columns. Lines before it are counted as preamble.
@@ -58,6 +68,7 @@ PROGRESS_ROWS = 1_000_000
 LOG_FORMAT = "%(asctime)s %(message)s"
 log = logging.getLogger("ndcx")
 HEADER_SCAN = 50
+LOADED = "_loaded.json"
 LINEAGE = ("snapshot_date", "_source_family", "_source_member", "_source_sha256",
            "_line_number", "_source_field_count", "_extra_fields")
 csv.field_size_limit(sys.maxsize)
@@ -328,9 +339,35 @@ def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date
     stats["long_rows"] += long_
 
 
+def failure(source: Source, stats: dict) -> str | None:
+    """Why a present source's partition is not a load, or None when it is."""
+    if not stats["members"]:
+        return f"no member matching {source.member!r} in {stats['files']}"
+    if stats["header_not_found"]:
+        return f"no header with {list(source.anchors)} in the first {HEADER_SCAN} rows of {stats['header_not_found']}"
+    if stats["rows"] == 0 and not source.allow_empty:
+        return "no rows"
+    return None
+
+
+def partition_loaded(part_dir: Path) -> dict | None:
+    """The ``_loaded.json`` record of a bronze partition that loaded, or None (no record, or no file)."""
+    part_dir = Path(part_dir)
+    rec = part_dir / LOADED
+    if not (rec.exists() and (part_dir / "data.parquet").exists()):
+        return None
+    body = json.loads(rec.read_text())
+    return body if body.get("rows", 0) > 0 or body.get("allow_empty") else None
+
+
 def build_source(snap_dir: Path, bronze_root: Path, source: Source, snapshot_date: date,
                  manifest: dict | None = None) -> dict:
     paths = find_files(snap_dir, source.pattern)
+    part_dir = Path(bronze_root) / source.table / snapshot_date.isoformat()
+    out = part_dir / "data.parquet"
+    tmp = part_dir / "data.parquet.part"
+    for stale in (out, tmp, part_dir / LOADED):  # an earlier build of this snapshot is replaced, never kept
+        stale.unlink(missing_ok=True)
     if not paths:
         return {"present": False}
     if len(paths) > 1 and not source.multi:
@@ -340,20 +377,31 @@ def build_source(snap_dir: Path, bronze_root: Path, source: Source, snapshot_dat
     stats = {"present": True, "files": [p.name for p in paths], "rows": 0, "short_rows": 0, "long_rows": 0,
              "latin1_lines": 0, "preamble_lines": 0, "header_not_found": [], "headers": {},
              "members": []}
-    out = Path(bronze_root) / source.table / snapshot_date.isoformat() / "data.parquet"
     files = (manifest or {}).get("files", {})
-    writer = _Writer(out, bronze_schema(source))
+    shas = {p.name: (files.get(p.name) or {}).get("sha256") for p in paths}
+    writer = _Writer(tmp, bronze_schema(source))
     try:
         for p in paths:
-            sha = (files.get(p.name) or {}).get("sha256")
             for member, fh in _member_streams(p, source):
                 stats["members"].append(member)
-                parse_member(fh, member, source, sha, snapshot_date, writer, stats)
+                parse_member(fh, member, source, shas[p.name], snapshot_date, writer, stats)
     finally:
         writer.close()
     if not stats["members"]:
         stats["member_not_found"] = True
     stats["seconds"] = round(time.monotonic() - t0, 1)
+    why = failure(source, stats)
+    if why:
+        tmp.unlink(missing_ok=True)
+        stats["failed"] = why
+        log.warning("bronze %s: not loaded: %s", source.table, why)
+        return stats
+    tmp.replace(out)
+    (part_dir / LOADED).write_text(json.dumps({
+        "table": source.table, "family": source.family, "snapshot_date": snapshot_date.isoformat(),
+        "files": shas, "members": stats["members"], "rows": stats["rows"], "allow_empty": source.allow_empty,
+    }, indent=2) + "\n")
+    stats["loaded"] = True
     log.info("bronze %s: %s rows in %.0fs", source.table, f"{stats['rows']:,}", stats["seconds"])
     return stats
 

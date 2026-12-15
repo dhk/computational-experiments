@@ -644,11 +644,25 @@ def live_rows_query(project: str, layers=tuple(DATASETS)) -> str:
 
 
 def local_problems(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> list[str]:
-    """What the local build lacks before anything can be loaded: expected sources never loaded, gold not built."""
-    from .pipeline import missing_expected
+    """What the local build lacks before anything can be loaded or checked: a finished build of this
+    snapshot whose files are unchanged (``pipeline.build_record_problems``), every expected source
+    loaded, and silver's history for each expected source."""
+    from . import pipeline
+    from .silver import history_path
+    from .sources import BY_TABLE
 
-    problems = [f"source: {m}" for m in missing_expected(Path(data_root) / "bronze", snapshot_date)]
-    if "gold" in layers:
+    root = Path(data_root)
+    problems = [f"build: {m}" for m in pipeline.build_record_problems(root, snapshot_date, layers)]
+    problems += [f"source: {m}" for m in pipeline.missing_expected(root / "bronze", snapshot_date)]
+    if "silver" in layers:
+        for name, (_, _, required) in HISTORIES.items():
+            needed = (required,) if isinstance(required, str) else required
+            expected = pipeline.EXPECTED_FROM
+            due = [expected[BY_TABLE[t].family] for t in needed if BY_TABLE[t].family in expected]
+            if due and min(due) <= snapshot_date and not history_path(root / "silver", name).exists():
+                problems.append(f"silver: {DATASETS['silver']}.{name}_history is missing, though "
+                                f"{', '.join(needed)} is expected by {snapshot_date}")
+    if "gold" in layers and not any(p.startswith("build: ") for p in problems):  # else the files may not be gold's
         problems += [f"local build has no {n}: build {snapshot_date} first"
                      for n, v in local_counts(data_root, snapshot_date, ("gold",)).items() if v is None]
     return problems
@@ -734,9 +748,10 @@ def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PR
     want = local_counts(data_root, snapshot_date)
     missing = [n for n, v in want.items() if v is None]
     problems += [f"local build has no {n}: build {snapshot_date} before checking" for n in missing]
-    from .pipeline import missing_expected
-    # A source never loaded leaves per-snapshot tables at 0 locally and in BigQuery, which would match.
-    problems += [f"source: {m}" for m in missing_expected(Path(data_root) / "bronze", snapshot_date)]
+    # A source never loaded leaves per-snapshot tables at 0 locally and in BigQuery, which would match;
+    # and counts from a build of another snapshot, or from files changed since, prove nothing.
+    problems += [p for p in local_problems(data_root, snapshot_date)
+                 if not p.startswith("local build has no")]
     live = {r["table_name"]: int(r["row_count"])
             for r in query(project, count_query(project, [n for n in want if want[n] is not None], snapshot_date))}
     matched = 0

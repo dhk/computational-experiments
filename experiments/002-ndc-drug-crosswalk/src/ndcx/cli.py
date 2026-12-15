@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import sys
@@ -21,6 +22,8 @@ ROLES_FOR = {
     "bq-load": ("shared",), "bq-public": ("shared",), "bq-check": ("shared",),
     "site-export": ("shared",), "hf-stage": ("shared",), "changes": ("shared", "trial"),
 }
+# Commands that only read the data folder; every other one above holds its lock (dataroot.lock).
+READ_ONLY = {"bq-check", "changes"}
 
 
 def main(argv=None) -> None:
@@ -134,6 +137,14 @@ def main(argv=None) -> None:
         args.data = dataroot.resolve(args.data)
         if args.cmd in ROLES_FOR:
             dataroot.require(args.data, args.cmd, ROLES_FOR[args.cmd])
+    with contextlib.ExitStack() as held:
+        if (args.cmd in ROLES_FOR and args.cmd not in READ_ONLY and not listing) \
+                or (args.cmd == "data-root" and args.execute and args.data.is_dir()):
+            held.enter_context(dataroot.lock(args.data, args.cmd))
+        _run(args)
+
+
+def _run(args) -> None:
     if args.cmd == "data-root":
         dataroot.mark(args.data, args.role, execute=args.execute)
     elif args.cmd == "acquire":
@@ -244,7 +255,6 @@ def main(argv=None) -> None:
         except changes.ChangesError as e:
             sys.exit(f"changes: {e}")
         print(json.dumps(result, indent=2, default=site._jsonable))
-
 
 
 def _hf_stage(args) -> None:

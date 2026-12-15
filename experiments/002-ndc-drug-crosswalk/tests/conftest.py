@@ -1,9 +1,17 @@
+import os
 from pathlib import Path
 
 import duckdb
 import pytest
 
 from ndcx import dataroot, pipeline, sample
+
+
+def pytest_configure(config):
+    # Tests never read or write the real ~/.config/ndcx; tests that mark their own shared folder
+    # point NDCX_CONFIG somewhere else with monkeypatch.
+    import tempfile
+    os.environ[dataroot.CONFIG_ENV] = str(Path(tempfile.mkdtemp(prefix="ndcx-config-")) / "shared-data.json")
 
 
 @pytest.fixture(scope="session")

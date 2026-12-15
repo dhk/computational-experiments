@@ -30,6 +30,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import ndc, scd2
+from .bronze import partition_loaded
 
 log = logging.getLogger("ndcx")
 
@@ -115,8 +116,8 @@ def latest_partition(root: Path, table: str, snapshot_date: date) -> Path | None
     d = Path(root) / table
     if not d.exists():
         return None
-    dates = sorted(p.name for p in d.iterdir() if (p / "data.parquet").exists()
-                   and p.name <= snapshot_date.isoformat())
+    dates = sorted(p.name for p in d.iterdir() if p.name <= snapshot_date.isoformat()
+                   and partition_loaded(p) is not None)
     return d / dates[-1] / "data.parquet" if dates else None
 
 
@@ -180,7 +181,7 @@ class Silver:
     def bronze(self, table: str, latest: bool = False) -> bool:
         """Register bronze ``table`` as a view; ``latest`` allows an earlier partition."""
         p = partition(self.bronze_root, table, self.snap)
-        if not p.exists():
+        if partition_loaded(p.parent) is None:
             p = latest_partition(self.bronze_root, table, self.snap) if latest else None
         if p is None:
             self.con.sql(f"create or replace temp view {table} as select null as _none where false")
