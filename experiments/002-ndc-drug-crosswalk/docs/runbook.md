@@ -220,9 +220,15 @@ Send DHK one short report:
    A source's first load (MED-RT's first week, say) is reported as a baseline, not as changes.
    A snapshot without new FDA files still gets its week (Medicaid quarters and MED-RT changes land
    there), but its NADAC moves show in the next week that has FDA files, and the site shows it only
-   once a later snapshot with FDA files is exported. Known gap: gold keeps only the latest load of
-   each Medicaid quarter, so a refreshed quarter would vanish from the week that first loaded it; the
-   export carries that line forward from `--previous`, so always pass the last export (the default).
+   once a later snapshot with FDA files is exported.
+   The weeks come from gold alone: `dim_snapshot` lists every snapshot built (from `$D/ledger/`, one
+   file per build, written from the manifest), `fact_source_load` every file each one read, and
+   `fact_medicaid_load` every load of each Medicaid quarter as `initial`, `refresh` or `unchanged`.
+   A snapshot that changed nothing is still a week, with zero counts. A clean `rebuild` and a week at
+   a time give the same events; `--previous` only decides which weeks are marked revised. The first
+   gold build after updating to this version writes the ledger for earlier snapshots from their
+   reports in `$D/reports/`; a quarter's loads before then are known only from the silver partitions
+   still on disk.
 
 ## Not in this runbook
 

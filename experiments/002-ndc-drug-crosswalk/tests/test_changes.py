@@ -258,35 +258,5 @@ def test_a_condition_link_that_comes_back_after_a_gap_is_added(data, tmp_path):
     assert not any((r["rxcui"], r["relation"], r["mesh_id"]) == key for r in w["conditions"]["renamed"])
 
 
-def test_a_snapshot_without_fda_files_still_has_its_week(data, tmp_path):
-    gold = _gold_copy(data, tmp_path)
-    # A snapshot on 11-25 that only loaded the Medicaid quarter: no FDA files, no package rows.
-    _rewrite(gold, "fact_medicaid_utilisation", """select * replace (
-                 case when source_snapshot_date = date '2026-11-29' then date '2026-11-25' else source_snapshot_date end
-                 as source_snapshot_date) from t""")
-    weeks = {w["snapshot_date"]: w for w in changes.summary(gold)}
-    assert sorted(weeks) == [site.date(2026, 11, 25), site.date(2026, 11, 29)]
-    mid = changes.summary(gold, week_ending=site.date(2026, 11, 25))
-    assert [q["label"] for q in mid["medicaid_quarters"]] == ["2025 Q4"]
-    assert mid["nadac"]["moves"] == [] and mid["nadac"]["gone"] == []  # no package state of its own
-    last = changes.summary(gold, week_ending=site.date(2026, 11, 29))
-    assert last["medicaid_quarters"] == []
-    assert last["counts"]["nadac_falls"] == 1  # compared with the last package state, 11-22
-
-
-def test_a_refreshed_medicaid_quarter_does_not_revise_the_week_that_first_loaded_it(data, tmp_path):
-    a, b = tmp_path / "a", tmp_path / "b"
-    site.export_site(data, a)
-    first = load(a / "changes" / "2026-11-29.json")
-    assert [q["label"] for q in first["medicaid_quarters"]] == ["2025 Q4"]
-    # Gold keeps only the latest load of a quarter; here the 11-29 load no longer shows on 11-29.
-    root = tmp_path / "data"
-    shutil.copytree(data, root, ignore=shutil.ignore_patterns("site*"))
-    _rewrite(root / "gold", "fact_medicaid_utilisation", """select * replace (
-                 case when source_snapshot_date = date '2026-11-29' then date '2026-11-22' else source_snapshot_date end
-                 as source_snapshot_date) from t""")
-    site.export_site(root, b, previous=a)
-    w = load(b / "changes" / "2026-11-29.json")
-    assert (w["version"], w["revisions"]) == (1, [])
-    assert w["medicaid_quarters"] == first["medicaid_quarters"]
-    assert w["counts"]["medicaid_quarters"] == 1
+# Weeks without FDA files, empty snapshots and refreshed Medicaid quarters are built through the
+# whole pipeline in test_snapshot_ledger.py, which also checks a clean rebuild against weekly builds.

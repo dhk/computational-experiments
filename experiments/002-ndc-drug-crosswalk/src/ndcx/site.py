@@ -341,7 +341,7 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
         _write(out / "search" / "names" / f"{k}.json", sorted(entries.values(), key=lambda e: (e[0].lower(), e[1])))
 
     weekly = changes.export_changes(gold, out, with_pages & set(by_product), _write, title_for,
-                                    {"license": LICENSE, "credit": CREDIT}, raw=Path(data_root) / "raw",
+                                    {"license": LICENSE, "credit": CREDIT},
                                     previous=prior, revision_reason=revision_reason)
 
     counts = {"packages": len(packages), "products": len(by_product), "product_pages": len(with_pages & set(by_product)),

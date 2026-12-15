@@ -213,6 +213,30 @@ TABLES: dict[str, dict] = {
         "notes": ("CMS revises past quarters; the row from the latest snapshot that carried it is kept "
                   "(source_snapshot_date).",),
     },
+    "dim_snapshot": {
+        "grain": "One row per snapshot the pipeline built, whether or not anything in it changed.",
+        "primary_key": ("snapshot_date",),
+        "joins": (("snapshot_date to fact_source_load, fact_medicaid_load and fact_package_snapshot "
+                   "(through package_snapshot_date)."),),
+        "notes": (("role is baseline for the first snapshot with FDA package files, week after it and pre_baseline "
+                   "before it. The weekly change report has one week per week row."),
+                  ("package_snapshot_date is the newest snapshot with FDA package files at or before this one: the "
+                   "package state a week without FDA files reads.")),
+    },
+    "fact_source_load": {
+        "grain": "One row per source file per snapshot, as the snapshot's manifest lists it.",
+        "primary_key": ("snapshot_date", "file"),
+        "joins": ("snapshot_date to dim_snapshot.",),
+        "notes": ("sha256 identifies the file's content; a file fetched again unchanged has the same sha256.",),
+    },
+    "fact_medicaid_load": {
+        "grain": "One row per Medicaid utilisation quarter per snapshot that delivered it.",
+        "primary_key": ("snapshot_date", "year", "quarter"),
+        "joins": ("snapshot_date to dim_snapshot; year and quarter to fact_medicaid_utilisation.",),
+        "notes": (("load_type is initial for a quarter's first load, refresh when its content_hash differs from the "
+                   "previous load and unchanged otherwise. fact_medicaid_utilisation keeps only the latest load's "
+                   "rows."),),
+    },
     "dim_date": {
         "grain": "One row per calendar day from the earliest to the latest date in the facts.",
         "primary_key": ("date_day",),

@@ -33,7 +33,13 @@ GOLD_TABLES = (
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
     "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient", "bridge_condition_descriptor",
+    "dim_snapshot", "fact_source_load", "fact_medicaid_load",
 )
+
+# The SDUD columns whose values make a quarter's content hash: a refresh is a load whose hash differs.
+SDUD_CONTENT = ("ndc11", "utilization_type", "state", "is_national_total", "suppressed", "product_name",
+                "units_reimbursed", "number_of_prescriptions", "total_amount_reimbursed",
+                "medicaid_amount_reimbursed", "non_medicaid_amount_reimbursed")
 
 # RxNorm term types ranked from pack down to ingredient. bridge_ndc_ingredient walks RxNorm
 # relationships only towards a lower rank, so a path can never climb from a component to another
@@ -86,10 +92,22 @@ def _history_sql(name: str) -> str:
     return "select " + ", ".join(typed(c) for c in cols) + " where false"
 
 
-def build_gold(silver_root: Path, gold_root: Path) -> dict:
+_EMPTY_LEDGER = ("select null::date as snapshot_date, null::varchar as family, null::varchar as file, "
+                 "null::varchar as sha256, null::bigint as bytes, null::varchar as url, "
+                 "null::varchar as retrieved_at, null::varchar as last_modified where false")
+
+
+def build_gold(silver_root: Path, gold_root: Path, ledger_root: Path | None = None) -> dict:
+    """Build every gold table. ``ledger_root`` holds one Parquet file per built snapshot (pipeline.write_ledger);
+    it defaults to ``ledger`` beside the silver folder."""
     silver_root, gold_root = Path(silver_root), Path(gold_root)
+    ledger_root = Path(ledger_root) if ledger_root else silver_root.parent / "ledger"
     gold_root.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
+    ledger = sorted(ledger_root.glob("*.parquet")) if ledger_root.exists() else []
+    con.sql("create view s_build_ledger as "
+            + (f"select * from read_parquet({[str(f) for f in ledger]!r}, union_by_name = true)" if ledger
+               else _EMPTY_LEDGER))
 
     for name in HISTORIES:
         p = history_path(silver_root, name)
@@ -407,5 +425,75 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         left join hc on hc.ndc11 = pkg.ndc11
         left join price on price.ndc11 = pkg.ndc11
         order by pkg.ndc11""")
+    _snapshot_tables(con, materialise)
     assert set(report) == set(GOLD_TABLES), set(GOLD_TABLES) ^ set(report)
     return report
+
+
+def _snapshot_tables(con, materialise) -> None:
+    """The build ledger in gold: every snapshot built, every file it read, every Medicaid quarter it loaded.
+
+    dim_snapshot is the calendar the weekly change report runs on. A snapshot counts once it was
+    built, whether or not anything in it changed. The baseline is the first snapshot with FDA
+    package files; snapshots before it are pre_baseline and every one after it is a week.
+    """
+    materialise("fact_source_load", """
+        select snapshot_date, family, file, sha256, bytes, url,
+               try_cast(retrieved_at as timestamptz) as retrieved_at, last_modified
+        from s_build_ledger where file is not null
+        order by snapshot_date, family nulls last, file""")
+    materialise("dim_snapshot", """
+        with built as (
+            select snapshot_date from s_build_ledger
+            union select distinct snapshot_date from s_package_status
+            union select distinct snapshot_date from s_sdud
+        ),
+        fda as (select distinct snapshot_date from s_package_status),
+        fam as (select snapshot_date, string_agg(distinct family, '; ' order by family) as families,
+                       count(*) as file_count
+                from fact_source_load group by snapshot_date),
+        d as (
+            select b.snapshot_date, f.snapshot_date is not null as has_fda_packages,
+                   coalesce(fam.families, '') as families, coalesce(fam.file_count, 0) as file_count
+            from built b left join fda f using (snapshot_date) left join fam using (snapshot_date)
+            where b.snapshot_date is not null
+        ),
+        base as (select min(snapshot_date) as baseline from d where has_fda_packages)
+        select snapshot_date,
+               lag(snapshot_date) over (order by snapshot_date) as previous_snapshot_date,
+               cast(row_number() over (order by snapshot_date) as int) as sequence,
+               has_fda_packages, families, file_count,
+               case when base.baseline is null or snapshot_date < base.baseline then 'pre_baseline'
+                    when snapshot_date = base.baseline then 'baseline' else 'week' end as role,
+               (select max(snapshot_date) from fda where fda.snapshot_date <= d.snapshot_date) as package_snapshot_date
+        from d, base
+        order by snapshot_date""")
+    cols = ", ".join(f"coalesce(cast({c} as varchar), '')" for c in SDUD_CONTENT)
+    materialise("fact_medicaid_load", f"""
+        with rows as (
+            select snapshot_date, year, quarter, md5(concat_ws('|', {cols})) as row_hash
+            from s_sdud where year is not null and quarter is not null
+        ),
+        loads as (
+            select snapshot_date, year, quarter, count(*) as row_count,
+                   md5(string_agg(row_hash, '' order by row_hash)) as content_hash
+            from rows group by snapshot_date, year, quarter
+        ),
+        files as (
+            select snapshot_date, string_agg(file, '; ' order by file) as source_files,
+                   string_agg(sha256, '; ' order by file) as source_sha256
+            from fact_source_load where family = 'cms_sdud' group by snapshot_date
+        ),
+        h as (
+            select *, lag(snapshot_date) over w as previous_load_snapshot_date,
+                   lag(content_hash) over w as previous_content_hash
+            from loads window w as (partition by year, quarter order by snapshot_date)
+        )
+        select h.snapshot_date, h.year, h.quarter, make_date(h.year, h.quarter * 3 - 2, 1) as quarter_start_date,
+               h.row_count, h.content_hash,
+               case when h.previous_load_snapshot_date is null then 'initial'
+                    when h.content_hash <> h.previous_content_hash then 'refresh' else 'unchanged' end as load_type,
+               h.previous_load_snapshot_date,
+               files.source_files, files.source_sha256
+        from h left join files using (snapshot_date)
+        order by h.year, h.quarter, h.snapshot_date""")

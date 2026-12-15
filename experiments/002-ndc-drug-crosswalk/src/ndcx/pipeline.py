@@ -8,18 +8,68 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
+
 from .acquire import read_manifest
 from .bronze import build_bronze
 from .gold import build_gold
 from .silver import build_silver
-from .sources import check_licence_free
+from .sources import check_licence_free, family_of
 
 log = logging.getLogger("ndcx")
 
 
 def paths(data_root: Path) -> dict[str, Path]:
     root = Path(data_root)
-    return {k: root / k for k in ("raw", "bronze", "silver", "gold", "reports")}
+    return {k: root / k for k in ("raw", "bronze", "silver", "gold", "reports", "ledger")}
+
+
+LEDGER_SCHEMA = pa.schema([
+    ("snapshot_date", pa.date32()), ("family", pa.string()), ("file", pa.string()), ("sha256", pa.string()),
+    ("bytes", pa.int64()), ("url", pa.string()), ("retrieved_at", pa.string()), ("last_modified", pa.string()),
+])
+
+
+def write_ledger(ledger_root: Path, snapshot_date: date, manifest: dict) -> Path:
+    """Record that ``snapshot_date`` was built, with every file its manifest lists.
+
+    One row per file, or one row with no file for a snapshot built from an empty manifest, so gold
+    knows every snapshot that was built even when none of its files changed anything. The rows come
+    from the manifest alone (no build time), so a rebuild writes the same ledger.
+    """
+    rows = []
+    for name, meta in sorted((manifest.get("files") or {}).items()):
+        meta = meta or {}
+        rows.append({"snapshot_date": snapshot_date, "family": family_of(name), "file": name,
+                     "sha256": meta.get("sha256"), "bytes": meta.get("bytes"), "url": meta.get("url"),
+                     "retrieved_at": meta.get("retrieved_at"), "last_modified": meta.get("last_modified")})
+    if not rows:
+        rows.append({"snapshot_date": snapshot_date, **{f: None for f in LEDGER_SCHEMA.names[1:]}})
+    ledger_root = Path(ledger_root)
+    ledger_root.mkdir(parents=True, exist_ok=True)
+    out = ledger_root / f"{snapshot_date.isoformat()}.parquet"
+    pq.write_table(pa.Table.from_pylist(rows, schema=LEDGER_SCHEMA), out)
+    return out
+
+
+def backfill_ledger(data_root: Path, upto: date) -> list[date]:
+    """Write the ledger for snapshots built before the ledger existed (each has a build report)."""
+    p = paths(data_root)
+    done = []
+    for report in sorted(p["reports"].glob("*.json")) if p["reports"].exists() else []:
+        try:
+            when = date.fromisoformat(report.stem)
+        except ValueError:
+            continue
+        snap_dir = p["raw"] / report.stem
+        if when <= upto and not (p["ledger"] / f"{report.stem}.parquet").exists() \
+                and (snap_dir / "manifest.json").exists():
+            write_ledger(p["ledger"], when, read_manifest(snap_dir))
+            done.append(when)
+    if done:
+        log.info("ledger: backfilled %s", ", ".join(d.isoformat() for d in done))
+    return done
 
 
 def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
@@ -43,9 +93,11 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
         "bronze": bronze,
         "silver": _silver(p["bronze"], p["silver"], snapshot_date, present),
     }
+    write_ledger(p["ledger"], snapshot_date, manifest)
     if gold:
         log.info("build %s: gold", snapshot_date)
-        report["gold"] = build_gold(p["silver"], p["gold"])
+        backfill_ledger(data_root, snapshot_date)
+        report["gold"] = build_gold(p["silver"], p["gold"], p["ledger"])
     p["reports"].mkdir(parents=True, exist_ok=True)
     out = p["reports"] / f"{snapshot_date.isoformat()}.json"
     out.write_text(json.dumps(report, indent=2, default=str) + "\n")
@@ -65,9 +117,9 @@ def raw_snapshots(data_root: Path) -> list[date]:
 
 
 def rebuild(data_root: Path) -> list[dict]:
-    """Rebuild bronze, silver and gold from every raw snapshot, oldest first."""
+    """Rebuild bronze, silver, the ledger and gold from every raw snapshot, oldest first."""
     p = paths(data_root)
-    for layer in ("bronze", "silver", "gold"):
+    for layer in ("bronze", "silver", "gold", "ledger"):
         target = p[layer]
         if target.exists():
             assert target.name == layer and target.parent == Path(data_root)

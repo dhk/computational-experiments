@@ -214,6 +214,24 @@ def matched_patterns() -> set[str]:
     return {s.pattern for s in SOURCES}
 
 
+def family_patterns() -> dict[str, list[str]]:
+    """Each file family's glob patterns, in SOURCES order."""
+    out: dict[str, list[str]] = {}
+    for s in SOURCES:
+        if s.pattern not in out.setdefault(s.family, []):
+            out[s.family].append(s.pattern)
+    return out
+
+
+def family_of(file_name: str) -> str | None:
+    """The family a delivered file belongs to, or None when no source reads it."""
+    name = file_name.lower()
+    for family, patterns in family_patterns().items():
+        if any(fnmatch.fnmatch(name, p.lower()) for p in patterns):
+            return family
+    return None
+
+
 class LicensedSourceError(ValueError):
     """A file from RxNorm's full release or the UMLS, which need a UMLS licence."""
 

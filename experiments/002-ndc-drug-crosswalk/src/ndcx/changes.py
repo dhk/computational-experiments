@@ -1,8 +1,10 @@
 """Weekly change report: what is new, changed or no longer listed between consecutive snapshots.
 
-Reads gold Parquet (and, where present, the raw snapshots' manifests for source dates).
-Gold keeps full SCD2 history, so every week since the first snapshot can be rebuilt
-from the latest gold alone; the report is rewritten whole on every export.
+Reads gold Parquet only. Gold keeps full SCD2 history and a ledger of every snapshot built
+(dim_snapshot), every file it read (fact_source_load) and every Medicaid quarter it loaded
+(fact_medicaid_load), so every week since the baseline can be rebuilt from the latest gold
+alone, with the same events whether gold was built in one rebuild or a week at a time. The
+report is rewritten whole on every export.
 
 One file per snapshot after the first, ``changes/<snapshot_date>.json``, plus
 ``changes/index.json`` listing every week with its counts, newest first, the fixed
@@ -22,8 +24,9 @@ What a week holds (``prev`` is the snapshot before ``cur``):
   removed (fact_package_change). Links that arrive or leave with their product or
   package are left out: they would repeat the product or package line.
 - NADAC: each package's price in ``prev`` against ``cur`` (fact_package_snapshot).
-- Medicaid: the quarters loaded or refreshed in the week. Gold keeps only the latest
-  load, so a refreshed quarter cannot be told apart from a new one.
+- Medicaid: the quarters loaded for the first time (``initial``) or with different content
+  (``refresh``) in the week, from fact_medicaid_load. A quarter delivered again unchanged is
+  not an event.
 - Conditions (bridge_ingredient_condition, MED-RT with its MeSH descriptor).
 
 Every item carries a ``code`` from CHANGE_CODES and an ``event_id``
@@ -44,7 +47,6 @@ The first snapshot has no week: there is nothing to compare it with.
 
 from __future__ import annotations
 
-import fnmatch
 import json
 import re
 from datetime import UTC, date, datetime
@@ -147,7 +149,7 @@ SOURCE_NAMES = {
 }
 
 _TABLES = ("dim_product", "dim_package", "dim_labeler", "fact_package_change", "fact_package_snapshot",
-           "fact_medicaid_utilisation")
+           "dim_snapshot", "fact_source_load", "fact_medicaid_load")
 _OPTIONAL = ("bridge_ingredient_condition",)
 _REVISION_META = ("version", "revised_at", "revisions", "license", "credit")
 
@@ -215,25 +217,37 @@ PACKAGE_END_DATES = ("marketing_end_date", "nsde_inactivation_date")
 START_DATES = ("marketing_start_date",)
 
 
-def snapshots(con) -> list[date]:
-    """Every snapshot gold was built from, from the first one with FDA package files.
+def snapshots(con, upto: date | None = None) -> list[date]:
+    """The baseline and every week after it, from dim_snapshot, oldest first.
 
-    A snapshot without new FDA files has no rows in fact_package_snapshot, but it can still load a
-    Medicaid quarter or a MED-RT release, so the dates also come from those loads and from the
-    observed starts and ends of the history tables (each one is a snapshot date by construction).
+    dim_snapshot lists every snapshot that was built, whether or not anything changed in it, so a
+    snapshot that only loaded a Medicaid quarter or changed nothing is a week of its own.
     """
-    parts = ["select snapshot_date as d from fact_package_snapshot",
-             "select source_snapshot_date from fact_medicaid_utilisation"]
-    for t in ("dim_product", "dim_package", "dim_labeler"):
-        parts += [f"select valid_from from {t} where history_source = 'observed'",
-                  f"select valid_to from {t} where history_source = 'observed'"]
-    if _has_table(con, "bridge_ingredient_condition"):
-        parts += ["select valid_from from bridge_ingredient_condition", "select valid_to from bridge_ingredient_condition"]
-    return [r[0] for r in con.sql(f"""
-        with d as ({" union ".join(parts)})
-        select distinct d from d
-        where d is not null and d >= (select min(snapshot_date) from fact_package_snapshot)
-        order by 1""").fetchall()]
+    return [r[0] for r in con.execute("""
+        select snapshot_date from dim_snapshot
+        where role in ('baseline', 'week') and snapshot_date <= coalesce(?, date '9999-12-31')
+        order by snapshot_date""", [upto]).fetchall()]
+
+
+def calendar(con, upto: date | None = None) -> list[dict]:
+    """Every snapshot built up to ``upto``, newest first, with its role: pre_baseline, baseline or week."""
+    return [{"snapshot_date": d, "previous_snapshot_date": prev, "role": role, "has_fda_packages": fda,
+             "package_snapshot_date": pkg, "families": [f for f in fams.split("; ") if f]}
+            for d, prev, role, fda, pkg, fams in con.execute("""
+                select snapshot_date, previous_snapshot_date, role, has_fda_packages, package_snapshot_date, families
+                from dim_snapshot where snapshot_date <= coalesce(?, date '9999-12-31')
+                order by snapshot_date desc""", [upto]).fetchall()]
+
+
+def _weeks(con) -> tuple[list[date], date | None]:
+    """The snapshots the report covers and the newest of them.
+
+    The site's snapshot is the newest one with FDA package files; a later snapshot without them
+    waits for the next export that has them, so the report never runs ahead of the drug pages.
+    The CLI summary and the site export both use this, so they always cover the same weeks.
+    """
+    newest = _package_date(con, date.max)
+    return (snapshots(con, newest) if newest else []), newest
 
 
 def _has_table(con, name: str) -> bool:
@@ -420,12 +434,16 @@ def _nadac(con, lk: _Lookup, prev: date, cur: date) -> dict:
 
 
 def _medicaid(con, prev: date, cur: date) -> list[dict]:
+    """Quarters loaded for the first time or with changed content in a snapshot after ``prev`` up to ``cur``."""
     return [{**_event(cur, "medicaid_quarter_loaded", f"{y}Q{q}"),
-             "year": y, "quarter": q, "label": f"{y} Q{q}", "rows": n, "source_snapshot_date": s}
-            for y, q, n, s in con.execute("""
-                select year, quarter, count(*), max(source_snapshot_date) from fact_medicaid_utilisation
-                where source_snapshot_date > ? and source_snapshot_date <= ? and year is not null
-                group by year, quarter order by year, quarter""", [prev, cur]).fetchall()]
+             "year": y, "quarter": q, "label": f"{y} Q{q}", "rows": n, "load_type": kind,
+             "source_snapshot_date": s, "previous_load_snapshot_date": before, "content_hash": h}
+            for y, q, n, kind, s, before, h in con.execute("""
+                select year, quarter, row_count, load_type, snapshot_date, previous_load_snapshot_date, content_hash
+                from fact_medicaid_load
+                where snapshot_date > ? and snapshot_date <= ? and load_type in ('initial', 'refresh')
+                qualify row_number() over (partition by year, quarter order by snapshot_date desc) = 1
+                order by year, quarter""", [prev, cur]).fetchall()]
 
 
 def _conditions(con, have: set[str], cur: date) -> dict:
@@ -463,61 +481,42 @@ def _conditions(con, have: set[str], cur: date) -> dict:
             "renamed": tag(renamed, "condition_link_renamed"), "added_count": len(added)}
 
 
-def _family_patterns() -> dict[str, list[str]]:
-    from . import sources as source_files
-    out: dict[str, list[str]] = {}
-    for s in source_files.SOURCES:
-        if s.pattern not in out.setdefault(s.family, []):
-            out[s.family].append(s.pattern)
-    return out
+def _sources(con, have: set[str], cur: date) -> list[dict]:
+    """Each source as used for ``cur``: where its file came from, and its own as-of date or version.
 
-
-def _manifests(raw: Path | None, cur: date) -> list[tuple[date, dict]]:
-    """Every raw snapshot's manifest files on or before ``cur``, newest first."""
-    found = []
-    if raw is None or not Path(raw).is_dir():
-        return found
-    for d in Path(raw).iterdir():
-        try:
-            when = date.fromisoformat(d.name)
-        except ValueError:
-            continue
-        if when <= cur and (d / "manifest.json").is_file():
-            found.append((when, json.loads((d / "manifest.json").read_text(encoding="utf-8")).get("files", {})))
-    return sorted(found, key=lambda x: x[0], reverse=True)
-
-
-def _sources(con, have: set[str], raw: Path | None, cur: date) -> list[dict]:
-    """Each source as used for ``cur``: where its file came from, and its own as-of date or version."""
-    patterns = _family_patterns()
-    manifests = _manifests(raw, cur)
+    Everything is resolved as of ``cur`` from gold: the newest load of each file family at or
+    before ``cur`` (fact_source_load), the NADAC dates in the package state the week reads
+    (the newest snapshot with FDA package files at or before ``cur``), and the newest Medicaid
+    quarter loaded at or before ``cur`` (fact_medicaid_load).
+    """
+    loads: dict[str, dict] = {}
+    for family, when, files, modified, retrieved in con.execute("""
+            select family, snapshot_date, list(file order by file), max(last_modified), max(retrieved_at)
+            from fact_source_load where family is not null and snapshot_date <= ?
+            group by family, snapshot_date
+            qualify row_number() over (partition by family order by snapshot_date desc) = 1""", [cur]).fetchall():
+        loads[family] = {"fetched_in_snapshot": when, "files": list(files), "last_modified": modified,
+                         "retrieved_at": retrieved.isoformat().replace("+00:00", "Z") if retrieved else None}
+    package_date = _package_date(con, cur)
     nadac = con.execute("select max(nadac_effective_date) from fact_package_snapshot where snapshot_date = ?",
-                        [cur]).fetchone()[0]
-    sdud = con.execute("""select max(year * 10 + quarter) from fact_medicaid_utilisation
-                          where source_snapshot_date <= ? and year is not null""", [cur]).fetchone()[0]
+                        [package_date]).fetchone()[0] if package_date else None
+    sdud = con.execute("select max(year * 10 + quarter) from fact_medicaid_load where snapshot_date <= ?",
+                       [cur]).fetchone()[0]
     medrt = (con.execute("""select max(medrt_version) from bridge_ingredient_condition
                             where valid_from <= ? and (valid_to is null or valid_to > ?)""", [cur, cur]).fetchone()[0]
              if "bridge_ingredient_condition" in have else None)
-    as_of = {"cms_nadac": (nadac, "latest NADAC effective date in this snapshot"),
+    as_of = {"cms_nadac": (nadac, "latest NADAC effective date in the package state this week reads"),
              "cms_sdud": (f"{sdud // 10} Q{sdud % 10}" if sdud else None, "latest quarter loaded"),
              "medrt": (medrt, "MED-RT version")}
     out = []
     for family, name in SOURCE_NAMES.items():
         entry = {"family": family, "name": name, "fetched_in_snapshot": None, "files": [],
                  "last_modified": None, "retrieved_at": None, "as_of": None, "as_of_meaning": None}
-        for when, files in manifests:
-            hits = sorted(n for n in files
-                          if any(fnmatch.fnmatch(n.lower(), p.lower()) for p in patterns.get(family, [])))
-            if not hits:
-                continue
-            meta = [files[h] or {} for h in hits]
-            entry.update(fetched_in_snapshot=when, files=hits,
-                         last_modified=max((m["last_modified"] for m in meta if m.get("last_modified")), default=None),
-                         retrieved_at=max((m["retrieved_at"] for m in meta if m.get("retrieved_at")), default=None))
-            m = re.search(r"_(\d{2})(\d{2})(\d{4})", hits[0]) if family == "rxnorm" else None
+        if family in loads:
+            entry.update(loads[family])
+            m = re.search(r"_(\d{2})(\d{2})(\d{4})", entry["files"][0]) if family == "rxnorm" else None
             if m:
                 entry.update(as_of=f"{m[3]}-{m[1]}-{m[2]}", as_of_meaning="RxNorm release date in the file name")
-            break
         value, meaning = as_of.get(family, (None, None))
         if value is not None:
             entry.update(as_of=value, as_of_meaning=meaning)
@@ -526,7 +525,7 @@ def _sources(con, have: set[str], raw: Path | None, cur: date) -> list[dict]:
     return out
 
 
-def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date, raw: Path | None = None) -> dict:
+def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date) -> dict:
     products = _products(con, lk, first, cur)
     skip = {p["ndc_product11"] for k in ("new", "no_longer_listed", "returned") for p in products[k]}
     packages, labelers, classes, rxnorm = _packages(con, lk, cur, skip)
@@ -565,7 +564,7 @@ def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date, r
         "format_version": CHANGES_FORMAT_VERSION,
         "snapshot_date": cur,
         "previous_snapshot_date": prev,
-        "sources": _sources(con, have, raw, cur),
+        "sources": _sources(con, have, cur),
         "counts": counts,
         "baseline": baseline,
         "products": products,
@@ -618,7 +617,6 @@ def revise(w: dict, prior: dict | None, exported_snapshot: date, reason: str | N
         return {**plain, "version": 1, "revised_at": None, "revisions": []}, {}
     history = {"version": prior.get("version", 1), "revised_at": prior.get("revised_at"),
                "revisions": prior.get("revisions", [])}
-    plain = _keep_medicaid_loads(plain, prior)
     if _strip(plain) == _strip(prior):
         return {**plain, **history}, {}
     before = prior.get("counts", {})
@@ -633,21 +631,6 @@ def revise(w: dict, prior: dict | None, exported_snapshot: date, reason: str | N
              "revisions": history["revisions"] + [entry]}, {kept: prior})
 
 
-def _keep_medicaid_loads(w: dict, prior: dict) -> dict:
-    """Keep the Medicaid quarter loads a week was first published with.
-
-    Gold keeps only the latest load of each quarter, so when CMS refreshes a quarter the week that
-    first loaded it would lose that line on a rebuild and read as a revision. Until gold keeps
-    every load, the published line is carried forward from the previous export instead.
-    """
-    have = {q["event_id"] for q in w.get("medicaid_quarters", [])}
-    kept = [q for q in prior.get("medicaid_quarters", []) if q.get("event_id") not in have]
-    if not kept:
-        return w
-    quarters = sorted(w["medicaid_quarters"] + kept, key=lambda q: (q["year"], q["quarter"]))
-    return {**w, "medicaid_quarters": quarters, "counts": {**w["counts"], "medicaid_quarters": len(quarters)}}
-
-
 def definitions() -> dict:
     """The change codes and what every count counts, for the methods page and agents."""
     return {
@@ -658,7 +641,7 @@ def definitions() -> dict:
 
 
 def export_changes(gold: Path, out: Path, with_pages: set[str], write, title_for, extra: dict,
-                   raw: Path | None = None, previous: dict | None = None, revision_reason: str | None = None,
+                   previous: dict | None = None, revision_reason: str | None = None,
                    now: str | None = None) -> dict:
     """Write changes/<date>.json for every week and changes/index.json. Returns the index.
 
@@ -666,10 +649,7 @@ def export_changes(gold: Path, out: Path, with_pages: set[str], write, title_for
     marked revised, and its earlier file is kept under changes/revisions/.
     """
     con, have = _con(gold)
-    # The site's snapshot is the newest one with FDA package files; a later snapshot without them
-    # waits for the next export that has them, so the report never runs ahead of the drug pages.
-    newest = _package_date(con, date.max)
-    snaps = [d for d in snapshots(con) if d <= newest]
+    snaps, newest = _weeks(con)
     lk = _Lookup(con, with_pages, title_for)
     previous = previous or {"weeks": {}, "revision_files": {}}
     now = now or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -677,7 +657,7 @@ def export_changes(gold: Path, out: Path, with_pages: set[str], write, title_for
         write(Path(out) / "changes" / "revisions" / name, body)
     weeks = []
     for prev, cur in pairwise(snaps):
-        w = week(con, have, lk, snaps[0], prev, cur, raw)
+        w = week(con, have, lk, snaps[0], prev, cur)
         w, kept = revise({**w, **extra}, previous["weeks"].get(cur.isoformat()), snaps[-1], revision_reason, now)
         for name, body in kept.items():
             write(Path(out) / "changes" / "revisions" / name, body)
@@ -686,7 +666,8 @@ def export_changes(gold: Path, out: Path, with_pages: set[str], write, title_for
                                         "version", "revised_at")})
     weeks.reverse()
     index = {"format_version": CHANGES_FORMAT_VERSION, "first_snapshot_date": snaps[0] if snaps else None,
-             "weeks": weeks, "count_keys": list(COUNT_KEYS), **definitions(), **extra}
+             "weeks": weeks, "calendar": calendar(con, newest) if newest else [],
+             "count_keys": list(COUNT_KEYS), **definitions(), **extra}
     write(Path(out) / "changes" / "index.json", index)
     return index
 
@@ -699,15 +680,14 @@ def summary(gold: Path, week_ending: date | None = None, title_for=None, with_pa
     if title_for is None:
         from .site import title_for
     con, have = _con(gold)
-    raw = Path(gold).parent / "raw"
-    snaps = snapshots(con)
+    snaps, _ = _weeks(con)
     lk = _Lookup(con, with_pages or set(), title_for)
     pairs = list(pairwise(snaps))
     if week_ending is not None:
         pair = next((p for p in pairs if p[1] == week_ending), None)
         if pair is None:
             raise ChangesError(f"no week ends on {week_ending}; weeks end on {[p[1].isoformat() for p in pairs]}")
-        return week(con, have, lk, snaps[0], *pair, raw=raw)
+        return week(con, have, lk, snaps[0], *pair)
     out = []
     for prev, cur in reversed(pairs):
         w = week(con, have, lk, snaps[0], prev, cur)
