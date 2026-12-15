@@ -33,7 +33,8 @@ def test_index_lists_every_week_after_the_first(export):
 def test_counts(week):
     assert week["counts"] == {
         "new_products": 0, "new_packages": 1, "obsoleted_products": 0, "obsoleted_packages": 1,
-        "returned_products": 1, "changed_products": 0, "changed_packages": 1, "labelers_renamed": 1,
+        "returned_products": 1, "changed_products": 0, "changed_packages": 1, "filled_in_products": 0,
+        "filled_in_packages": 0, "labelers_renamed": 1,
         "class_changes": 1, "rxnorm_changes": 2, "nadac_rises": 0, "nadac_falls": 1, "nadac_first_prices": 0,
         "nadac_prices_gone": 0, "medicaid_quarters": 1, "condition_links_added": 3,
         "condition_links_removed": 1, "condition_links_renamed": 1}
@@ -112,3 +113,11 @@ def test_summary_matches_the_export(data, export, week):
     assert full["counts"] == week["counts"]
     with pytest.raises(changes.ChangesError):
         changes.summary(gold, week_ending=site.date(2026, 11, 22))
+
+
+def test_blank_fields_gaining_a_value_are_filled_in_not_changed():
+    fill = {"field": "nsde_billing_unit", "from": None, "to": "EA"}
+    assert changes.only_filled_in([fill, {"field": "package_description", "from": "", "to": "1 BOTTLE"}])
+    assert not changes.only_filled_in([])
+    assert not changes.only_filled_in([fill, {"field": "nsde_billing_unit", "from": "EA", "to": "ML"}])
+    assert not changes.only_filled_in([{"field": "marketing_end_date", "from": "2026-01-01", "to": None}])

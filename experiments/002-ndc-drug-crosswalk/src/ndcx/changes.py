@@ -57,7 +57,8 @@ _TABLES = ("dim_product", "dim_package", "dim_labeler", "fact_package_change", "
 _OPTIONAL = ("bridge_ingredient_condition",)
 
 COUNT_KEYS = ("new_products", "new_packages", "obsoleted_products", "obsoleted_packages",
-              "returned_products", "changed_products", "changed_packages", "labelers_renamed", "class_changes",
+              "returned_products", "changed_products", "changed_packages", "filled_in_products",
+              "filled_in_packages", "labelers_renamed", "class_changes",
               "rxnorm_changes", "nadac_rises", "nadac_falls", "nadac_first_prices", "nadac_prices_gone",
               "medicaid_quarters", "condition_links_added", "condition_links_removed",
               "condition_links_renamed")
@@ -91,6 +92,19 @@ def _diff(old: dict | None, new: dict, fields: tuple[str, ...]) -> list[dict]:
     if old is None:
         return []
     return [{"field": f, "from": old.get(f), "to": new.get(f)} for f in fields if old.get(f) != new.get(f)]
+
+
+def _blank(v) -> bool:
+    return v is None or v == ""
+
+
+def only_filled_in(fields: list[dict]) -> bool:
+    """True when every field went from blank to a value: the source filled a gap, nothing changed.
+
+    On real data NSDE filled 607 blank billing units in the week to 2026-12-08 (463 EA, 114 ML,
+    30 GM), which made that week's changed packages five times any other week's.
+    """
+    return bool(fields) and all(_blank(f["from"]) and not _blank(f["to"]) for f in fields)
 
 
 def snapshots(con) -> list[date]:
@@ -135,7 +149,7 @@ def _versions(con, table: str, key: str, cur: date) -> dict[str, tuple[dict | No
 
 
 def _products(con, lk: _Lookup, first: date, cur: date) -> dict:
-    out = {"new": [], "obsoleted": [], "returned": [], "changed": []}
+    out = {"new": [], "obsoleted": [], "returned": [], "changed": [], "filled_in": []}
     ever_before = {r[0] for r in con.execute(
         "select distinct ndc_product11 from dim_product where valid_from < ?", [cur]).fetchall()}
     for p11, (old, new) in sorted(_versions(con, "dim_product", "ndc_product11", cur).items()):
@@ -152,6 +166,8 @@ def _products(con, lk: _Lookup, first: date, cur: date) -> dict:
         was, now = old["directory_status"], new["directory_status"]
         bucket = ("obsoleted" if was == "listed" and now != "listed"
                   else "returned" if was != "listed" and now == "listed" else "changed")
+        if bucket == "changed" and only_filled_in(fields):
+            bucket = "filled_in"
         if bucket == "obsoleted" and now == "absent":
             # An absent product's other fields are empty, not changed.
             fields = [f for f in fields if f["field"] == "directory_status"]
@@ -166,7 +182,7 @@ def _packages(con, lk: _Lookup, cur: date, skip_products: set[str]) -> tuple[dic
     or returns this week brings or takes its links with it, so those link rows are left out of
     ``classes`` and ``rxnorm``: they would only repeat the product or package line.
     """
-    out = {"new": [], "obsoleted": [], "changed": []}
+    out = {"new": [], "obsoleted": [], "changed": [], "filled_in": []}
     labelers, classes, rxnorm, rxnorm_rows = [], [], [], []
     versions = _versions(con, "dim_package", "ndc11", cur)
     for r in _rows(con, """select * from fact_package_change where change_date = ?
@@ -188,6 +204,8 @@ def _packages(con, lk: _Lookup, cur: date, skip_products: set[str]) -> tuple[dic
             # other fields appear or empty, so only a changed package lists them.
             fields = ([f for f in _diff(old, new, PACKAGE_FIELDS) if f["field"] != "directory_status"]
                       if new and bucket == "changed" else [])
+            if t == "package_changed" and only_filled_in(fields):
+                bucket = "filled_in"
             item = {**lk.package(r["ndc11"], r["ndc_product11"]), "change_type": t,
                     "from_value": r["from_value"], "to_value": r["to_value"], "fields": fields}
             out[bucket].append(item)
@@ -279,6 +297,8 @@ def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date) -
         "returned_products": len(products["returned"]),
         "changed_products": len(products["changed"]),
         "changed_packages": len(packages["changed"]),
+        "filled_in_products": len(products["filled_in"]),
+        "filled_in_packages": len(packages["filled_in"]),
         "labelers_renamed": len(labelers),
         "class_changes": len(classes),
         "rxnorm_changes": len(rxnorm),
