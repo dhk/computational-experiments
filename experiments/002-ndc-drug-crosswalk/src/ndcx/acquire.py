@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import urllib.request
+import zipfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -65,6 +66,12 @@ def _fetch(url: str, dest: Path, via: str = "auto") -> dict:
                 out.write(chunk)
     else:
         raise ValueError(f"unknown downloader {via!r}; use auto, curl or python")
+    if dest.suffix.lower() == ".zip" and not zipfile.is_zipfile(tmp):
+        # Some servers answer a missing file with a redirect to an HTML error page,
+        # which curl -fL saves without complaint (NLM did this for MeSH).
+        size = tmp.stat().st_size
+        tmp.unlink()
+        raise ValueError(f"{url} did not return a zip file ({size:,} bytes); nothing saved")
     tmp.replace(dest)
     return {"url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "last_modified": last_modified, "bytes": dest.stat().st_size, "sha256": sha256_file(dest)}

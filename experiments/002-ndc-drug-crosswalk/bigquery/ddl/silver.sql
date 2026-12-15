@@ -115,6 +115,74 @@ PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "CMS Medicaid Drug Rebate Program product file, latest quarter per ndc11.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication` (
+  `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
+  `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."),
+  `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
+  `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
+  `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+CLUSTER BY rxcui
+OPTIONS (description = "VA MED-RT may_treat and may_prevent links from an RxNorm ingredient to a MeSH condition (reference links, not FDA-approved indications).");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.medrt_indication_history` (
+  `medrt_indication_sk` STRING OPTIONS (description = "Surrogate key for this version of the ingredient to condition link."),
+  `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
+  `relation` STRING OPTIONS (description = "MED-RT association: may_treat or may_prevent."),
+  `mesh_id` STRING OPTIONS (description = "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 or 9 digits); mesh_descriptor_id gives its descriptor (D...)."),
+  `condition_name` STRING OPTIONS (description = "Condition name as MED-RT gives it for the MeSH ID."),
+  `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
+  `medrt_version` STRING OPTIONS (description = "MED-RT release the link was read from, YYYY.MM.DD, from the file name."),
+  `attr_hash` STRING OPTIONS (description = "Hash of the tracked attributes; a change opens a new version."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `history_source` STRING OPTIONS (description = "How the version was found: observed means seen in a snapshot.")
+)
+CLUSTER BY rxcui
+OPTIONS (description = "SCD Type 2 history: medrt_indication. valid_from/valid_to are observation dates.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.mesh_concept_descriptor` (
+  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 or 9 digits."),
+  `descriptor_id` STRING OPTIONS (description = "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."),
+  `descriptor_name` STRING OPTIONS (description = "MeSH descriptor name, from the MeSH year in mesh_year."),
+  `record_type` STRING OPTIONS (description = "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."),
+  `record_ui` STRING OPTIONS (description = "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...)."),
+  `record_name` STRING OPTIONS (description = "Name of the MeSH record holding the concept."),
+  `record_class` STRING OPTIONS (description = "Class of that record: for descriptors 1 topical; for supplementary records 1 chemical, 2 protocol, 3 disease, 4 organism."),
+  `concept_name` STRING OPTIONS (description = "MeSH concept name."),
+  `is_preferred_concept` BOOL OPTIONS (description = "true when the concept is its record's preferred concept."),
+  `is_major_heading` BOOL OPTIONS (description = "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts."),
+  `mesh_year` STRING OPTIONS (description = "MeSH production year of the file the mapping was read from."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "NLM MeSH: each concept (M...) and the descriptor (D...) it rolls up to, from descriptor records and supplementary records' headings. Courtesy of the U.S. National Library of Medicine; MeSH year in mesh_year.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.mesh_concept_descriptor_history` (
+  `mesh_concept_descriptor_sk` STRING OPTIONS (description = "Surrogate key for this version of the concept to descriptor mapping."),
+  `mesh_id` STRING OPTIONS (description = "MeSH concept ID, M followed by 7 or 9 digits."),
+  `descriptor_id` STRING OPTIONS (description = "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."),
+  `descriptor_name` STRING OPTIONS (description = "MeSH descriptor name, from the MeSH year in mesh_year."),
+  `record_type` STRING OPTIONS (description = "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."),
+  `record_ui` STRING OPTIONS (description = "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...)."),
+  `is_major_heading` BOOL OPTIONS (description = "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts."),
+  `record_name` STRING OPTIONS (description = "Name of the MeSH record holding the concept."),
+  `record_class` STRING OPTIONS (description = "Class of that record: for descriptors 1 topical; for supplementary records 1 chemical, 2 protocol, 3 disease, 4 organism."),
+  `concept_name` STRING OPTIONS (description = "MeSH concept name."),
+  `is_preferred_concept` BOOL OPTIONS (description = "true when the concept is its record's preferred concept."),
+  `mesh_year` STRING OPTIONS (description = "MeSH production year of the file the mapping was read from."),
+  `attr_hash` STRING OPTIONS (description = "Hash of the tracked attributes; a change opens a new version."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `history_source` STRING OPTIONS (description = "How the version was found: observed means seen in a snapshot.")
+)
+OPTIONS (description = "SCD Type 2 history: mesh_concept_descriptor. valid_from/valid_to are observation dates.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.nadac` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),
   `ndc_zero_padded` BOOL OPTIONS (description = "true when the delivered NDC lost leading zeros and was padded back to 11 digits."),

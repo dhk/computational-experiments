@@ -167,7 +167,8 @@ def test_default_targets_cover_every_automatic_source():
     by_name = {t.name: t for t in targets}
     assert attention == []
     assert {"ndctext.zip", "ndc_excluded.zip", "RxNorm_full_prescribe_current.zip", "nsde.zip",
-            "nadac_2026.csv", "sdud_2025.csv", "mdrp_product.csv"} == set(by_name)
+            "nadac_2026.csv", "sdud_2025.csv", "mdrp_product.csv", "Core_MEDRT_XML.zip", "desc2026.zip",
+            "supp2026.zip"} == set(by_name)
     assert by_name["nadac_2026.csv"].modified == "2026-12-09" and by_name["nsde.zip"].unzip_csv
     assert Path(by_name["nsde.zip"].url).name == "Comprehensive_NDC_SPL_Data_Elements_File.zip"
 

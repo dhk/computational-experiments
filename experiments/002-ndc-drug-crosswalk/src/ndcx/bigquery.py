@@ -34,13 +34,15 @@ PUBLIC_MEMBER = "specialGroup:allAuthenticatedUsers"  # any Google account; quer
 PUBLIC_ROLE = "roles/bigquery.dataViewer"
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from U.S. Food and Drug "
-          "Administration, National Library of Medicine and Centers for Medicare & Medicaid Services public data")
+          "Administration, National Library of Medicine, Centers for Medicare & Medicaid Services and U.S. "
+          "Department of Veterans Affairs (MED-RT) public data")
 NLM_STATEMENT = ("This product uses publicly available data courtesy of the U.S. National Library of Medicine "
                  "(NLM), National Institutes of Health, Department of Health and Human Services; NLM is not "
                  "responsible for the product and does not endorse or recommend this or any other product.")
 CAVEATS = ("Not endorsed by FDA or CMS. An NDC listing does not denote FDA approval or Medicare or Medicaid "
            "coverage. Medicaid utilisation cells under 11 are suppressed by CMS and stay null. CPT-coded "
-           "rows are withheld.")
+           "rows are withheld. MED-RT may_treat and may_prevent links are VA reference links between ingredients "
+           "and conditions, not FDA-approved indications.")
 _PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. {NLM_STATEMENT} {CAVEATS} The source "
                 "data are U.S. Government works; the licence covers this derived dataset.")
 DATASET_DESCRIPTIONS = {
@@ -48,12 +50,12 @@ DATASET_DESCRIPTIONS = {
                "includes CPT-coded rows from CMS ASP files, which are not published."),
     "silver": "NDC drug crosswalk typed tables, rejects and SCD Type 2 histories (silver)." + _PUBLIC_NOTE,
     "gold": "NDC drug crosswalk star schema (gold): packages, products, labelers, substances, classes, "
-            "RxNorm, HCPCS, NADAC prices, ASP limits and Medicaid utilisation." + _PUBLIC_NOTE,
+            "RxNorm, HCPCS, NADAC prices, ASP limits, Medicaid utilisation and MED-RT conditions with MeSH descriptors." + _PUBLIC_NOTE,
 }
 SILVER_PER_SNAPSHOT = (
     "product", "product_substance", "product_pharm_class", "product_route", "package", "labeler", "nsde",
-    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "nadac", "asp_payment_limit",
-    "asp_ndc_hcpcs", "mdrp_product", "sdud", "rejects",
+    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "medrt_indication", "mesh_concept_descriptor", "nadac",
+    "asp_payment_limit", "asp_ndc_hcpcs", "mdrp_product", "sdud", "rejects",
 )
 SILVER_CUMULATIVE = tuple(f"{name}_history" for name in HISTORIES)
 
@@ -69,6 +71,11 @@ DESCRIPTIONS = {
     "rxnorm_concept": "RxNorm concepts from the Current Prescribable Content (public domain).",
     "ndc_rxcui": "RxNorm's NDC to RxCUI mapping (SAB RXNORM, unsuppressed).",
     "rxnorm_relationship": "RxNorm relationships between concepts (SAB RXNORM).",
+    "medrt_indication": ("VA MED-RT may_treat and may_prevent links from an RxNorm ingredient to a MeSH condition "
+                         "(reference links, not FDA-approved indications)."),
+    "mesh_concept_descriptor": ("NLM MeSH: each concept (M...) and the descriptor (D...) it rolls up to, from descriptor "
+                                "records and supplementary records' headings. Courtesy of the U.S. National Library of "
+                                "Medicine; MeSH year in mesh_year."),
     "nadac": "CMS National Average Drug Acquisition Cost rows as delivered in the snapshot, typed.",
     "asp_payment_limit": "CMS Medicare Part B ASP payment limits, HCPCS Level II only; CPT rows withheld.",
     "asp_ndc_hcpcs": "CMS ASP NDC-HCPCS crosswalk, HCPCS Level II only; CPT rows withheld.",
@@ -88,6 +95,14 @@ DESCRIPTIONS = {
     "bridge_product_pharm_class": "Product to FDA pharmacologic class, SCD Type 2 validity.",
     "bridge_ndc_rxcui": "Package to RxNorm concept, SCD Type 2 validity.",
     "bridge_ndc_hcpcs": "Package to HCPCS code with billing units, SCD Type 2 validity.",
+    "dim_condition": ("MeSH conditions that VA MED-RT links to at least one RxNorm ingredient, with the MeSH "
+                      "descriptor (D...) each rolls up to in the current MeSH."),
+    "bridge_condition_descriptor": ("MED-RT condition (MeSH concept) to every MeSH descriptor it rolls up to in the "
+                                    "current MeSH; is_primary marks the one used in dim_condition."),
+    "bridge_ingredient_condition": ("RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), "
+                                    "SCD Type 2 validity. Reference links, not FDA-approved indications."),
+    "bridge_ndc_ingredient": ("Current package to its RxNorm ingredients (IN, PIN, MIN), walked down RxNorm's "
+                              "ingredient relationships from the package's current RxCUIs."),
     "fact_package_snapshot": "One row per package per weekly snapshot, with as-of keys and the NADAC price in effect.",
     "fact_package_change": "New, discontinued, excluded, reactivated and removed packages; labeler renames; class and RxCUI changes.",
     "fact_nadac_price": "NADAC per unit per ndc11 per effective date (latest as-of date wins).",
@@ -97,7 +112,8 @@ DESCRIPTIONS = {
 }
 
 # Views in gold that spare a reader the SCD Type 2 filter: view name -> (source table, WHERE).
-_SCD2_GOLD = ("bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class", "bridge_product_substance",
+_SCD2_GOLD = ("bridge_ingredient_condition", "bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class",
+              "bridge_product_substance",
               "dim_hcpcs", "dim_labeler", "dim_medicaid_rebate", "dim_package", "dim_product", "dim_rxnorm_concept")
 CURRENT_VIEWS = {f"{t}_current": t for t in (*_SCD2_GOLD, "fact_package_snapshot")}
 

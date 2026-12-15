@@ -166,5 +166,5 @@ def test_hf_check_finds_a_changed_file_an_extra_parquet_and_a_stale_manifest(sta
 def test_cli_hf_stage(built, tmp_path, capsys):
     cli.main(["-q", "--data", str(built), "hf-stage", SNAP, "--out", str(tmp_path / "out"), "--tag", "v-test"])
     out = capsys.readouterr().out
-    assert "staged 19 tables" in out and "tag v-test" in out
+    assert "staged 23 tables" in out and "tag v-test" in out
     assert "/resolve/v-test/" in (tmp_path / "out" / "llms.txt").read_text()

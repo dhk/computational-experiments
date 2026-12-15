@@ -165,6 +165,15 @@ def rxnorm(snap: date) -> dict[str, str]:
                 conso("900003", "8000004", "SBD", "Alphamade 325 MG / Betamade 5 MG Oral Tablet [Madeupadol]"
                       + (" Extended" if second else "")),  # RxNorm renames a concept
                 conso("900010", "8000005", "IN", "Examplol"),
+                # Ingredients of the Alphamade/Betamade tablet, through its clinical drug components.
+                conso("900020", "8000007", "IN", "Alphamade"),
+                conso("900021", "8000008", "IN", "Betamade"),
+                conso("900022", "8000009", "SCDC", "Alphamade 325 MG"),
+                conso("900023", "8000010", "SCDC", "Betamade 5 MG"),
+                # Another drug sharing the Alphamade component: a walk that climbs would reach Gammamade.
+                conso("900024", "8000011", "SCD", "Alphamade 325 MG / Gammamade 10 MG Oral Tablet"),
+                conso("900025", "8000012", "SCDC", "Gammamade 10 MG"),
+                conso("900026", "8000013", "IN", "Gammamade"),
                 # A source-asserted name and NDC (FDA SPL): only RxNorm's own rows are used.
                 conso("900001", "8000006", "DP", "SPL-ONLY NAME", sab="MTHSPL")]
     ndcs = [sat("900001", "00999010130"), sat("900001", "00999010190"),
@@ -174,9 +183,57 @@ def rxnorm(snap: date) -> dict[str, str]:
     if second:
         ndcs.append(sat("900002", "12345067805"))
     rels = [rel("900010", "ingredient_of", "900001"), rel("900001", "has_ingredient", "900010"),
-            rel("900002", "tradename_of", "900003")]
+            rel("900002", "tradename_of", "900003"),
+            rel("900002", "consists_of", "900022"), rel("900023", "constitutes", "900002"),
+            rel("900022", "has_ingredient", "900020"), rel("900021", "ingredient_of", "900023"),
+            rel("900024", "consists_of", "900022"), rel("900024", "consists_of", "900025"),
+            rel("900025", "has_ingredient", "900026")]
     rrf = lambda rows: "".join("|".join(r) + "|\n" for r in rows)  # noqa: E731
     return {"rrf/RXNCONSO.RRF": rrf(concepts), "rrf/RXNSAT.RRF": rrf(ndcs), "rrf/RXNREL.RRF": rrf(rels)}
+
+
+MEDRT_VERSIONS = {SNAPSHOTS[0]: "2026.11.02", SNAPSHOTS[1]: "2026.12.07"}
+MESH_SAMPLE_YEAR = 2027
+
+
+def medrt(snap: date) -> dict[str, str]:
+    """A made-up MED-RT Core XML release: associations, one concept, a qualifier and edge cases."""
+    second = snap == SNAPSHOTS[1]
+
+    def assoc(name, from_ns, from_name, from_code, to_ns, to_name, to_code, qualifier=""):
+        return (f"  <association>\n    <namespace>MEDRT</namespace>\n    <name>{name}</name>\n"
+                f"    <from_namespace>{from_ns}</from_namespace>\n    <from_name>{from_name}</from_name>\n"
+                f"    <from_code>{from_code}</from_code>\n    <to_namespace>{to_ns}</to_namespace>\n"
+                f"    <to_name>{to_name}</to_name>\n    <to_code>{to_code}</to_code>\n{qualifier}"
+                f"  </association>\n")
+
+    qualifier = ("    <qualifier>\n      <namespace>MEDRT</namespace>\n      <name>source</name>\n"
+                 "      <value>made-up</value>\n    </qualifier>\n")
+    rows = [
+        assoc("may_treat", "RxNorm", "Examplol", "900010", "MeSH", "Hypertension", "M0900001"),
+        # MED-RT renames the condition in the second release: a new version of the link.
+        assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Pain, Acute" if second else "Pain",
+              "M0900002"),
+        assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Pain", "M0900002", qualifier),  # repeat
+        assoc("CI_with", "RxNorm", "Alphamade", "900020", "MeSH", "Liver Diseases", "M0900005"),  # not published
+        assoc("may_treat", "RxNorm", "Betamade", "900021", "SNOMED CT", "Made-up finding", "38341003"),
+        assoc("may_treat", "RxNorm", "Alphamade", "900020", "MeSH", "Bad code", "X12345"),  # rejected
+        assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Diabetes Mellitus", "M0900004"),
+        assoc("has_MoA", "MEDRT", "Made-up Class", "N0000000001", "MEDRT", "Made-up Mechanism", "N0000000002"),
+    ]
+    if second:  # one link added, one dropped; two links to concepts MeSH maps loosely or not at all
+        rows.append(assoc("may_treat", "RxNorm", "Betamade", "900021", "MeSH", "Hypertension", "M0900001"))
+        rows.append(assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Made-up Syndrome", "M0900006"))
+        rows.append(assoc("may_prevent", "RxNorm", "Gammamade", "900026", "MeSH", "Made-up Unlisted", "M0900007"))
+    else:
+        rows.append(assoc("may_prevent", "RxNorm", "Betamade", "900021", "MeSH", "Stroke", "M0900003"))
+    version = MEDRT_VERSIONS[snap]
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<terminology>\n  <namespace>MEDRT</namespace>\n'
+           f"  <version>{version}</version>\n"
+           "  <concept>\n    <namespace>MEDRT</namespace>\n    <name>Made-up Class</name>\n"
+           "    <code>N0000000001</code>\n  </concept>\n"
+           + "".join(rows) + "</terminology>\n")
+    return {f"Core_MEDRT_{version}_XML.xml": xml}
 
 
 def nadac(snap: date) -> str:
@@ -263,6 +320,54 @@ def sdud() -> str:
     return _csv(header, rows)
 
 
+def mesh_desc() -> dict[str, str]:
+    """Made-up MeSH descriptor records: two concepts under one descriptor, and the rest one each."""
+    def record(ui, name, concepts, cls="1"):
+        cs = "".join(f'      <Concept PreferredConceptYN="{"Y" if i == 0 else "N"}">\n'
+                     f"        <ConceptUI>{c}</ConceptUI>\n        <ConceptName><String>{n}</String></ConceptName>\n"
+                     f"        <TermList><Term><String>{n}</String></Term></TermList>\n      </Concept>\n"
+                     for i, (c, n) in enumerate(concepts))
+        return (f'  <DescriptorRecord DescriptorClass="{cls}">\n    <DescriptorUI>{ui}</DescriptorUI>\n'
+                f"    <DescriptorName><String>{name}</String></DescriptorName>\n"
+                f"    <TreeNumberList><TreeNumber>C99.000</TreeNumber></TreeNumberList>\n"
+                f"    <ConceptList>\n{cs}    </ConceptList>\n  </DescriptorRecord>\n")
+    xml = ('<?xml version="1.0"?>\n<DescriptorRecordSet LanguageCode="eng">\n'
+           + record("D900001", "Hypertension", [("M0900001", "Hypertension"), ("M0900011", "Blood Pressure, High")])
+           + record("D900002", "Pain", [("M0900002", "Pain")])
+           + record("D900003", "Stroke", [("M0900003", "Stroke"), ("M000900013", "Brain Infarction")])  # 9-digit ID
+           + record("D900004", "Diabetes Mellitus", [("M0900014", "Diabetes Mellitus")])
+           + record("D900005", "Rare Diseases", [("M0900015", "Rare Diseases"), ("M09X", "Bad Concept")])  # rejected
+           + record("D900006", "Made-up Organ Diseases", [("M0900016", "Made-up Organ Diseases")])
+           + record("D9X", "Bad Descriptor", [("M0900099", "Bad Descriptor")])  # rejected
+           + "</DescriptorRecordSet>\n")
+    return {f"desc{MESH_SAMPLE_YEAR}.xml": xml}
+
+
+def mesh_supp() -> dict[str, str]:
+    """Made-up supplementary concept records: one major heading among two, and two without one."""
+    def record(ui, name, concept, headings, cls="3"):
+        hs = "".join(f"      <HeadingMappedTo>\n        <DescriptorReferredTo>\n          <DescriptorUI>{d}</DescriptorUI>\n"
+                     f"          <DescriptorName><String>{n}</String></DescriptorName>\n        </DescriptorReferredTo>\n"
+                     + (f"        <QualifierReferredTo><QualifierUI>{q}</QualifierUI>"
+                        f"<QualifierName><String>made-up</String></QualifierName></QualifierReferredTo>\n" if q else "")
+                     + "      </HeadingMappedTo>\n" for d, n, q in headings)
+        return (f'  <SupplementalRecord SCRClass="{cls}">\n    <SupplementalRecordUI>{ui}</SupplementalRecordUI>\n'
+                f"    <SupplementalRecordName><String>{name}</String></SupplementalRecordName>\n"
+                f"    <HeadingMappedToList>\n{hs}    </HeadingMappedToList>\n"
+                f'    <ConceptList>\n      <Concept PreferredConceptYN="Y">\n        <ConceptUI>{concept}</ConceptUI>\n'
+                f"        <ConceptName><String>{name}</String></ConceptName>\n      </Concept>\n    </ConceptList>\n"
+                f"  </SupplementalRecord>\n")
+    xml = ('<?xml version="1.0"?>\n<SupplementalRecordSet LanguageCode="eng">\n'
+           # MED-RT's "Diabetes Mellitus" here is a made-up rare form: two headings, one major.
+           + record("C900001", "Made-up Rare Diabetes", "M0900004",
+                    [("*D900004", "Diabetes Mellitus", ""), ("D900005", "Rare Diseases", ""),
+                     ("*D900004", "Diabetes Mellitus", "Q000000")])  # the same heading with a qualifier
+           + record("C900002", "Made-up Syndrome", "M0900006",
+                    [("D900005", "Rare Diseases", ""), ("D900006", "Made-up Organ Diseases", "")])
+           + "</SupplementalRecordSet>\n")
+    return {f"supp{MESH_SAMPLE_YEAR}.xml": xml}
+
+
 def _zip(path: Path, members: dict[str, str]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, text in members.items():
@@ -278,6 +383,8 @@ def write_sample(raw_root: Path) -> list[Path]:
         _zip(d / "ndctext.zip", ndc_zip(snap))
         _zip(d / "ndc_excluded.zip", excluded_zip(snap))
         _zip(d / f"RxNorm_full_prescribe_{snap:%m%d%Y}.zip", rxnorm(snap))
+        _zip(d / "Core_MEDRT_XML.zip", medrt(snap))
+        _zip(d / f"desc{MESH_SAMPLE_YEAR}.zip", mesh_desc())
         (d / f"nadac_{snap.year}.csv").write_text(nadac(snap), newline="")
         if snap == SNAPSHOTS[0]:
             (d / "nsde.csv").write_text(nsde(), newline="")
@@ -285,6 +392,7 @@ def write_sample(raw_root: Path) -> list[Path]:
             (d / "asp_ndc_hcpcs_2026q4.csv").write_text(asp_ndc_hcpcs(), newline="")
             (d / "mdrp_product.csv").write_text(mdrp_product(), newline="")
             (d / "sdud_2025.csv").write_text(sdud(), newline="")
+            _zip(d / f"supp{MESH_SAMPLE_YEAR}.zip", mesh_supp())  # the second snapshot reuses this one
         register_local(d, snap)
         dirs.append(d)
     return dirs
