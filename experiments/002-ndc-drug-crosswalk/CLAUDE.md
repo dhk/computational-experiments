@@ -5,7 +5,8 @@ Read the root `CLAUDE.md` first. This file adds what is specific to `ndcx`.
 ## What it builds
 
 An NDC-keyed drug dataset from FDA (NDC Directory, NSDE), NLM (RxNorm prescribable),
-and CMS (NADAC, ASP, Medicaid rebate list, State Drug Utilization Data). BigQuery
+CMS (NADAC, ASP, Medicaid rebate list, State Drug Utilization Data) and VA MED-RT
+(may_treat and may_prevent links from ingredients to MeSH conditions). BigQuery
 datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 
 ## Where to run
@@ -52,3 +53,6 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - CPT codes (AMA licensed) must never reach silver or gold; they stay in bronze.
   Before any public step, confirm 0 CPT codes and check `ndc_silver.rejects`.
 - RxNorm comes from NLM's Current Prescribable Content only. ATC and USP are excluded.
+- MED-RT: only may_treat and may_prevent, RxNorm to MeSH, reach silver and gold. Contraindications
+  (CI_with) and every other association stay in bronze. Call them "may treat (VA MED-RT)", never
+  approved indications (docs/design/003-medrt-indications.md).

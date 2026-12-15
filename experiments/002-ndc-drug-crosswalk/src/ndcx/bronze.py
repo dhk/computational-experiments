@@ -16,6 +16,14 @@ CMS file missing from a weekly snapshot never closes its history.
 Header rows are found, not assumed: CMS's ASP files carry title lines above
 the header, so the header is the first of the first 50 rows that contains one
 of the source's anchor columns. Lines before it are counted as preamble.
+
+MED-RT is XML. Each record element (``Source.xml_record``) becomes a row: its
+child elements' text fills the canonical columns, and any other child, or a
+nested one such as a qualifier, goes to ``_extra_fields``. For XML rows
+``_line_number`` is the record's position in the file, from 1, and
+``_source_field_count`` its number of child elements. The parser is the
+standard library's expat, which fetches no external entities and, from expat
+2.4, refuses entity-expansion attacks.
 """
 
 from __future__ import annotations
@@ -30,6 +38,7 @@ import re
 import sys
 import time
 import zipfile
+from xml.etree.ElementTree import iterparse
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -154,10 +163,81 @@ class _Writer:
         return pa.concat_tables(self.tables) if self.tables else self.schema.empty_table()
 
 
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _subtree(el) -> dict:
+    """An element's children as JSON-ready data, losing nothing: a leaf is its text, a nested
+    child is its own dict, and a tag that repeats becomes a list in document order."""
+    out: dict = {}
+    text = (el.text or "").strip()
+    if text:
+        out["_text"] = text
+    for child in el:
+        tag = _local(child.tag)
+        value = _subtree(child) if len(child) else (child.text or "")
+        if tag not in out:
+            out[tag] = value
+        elif isinstance(out[tag], list):  # a single value is a str or dict, never a list
+            out[tag].append(value)
+        else:
+            out[tag] = [out[tag], value]
+    return out
+
+
+def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: dict) -> None:
+    """One row per ``source.xml_record`` element, streamed so the whole tree is never held."""
+    cols = writer.cols
+    seen: set[str] = set()
+    unexpected: set[str] = set()
+    rows = depth = 0
+    root = None
+    for event, el in iterparse(fh, events=("start", "end")):
+        if event == "start":
+            if root is None:
+                root = el
+            depth += 1
+            continue
+        depth -= 1
+        if _local(el.tag) == source.xml_record:
+            values: dict[str, str] = {}
+            extras: dict[str, list] = {}
+            children = list(el)
+            for child in children:
+                tag = _local(child.tag)
+                if len(child):  # nested, for example <qualifier><name/><value/></qualifier>
+                    extras.setdefault(tag, []).append(_subtree(child))
+                    unexpected.add(tag)
+                elif tag in source.columns and tag not in values:
+                    values[tag] = child.text or ""
+                else:
+                    extras.setdefault(tag, []).append(child.text or "")
+                    unexpected.add(tag)
+            seen.update(values)
+            for c in source.columns:
+                cols[c].append(values.get(c))
+            rows += 1
+            cols["_line_number"].append(rows)
+            cols["_source_field_count"].append(len(children))
+            cols["_extra_fields"].append(json.dumps(extras, ensure_ascii=False) if extras else None)
+            el.clear()
+            if rows % BATCH_ROWS == 0:
+                writer.flush()
+        if depth == 1 and root is not None:
+            root.clear()  # drop finished top-level elements (concepts, terminology headers)
+    stats["rows"] += rows
+    stats.setdefault("missing_columns", {})[member] = sorted(set(source.columns) - seen)
+    stats.setdefault("unexpected_columns", {})[member] = sorted(unexpected)
+
+
 def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date: date,
                  writer: _Writer, stats: dict) -> None:
     writer.set_member(snapshot_date=snapshot_date, _source_family=source.family, _source_member=member,
                       _source_sha256=sha)
+    if source.xml_record:
+        parse_xml_member(fh, member, source, writer, stats)
+        return
     reader = _reader(_decoded_lines(fh, stats), source)
     if source.header:
         header = _find_header(reader, source, stats)

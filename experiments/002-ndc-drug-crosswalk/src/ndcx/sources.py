@@ -31,6 +31,11 @@ is how they get corrected.
 * CMS Medicaid Drug Rebate Program product file, CSV.
 * CMS Medicaid State Drug Utilization Data, CSV, one file per year (field
   descriptions: https://www.cms.gov/files/document/medicaid-state-drug-utilization-data-field-descriptions.pdf).
+* VA MED-RT, the one XML source: ``Core_MEDRT_YYYY.MM.DD_XML.xml`` inside
+  ``Core_MEDRT_XML.zip``, which NCI EVS overwrites with each monthly release
+  (https://evs.nci.nih.gov/ftp1/MED-RT/; MED-RT Documentation, table 1). Bronze
+  reads its ``<association>`` records, one row each, with these child elements
+  as columns; nested children (qualifiers) go to ``_extra_fields``.
 """
 
 from __future__ import annotations
@@ -63,6 +68,7 @@ class Source:
     alias_patterns: tuple[tuple[str, str], ...] = ()           # (regex, canonical)
     multi: bool = False             # several matching files append to one partition
     acquire_url: str | None = None  # stable download URL, if there is one
+    xml_record: str | None = None   # XML source: the element that is one record (its children are columns)
 
     def canonical(self, delivered: str) -> str | None:
         n = normalise(delivered)
@@ -101,6 +107,8 @@ RXNREL = _cols("rxcui1 rxaui1 stype1 rel rxcui2 rxaui2 stype2 rela rui srui sab 
 FDA_NDC_ZIP = "ndctext.zip"
 FDA_EXCLUDED_ZIP = "ndc_excluded.zip"
 RXNORM_ZIP = "RxNorm_full_prescribe_*.zip"
+# The fixed name holds the current release; an archived one is Core_MEDRT_YYYY.MM.DD_XML.zip.
+MEDRT_ZIP = "core_medrt*_xml.zip"
 
 SOURCES: tuple[Source, ...] = (
     Source("fda_ndc_product", "fda_ndc", FDA_NDC_ZIP, FDA_PRODUCT, "\t", r"(?i)(.*/)?product\.txt",
@@ -158,6 +166,10 @@ SOURCES: tuple[Source, ...] = (
         medicaid_amount_reimbursed non_medicaid_amount_reimbursed ndc
         """), anchors=("units_reimbursed",),
            aliases={"labeller_code": "labeler_code", "package_size_code": "package_size"}, multi=True),
+    Source("medrt_association", "medrt", MEDRT_ZIP, _cols("""
+        namespace name from_namespace from_name from_code to_namespace to_name to_code
+        """), member=r"(?i)(.*/)?core_medrt_[0-9.]*_?xml\.xml", xml_record="association",
+           acquire_url="https://evs.nci.nih.gov/ftp1/MED-RT/Core_MEDRT_XML.zip"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
 
