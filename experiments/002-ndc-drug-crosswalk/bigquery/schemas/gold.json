@@ -1,4 +1,57 @@
 {
+  "bridge_condition_descriptor": {
+    "description": "MED-RT condition (MeSH concept) to every MeSH descriptor it rolls up to in the current MeSH; is_primary marks the one used in dim_condition.",
+    "fields": [
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
+      },
+      {
+        "name": "descriptor_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."
+      },
+      {
+        "name": "descriptor_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor name, from the MeSH year in mesh_year."
+      },
+      {
+        "name": "record_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."
+      },
+      {
+        "name": "record_ui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...)."
+      },
+      {
+        "name": "is_major_heading",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts."
+      },
+      {
+        "name": "is_primary",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the one descriptor the condition rolls up to: its only descriptor, or its only major heading; no row is primary when that is ambiguous."
+      },
+      {
+        "name": "mesh_year",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH production year of the file the mapping was read from."
+      }
+    ]
+  },
   "bridge_ingredient_condition": {
     "description": "RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), SCD Type 2 validity. Reference links, not FDA-approved indications.",
     "fields": [
@@ -24,7 +77,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -55,6 +108,12 @@
         "type": "BOOLEAN",
         "mode": "NULLABLE",
         "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "mesh_descriptor_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor ID (D...) the condition rolls up to in the current MeSH; null when it has several and none is the only major heading, or MeSH lacks it."
       }
     ]
   },
@@ -312,13 +371,13 @@
     ]
   },
   "dim_condition": {
-    "description": "MeSH conditions that VA MED-RT links to at least one RxNorm ingredient.",
+    "description": "MeSH conditions that VA MED-RT links to at least one RxNorm ingredient, with the MeSH descriptor (D...) each rolls up to in the current MeSH.",
     "fields": [
       {
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -331,6 +390,30 @@
         "type": "BOOLEAN",
         "mode": "NULLABLE",
         "description": "true when at least one current MED-RT link points to the condition."
+      },
+      {
+        "name": "mesh_descriptor_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor ID (D...) the condition rolls up to in the current MeSH; null when it has several and none is the only major heading, or MeSH lacks it."
+      },
+      {
+        "name": "mesh_descriptor_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of that MeSH descriptor."
+      },
+      {
+        "name": "mesh_record_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH record the condition's ID was found in: descriptor or supplementary; null when MeSH lacks it."
+      },
+      {
+        "name": "mesh_descriptor_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of MeSH descriptors the condition rolls up to; more than 1 only for supplementary records."
       }
     ]
   },

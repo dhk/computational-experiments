@@ -509,7 +509,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -562,7 +562,7 @@
         "name": "mesh_id",
         "type": "STRING",
         "mode": "NULLABLE",
-        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits), not a descriptor (D...) ID."
+        "description": "MeSH ID of the condition as MED-RT gives it: a MeSH concept ID (M followed by 7 digits); mesh_descriptor_id gives its descriptor (D...)."
       },
       {
         "name": "condition_name",
@@ -581,6 +581,190 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "MED-RT release the link was read from, YYYY.MM.DD, from the file name."
+      },
+      {
+        "name": "attr_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the tracked attributes; a change opens a new version."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "mesh_concept_descriptor": {
+    "description": "NLM MeSH: each concept (M...) and the descriptor (D...) it rolls up to, from descriptor records and supplementary records' headings. Courtesy of the U.S. National Library of Medicine; MeSH year in mesh_year.",
+    "fields": [
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH concept ID, M followed by 7 digits."
+      },
+      {
+        "name": "descriptor_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."
+      },
+      {
+        "name": "descriptor_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor name, from the MeSH year in mesh_year."
+      },
+      {
+        "name": "record_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."
+      },
+      {
+        "name": "record_ui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...)."
+      },
+      {
+        "name": "record_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of the MeSH record holding the concept."
+      },
+      {
+        "name": "record_class",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Class of that record: for descriptors 1 topical; for supplementary records 1 chemical, 2 protocol, 3 disease, 4 organism."
+      },
+      {
+        "name": "concept_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH concept name."
+      },
+      {
+        "name": "is_preferred_concept",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the concept is its record's preferred concept."
+      },
+      {
+        "name": "is_major_heading",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts."
+      },
+      {
+        "name": "mesh_year",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH production year of the file the mapping was read from."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
+  "mesh_concept_descriptor_history": {
+    "description": "SCD Type 2 history: mesh_concept_descriptor. valid_from/valid_to are observation dates.",
+    "fields": [
+      {
+        "name": "mesh_concept_descriptor_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key for this version of the concept to descriptor mapping."
+      },
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH concept ID, M followed by 7 digits."
+      },
+      {
+        "name": "descriptor_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor ID (D followed by 6 or 9 digits): the main heading PubMed, ClinicalTrials.gov and Wikidata key on."
+      },
+      {
+        "name": "descriptor_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH descriptor name, from the MeSH year in mesh_year."
+      },
+      {
+        "name": "record_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH record the concept is in: descriptor, or supplementary (a supplementary concept record, C...)."
+      },
+      {
+        "name": "record_ui",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ID of the MeSH record holding the concept: the descriptor (D...) or supplementary record (C...)."
+      },
+      {
+        "name": "is_major_heading",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NLM marks the descriptor as a major heading (*) of the supplementary record; false for descriptor concepts."
+      },
+      {
+        "name": "record_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of the MeSH record holding the concept."
+      },
+      {
+        "name": "record_class",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Class of that record: for descriptors 1 topical; for supplementary records 1 chemical, 2 protocol, 3 disease, 4 organism."
+      },
+      {
+        "name": "concept_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH concept name."
+      },
+      {
+        "name": "is_preferred_concept",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the concept is its record's preferred concept."
+      },
+      {
+        "name": "mesh_year",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH production year of the file the mapping was read from."
       },
       {
         "name": "attr_hash",

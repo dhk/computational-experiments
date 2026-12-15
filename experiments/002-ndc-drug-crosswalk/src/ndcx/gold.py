@@ -2,7 +2,8 @@
 
 Dimensions carry SCD2 validity from the silver histories; bridges link
 products and packages to substances, classes, RxNorm concepts and HCPCS codes
-with their own validity, RxNorm ingredients to MeSH conditions (VA MED-RT), and
+with their own validity, RxNorm ingredients to MeSH conditions (VA MED-RT) and
+those conditions to MeSH descriptors (NLM MeSH, current state only), and
 packages to their RxNorm ingredients (current state only); facts are per package per snapshot, per change, per
 price and per state-quarter of Medicaid use. ``ndc_wide`` flattens the current
 state for dashboard tools that do not join well.
@@ -31,7 +32,7 @@ GOLD_TABLES = (
     "bridge_product_substance", "bridge_product_pharm_class", "bridge_ndc_rxcui", "bridge_ndc_hcpcs",
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
-    "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient",
+    "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient", "bridge_condition_descriptor",
 )
 
 # RxNorm term types ranked from pack down to ingredient. bridge_ndc_ingredient walks RxNorm
@@ -78,9 +79,11 @@ def _history_sql(name: str) -> str:
     spec = HISTORIES[name][0]
     cols = [spec.sk, *spec.key, *spec.attr_cols(), "attr_hash", "valid_from", "valid_to", "is_current",
             "history_source"]
-    return "select " + ", ".join(f"null::varchar as {c}" if c not in ("valid_from", "valid_to", "is_current")
-                                 else (f"null::date as {c}" if c != "is_current" else "null::boolean as is_current")
-                                 for c in cols) + " where false"
+    def typed(c: str) -> str:
+        if c in ("valid_from", "valid_to"):
+            return f"null::date as {c}"
+        return f"null::{'boolean' if c.startswith('is_') else 'varchar'} as {c}"
+    return "select " + ", ".join(typed(c) for c in cols) + " where false"
 
 
 def build_gold(silver_root: Path, gold_root: Path) -> dict:
@@ -151,14 +154,54 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
             select ndc11, hcpcs_code, effective_quarter, hcpcs_dosage, pkg_size, pkg_qty, bill_units,
                    bill_units_per_pkg, valid_from, valid_to, is_current
             from h_ndc_hcpcs order by ndc11, hcpcs_code, valid_from""",
+        # Every MeSH descriptor a MED-RT condition rolls up to, in the current MeSH. MED-RT gives a
+        # concept ID (M...), matched on the concept; a descriptor or supplementary record ID given
+        # instead is matched on the record. A supplementary record can sit under several descriptors:
+        # the primary one is the only one, or the only major heading, and otherwise there is none.
+        "bridge_condition_descriptor": """
+            with cond as (select distinct mesh_id from h_medrt_indication),
+            m as (select * from h_mesh_concept_descriptor where is_current),
+            hit as (
+                select c.mesh_id, m.descriptor_id, m.descriptor_name, m.record_type, m.record_ui,
+                       m.is_major_heading, m.mesh_year
+                from cond c join m on m.mesh_id = c.mesh_id
+                union all
+                select c.mesh_id, m.descriptor_id, m.descriptor_name, m.record_type, m.record_ui,
+                       m.is_major_heading, m.mesh_year
+                from cond c join m on m.record_ui = c.mesh_id
+            ),
+            one as (
+                select mesh_id, descriptor_id, any_value(descriptor_name) as descriptor_name,
+                       any_value(record_type) as record_type, any_value(record_ui) as record_ui,
+                       bool_or(is_major_heading) as is_major_heading, max(mesh_year) as mesh_year
+                from hit group by mesh_id, descriptor_id
+            )
+            select mesh_id, descriptor_id, descriptor_name, record_type, record_ui, is_major_heading,
+                   count(*) over (partition by mesh_id) = 1
+                       or (is_major_heading and count_if(is_major_heading) over (partition by mesh_id) = 1)
+                       as is_primary,
+                   mesh_year
+            from one order by mesh_id, descriptor_id""",
         "dim_condition": """
-            select mesh_id, arg_max(condition_name, valid_from) as condition_name,
-                   bool_or(is_current) as has_current_link
-            from h_medrt_indication group by mesh_id order by mesh_id""",
+            with c as (
+                select mesh_id, arg_max(condition_name, valid_from) as condition_name,
+                       bool_or(is_current) as has_current_link
+                from h_medrt_indication group by mesh_id
+            ),
+            d as (select mesh_id, count(*) as n, any_value(record_type) as record_type
+                  from bridge_condition_descriptor group by mesh_id),
+            p as (select * from bridge_condition_descriptor where is_primary)
+            select c.mesh_id, c.condition_name, c.has_current_link, p.descriptor_id as mesh_descriptor_id,
+                   p.descriptor_name as mesh_descriptor_name, d.record_type as mesh_record_type,
+                   coalesce(d.n, 0) as mesh_descriptor_count
+            from c left join d on d.mesh_id = c.mesh_id left join p on p.mesh_id = c.mesh_id
+            order by c.mesh_id""",
         "bridge_ingredient_condition": """
-            select rxcui, ingredient_name, relation, mesh_id, condition_name, medrt_version,
-                   valid_from, valid_to, is_current
-            from h_medrt_indication order by rxcui, relation, mesh_id, valid_from""",
+            select i.rxcui, i.ingredient_name, i.relation, i.mesh_id, i.condition_name, i.medrt_version,
+                   i.valid_from, i.valid_to, i.is_current, p.descriptor_id as mesh_descriptor_id
+            from h_medrt_indication i
+            left join bridge_condition_descriptor p on p.mesh_id = i.mesh_id and p.is_primary
+            order by i.rxcui, i.relation, i.mesh_id, i.valid_from""",
         "fact_nadac_price": """
             select ndc11, effective_date, nadac_per_unit, pricing_unit, pharmacy_type_indicator, otc,
                    explanation_code, classification_for_rate_setting, as_of_date, ndc_description

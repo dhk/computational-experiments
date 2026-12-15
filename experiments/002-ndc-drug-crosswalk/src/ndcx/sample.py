@@ -193,6 +193,7 @@ def rxnorm(snap: date) -> dict[str, str]:
 
 
 MEDRT_VERSIONS = {SNAPSHOTS[0]: "2026.11.02", SNAPSHOTS[1]: "2026.12.07"}
+MESH_SAMPLE_YEAR = 2027
 
 
 def medrt(snap: date) -> dict[str, str]:
@@ -220,8 +221,10 @@ def medrt(snap: date) -> dict[str, str]:
         assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Diabetes Mellitus", "M0900004"),
         assoc("has_MoA", "MEDRT", "Made-up Class", "N0000000001", "MEDRT", "Made-up Mechanism", "N0000000002"),
     ]
-    if second:  # one link added, one dropped
+    if second:  # one link added, one dropped; two links to concepts MeSH maps loosely or not at all
         rows.append(assoc("may_treat", "RxNorm", "Betamade", "900021", "MeSH", "Hypertension", "M0900001"))
+        rows.append(assoc("may_treat", "RxNorm", "Gammamade", "900026", "MeSH", "Made-up Syndrome", "M0900006"))
+        rows.append(assoc("may_prevent", "RxNorm", "Gammamade", "900026", "MeSH", "Made-up Unlisted", "M0900007"))
     else:
         rows.append(assoc("may_prevent", "RxNorm", "Betamade", "900021", "MeSH", "Stroke", "M0900003"))
     version = MEDRT_VERSIONS[snap]
@@ -317,6 +320,54 @@ def sdud() -> str:
     return _csv(header, rows)
 
 
+def mesh_desc() -> dict[str, str]:
+    """Made-up MeSH descriptor records: two concepts under one descriptor, and the rest one each."""
+    def record(ui, name, concepts, cls="1"):
+        cs = "".join(f'      <Concept PreferredConceptYN="{"Y" if i == 0 else "N"}">\n'
+                     f"        <ConceptUI>{c}</ConceptUI>\n        <ConceptName><String>{n}</String></ConceptName>\n"
+                     f"        <TermList><Term><String>{n}</String></Term></TermList>\n      </Concept>\n"
+                     for i, (c, n) in enumerate(concepts))
+        return (f'  <DescriptorRecord DescriptorClass="{cls}">\n    <DescriptorUI>{ui}</DescriptorUI>\n'
+                f"    <DescriptorName><String>{name}</String></DescriptorName>\n"
+                f"    <TreeNumberList><TreeNumber>C99.000</TreeNumber></TreeNumberList>\n"
+                f"    <ConceptList>\n{cs}    </ConceptList>\n  </DescriptorRecord>\n")
+    xml = ('<?xml version="1.0"?>\n<DescriptorRecordSet LanguageCode="eng">\n'
+           + record("D900001", "Hypertension", [("M0900001", "Hypertension"), ("M0900011", "Blood Pressure, High")])
+           + record("D900002", "Pain", [("M0900002", "Pain")])
+           + record("D900003", "Stroke", [("M0900003", "Stroke")])
+           + record("D900004", "Diabetes Mellitus", [("M0900014", "Diabetes Mellitus")])
+           + record("D900005", "Rare Diseases", [("M0900015", "Rare Diseases")])
+           + record("D900006", "Made-up Organ Diseases", [("M0900016", "Made-up Organ Diseases")])
+           + record("D9X", "Bad Descriptor", [("M0900099", "Bad Descriptor")])  # rejected
+           + "</DescriptorRecordSet>\n")
+    return {f"desc{MESH_SAMPLE_YEAR}.xml": xml}
+
+
+def mesh_supp() -> dict[str, str]:
+    """Made-up supplementary concept records: one major heading among two, and two without one."""
+    def record(ui, name, concept, headings, cls="3"):
+        hs = "".join(f"      <HeadingMappedTo>\n        <DescriptorReferredTo>\n          <DescriptorUI>{d}</DescriptorUI>\n"
+                     f"          <DescriptorName><String>{n}</String></DescriptorName>\n        </DescriptorReferredTo>\n"
+                     + (f"        <QualifierReferredTo><QualifierUI>{q}</QualifierUI>"
+                        f"<QualifierName><String>made-up</String></QualifierName></QualifierReferredTo>\n" if q else "")
+                     + "      </HeadingMappedTo>\n" for d, n, q in headings)
+        return (f'  <SupplementalRecord SCRClass="{cls}">\n    <SupplementalRecordUI>{ui}</SupplementalRecordUI>\n'
+                f"    <SupplementalRecordName><String>{name}</String></SupplementalRecordName>\n"
+                f"    <HeadingMappedToList>\n{hs}    </HeadingMappedToList>\n"
+                f'    <ConceptList>\n      <Concept PreferredConceptYN="Y">\n        <ConceptUI>{concept}</ConceptUI>\n'
+                f"        <ConceptName><String>{name}</String></ConceptName>\n      </Concept>\n    </ConceptList>\n"
+                f"  </SupplementalRecord>\n")
+    xml = ('<?xml version="1.0"?>\n<SupplementalRecordSet LanguageCode="eng">\n'
+           # MED-RT's "Diabetes Mellitus" here is a made-up rare form: two headings, one major.
+           + record("C900001", "Made-up Rare Diabetes", "M0900004",
+                    [("*D900004", "Diabetes Mellitus", ""), ("D900005", "Rare Diseases", ""),
+                     ("*D900004", "Diabetes Mellitus", "Q000000")])  # the same heading with a qualifier
+           + record("C900002", "Made-up Syndrome", "M0900006",
+                    [("D900005", "Rare Diseases", ""), ("D900006", "Made-up Organ Diseases", "")])
+           + "</SupplementalRecordSet>\n")
+    return {f"supp{MESH_SAMPLE_YEAR}.xml": xml}
+
+
 def _zip(path: Path, members: dict[str, str]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, text in members.items():
@@ -333,6 +384,7 @@ def write_sample(raw_root: Path) -> list[Path]:
         _zip(d / "ndc_excluded.zip", excluded_zip(snap))
         _zip(d / f"RxNorm_full_prescribe_{snap:%m%d%Y}.zip", rxnorm(snap))
         _zip(d / "Core_MEDRT_XML.zip", medrt(snap))
+        _zip(d / f"desc{MESH_SAMPLE_YEAR}.zip", mesh_desc())
         (d / f"nadac_{snap.year}.csv").write_text(nadac(snap), newline="")
         if snap == SNAPSHOTS[0]:
             (d / "nsde.csv").write_text(nsde(), newline="")
@@ -340,6 +392,7 @@ def write_sample(raw_root: Path) -> list[Path]:
             (d / "asp_ndc_hcpcs_2026q4.csv").write_text(asp_ndc_hcpcs(), newline="")
             (d / "mdrp_product.csv").write_text(mdrp_product(), newline="")
             (d / "sdud_2025.csv").write_text(sdud(), newline="")
+            _zip(d / f"supp{MESH_SAMPLE_YEAR}.zip", mesh_supp())  # the second snapshot reuses this one
         register_local(d, snap)
         dirs.append(d)
     return dirs

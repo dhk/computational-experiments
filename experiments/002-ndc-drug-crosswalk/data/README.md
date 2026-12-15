@@ -14,7 +14,7 @@ data/
 
 ## Getting a snapshot's files
 
-`uv run ndcx acquire` downloads the four files that have stable addresses into `raw/<today>/` and records each one's URL, retrieval time, HTTP Last-Modified, size and SHA-256 in `manifest.json`:
+`uv run ndcx acquire` downloads the six files that have stable addresses into `raw/<today>/` and records each one's URL, retrieval time, HTTP Last-Modified, size and SHA-256 in `manifest.json`:
 
 | File | Source |
 |---|---|
@@ -22,6 +22,7 @@ data/
 | `ndc_excluded.zip` | FDA NDC Directory, excluded products |
 | `RxNorm_full_prescribe_*.zip` | NLM RxNorm Current Prescribable Content (no UMLS licence needed) |
 | `Core_MEDRT_XML.zip` | VA MED-RT Core release, XML, from NCI EVS (public domain) |
+| `desc<year>.zip`, `supp<year>.zip` | NLM MeSH descriptor and supplementary concept records, XML, for the year in `sources.MESH_YEAR` ([NLM terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html): free, credit NLM, name the MeSH year) |
 
 Only the licence-free part of RxNorm is used. `register` and `build` refuse any other RxNorm or UMLS file (the full RxNorm release, or a zip holding UMLS `MR*.RRF` files), and silver and gold keep only RxNorm's own rows (`SAB = 'RXNORM'`), not names or NDCs that other sources assert.
 
