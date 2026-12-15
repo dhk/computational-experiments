@@ -2,22 +2,50 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import re
 import shutil
-from datetime import date
+import zipfile
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import __version__
 from .acquire import read_manifest
-from .bronze import build_bronze
+from .bronze import build_bronze, partition_loaded
 from .gold import build_gold
 from .silver import build_silver
-from .sources import check_licence_free, family_of
+from .sources import (
+    EXPECTED_FROM,
+    SOURCES,
+    Source,
+    check_licence_free,
+    family_of,
+    family_tables,
+    find_files,
+)
 
 log = logging.getLogger("ndcx")
+
+
+class MissingSourceError(RuntimeError):
+    """A source family listed in ``sources.EXPECTED_FROM`` has never been loaded up to this snapshot."""
+
+
+class InvalidSourceError(MissingSourceError):
+    """A file in the snapshot matched a source but could not be read (no member, no header, no rows)."""
+
+
+# Written last by a build that made gold, and deleted first by every build: bq-load and bq-check
+# load nothing unless it names the snapshot asked for and every file still has the checksum it lists.
+BUILD_RECORD = "_build.json"
+STAGING = ".rebuild-staging"
+PREVIOUS = ".rebuild-previous"
+LAYERS = ("bronze", "silver", "gold", "ledger")
 
 
 def paths(data_root: Path) -> dict[str, Path]:
@@ -53,16 +81,17 @@ def write_ledger(ledger_root: Path, snapshot_date: date, manifest: dict) -> Path
     return out
 
 
-def backfill_ledger(data_root: Path, upto: date) -> list[date]:
+def backfill_ledger(data_root: Path, upto: date, out_root: Path | None = None) -> list[date]:
     """Write the ledger for snapshots built before the ledger existed (each has a build report)."""
-    p = paths(data_root)
+    p = paths(out_root or data_root)
+    raw = paths(data_root)["raw"]
     done = []
     for report in sorted(p["reports"].glob("*.json")) if p["reports"].exists() else []:
         try:
             when = date.fromisoformat(report.stem)
         except ValueError:
             continue
-        snap_dir = p["raw"] / report.stem
+        snap_dir = raw / report.stem
         if when <= upto and not (p["ledger"] / f"{report.stem}.parquet").exists() \
                 and (snap_dir / "manifest.json").exists():
             write_ledger(p["ledger"], when, read_manifest(snap_dir))
@@ -73,9 +102,19 @@ def backfill_ledger(data_root: Path, upto: date) -> list[date]:
 
 
 def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
-                   workers: int | None = None) -> dict:
-    p = paths(data_root)
-    snap_dir = p["raw"] / snapshot_date.isoformat()
+                   workers: int | None = None, expected: dict[str, date] | None = None,
+                   out_root: Path | None = None) -> dict:
+    """Build one raw snapshot through bronze and silver, and gold when ``gold``.
+
+    Reads ``data_root``'s raw files and writes the layers under ``out_root`` (default: ``data_root``;
+    ``rebuild`` passes its staging folder). Stops with ``InvalidSourceError`` when a file in the
+    snapshot matched a source but did not load, before silver can carry an older partition forward.
+    Gold is refused (``MissingSourceError``) while a family in ``expected`` (default
+    ``sources.EXPECTED_FROM``) has never been loaded up to this snapshot. Only a build that made gold
+    writes ``gold/_build.json``; every build deletes it first, so a failed build leaves none.
+    """
+    p = paths(out_root or data_root)
+    snap_dir = paths(data_root)["raw"] / snapshot_date.isoformat()
     check_licence_free(snap_dir)
     manifest = read_manifest(snap_dir)
     if manifest["snapshot_date"] != snapshot_date.isoformat():
@@ -84,9 +123,15 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
                       if f.is_file() and f.name != "manifest.json" and f.name not in manifest["files"])
     if unlisted:
         raise ValueError(f"files not in {snap_dir}/manifest.json (run `ndcx register`): {unlisted}")
+    (p["gold"] / BUILD_RECORD).unlink(missing_ok=True)  # silver's histories change below: gold no longer matches
     log.info("build %s: bronze", snapshot_date)
     bronze = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest, workers=workers)
-    present = {t: s.get("present", False) and not s.get("member_not_found") for t, s in bronze.items()}
+    failed = {t: s["failed"] for t, s in bronze.items() if s.get("failed")}
+    if failed:
+        raise InvalidSourceError(f"build {snapshot_date}: stopped after bronze, a file in raw/{snapshot_date} "
+                                 "matched a source but did not load:\n  - "
+                                 + "\n  - ".join(f"{t}: {why}" for t, why in sorted(failed.items())))
+    present = {t: bool(s.get("loaded")) for t, s in bronze.items()}
     report = {
         "snapshot_date": snapshot_date.isoformat(),
         "manifest": manifest,
@@ -94,15 +139,82 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
         "silver": _silver(p["bronze"], p["silver"], snapshot_date, present),
     }
     write_ledger(p["ledger"], snapshot_date, manifest)
+    report["sources"] = source_status(p["bronze"], snapshot_date, expected)
     if gold:
+        missing = missing_expected(p["bronze"], snapshot_date, expected)
+        if missing:
+            raise MissingSourceError(f"build {snapshot_date}: gold not built, an expected source is missing:\n  - "
+                                     + "\n  - ".join(missing))
         log.info("build %s: gold", snapshot_date)
-        backfill_ledger(data_root, snapshot_date)
+        backfill_ledger(data_root, snapshot_date, out_root)
+        before = _previous_gold(paths(data_root)["reports"], snapshot_date)
         report["gold"] = build_gold(p["silver"], p["gold"], p["ledger"])
+        report["gold_changes"] = gold_changes(before, report["gold"])
+        for table, c in report["gold_changes"].items():
+            log.info("build %s: gold %s rows %s -> %s", snapshot_date, table, c["before"], c["after"])
+    for family, st in report["sources"].items():
+        log.info("build %s: source %s %s", snapshot_date, family, st["state"])
     p["reports"].mkdir(parents=True, exist_ok=True)
     out = p["reports"] / f"{snapshot_date.isoformat()}.json"
     out.write_text(json.dumps(report, indent=2, default=str) + "\n")
+    if gold:
+        write_build_record(out_root or data_root, snapshot_date)
     log.info("build %s: done; report in %s", snapshot_date, out)
     return report
+
+
+def _sha256(path: Path) -> str:
+    sha = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while chunk := fh.read(1 << 20):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def build_artifacts(root: Path, snapshot_date: date) -> list[Path]:
+    """Every file a load of ``snapshot_date`` can read: its bronze and silver partitions, silver's
+    histories and the other cumulative files, and gold."""
+    root, snap = Path(root), snapshot_date.isoformat()
+    found = set(root.glob(f"bronze/*/{snap}/data.parquet")) | set(root.glob(f"silver/*/{snap}/data.parquet"))
+    found |= set(root.glob("silver/*.parquet")) | set(root.glob("gold/*.parquet"))
+    return sorted(found)
+
+
+def write_build_record(root: Path, snapshot_date: date) -> Path:
+    """``gold/_build.json``: the snapshot this gold was built for, and each loadable file's checksum."""
+    root = Path(root)
+    body = {"snapshot_date": snapshot_date.isoformat(), "complete": True, "pipeline_version": __version__,
+            "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "artifacts": {str(f.relative_to(root)): {"bytes": f.stat().st_size, "sha256": _sha256(f)}
+                          for f in build_artifacts(root, snapshot_date)}}
+    out = root / "gold" / BUILD_RECORD
+    out.write_text(json.dumps(body, indent=2) + "\n")
+    return out
+
+
+def build_record_problems(root: Path, snapshot_date: date, layers=("bronze", "silver", "gold")) -> list[str]:
+    """Why the files under ``root`` are not one finished build of ``snapshot_date``: no record (no
+    build finished, or one failed after it), a record for another snapshot, or a file added, missing
+    or changed since the record was written."""
+    root = Path(root)
+    rec_path = root / "gold" / BUILD_RECORD
+    if not rec_path.exists():
+        return [(f"no finished build: gold/{BUILD_RECORD} is missing (the last build failed or none made gold); "
+                 f"build {snapshot_date} first")]
+    rec = json.loads(rec_path.read_text())
+    if rec.get("snapshot_date") != snapshot_date.isoformat() or not rec.get("complete"):
+        return [(f"the finished build is for {rec.get('snapshot_date')}, not {snapshot_date}: loading "
+                 f"{snapshot_date} would mix its partitions with another build's histories and gold")]
+    listed = {k: v for k, v in rec.get("artifacts", {}).items() if k.split("/", 1)[0] in layers}
+    on_disk = {str(f.relative_to(root)): f for f in build_artifacts(root, snapshot_date)
+               if str(f.relative_to(root)).split("/", 1)[0] in layers}
+    problems = [f"{name} was not part of the {snapshot_date} build" for name in sorted(set(on_disk) - set(listed))]
+    problems += [f"{name} is gone since the {snapshot_date} build" for name in sorted(set(listed) - set(on_disk))]
+    for name in sorted(set(listed) & set(on_disk)):
+        f, want = on_disk[name], listed[name]
+        if f.stat().st_size != want["bytes"] or _sha256(f) != want["sha256"]:
+            problems.append(f"{name} changed since the {snapshot_date} build")
+    return problems
 
 
 def _silver(*args):
@@ -116,16 +228,185 @@ def raw_snapshots(data_root: Path) -> list[date]:
                   if d.is_dir() and (d / "manifest.json").exists()) if raw.exists() else []
 
 
-def rebuild(data_root: Path) -> list[dict]:
-    """Rebuild bronze, silver, the ledger and gold from every raw snapshot, oldest first."""
-    p = paths(data_root)
-    for layer in ("bronze", "silver", "gold", "ledger"):
-        target = p[layer]
-        if target.exists():
-            assert target.name == layer and target.parent == Path(data_root)
-            shutil.rmtree(target)
+def last_loaded(bronze_root: Path, table: str, snapshot_date: date) -> date | None:
+    """The newest snapshot, up to ``snapshot_date``, whose bronze partition of ``table`` loaded
+    (``bronze.partition_loaded``: a ``_loaded.json`` beside the file, with rows)."""
+    folder = Path(bronze_root) / table
+    found = []
+    for d in folder.iterdir() if folder.exists() else []:
+        try:
+            when = date.fromisoformat(d.name)
+        except ValueError:
+            continue
+        if when <= snapshot_date and partition_loaded(d) is not None:
+            found.append(when)
+    return max(found) if found else None
+
+
+def source_status(bronze_root: Path, snapshot_date: date, expected: dict[str, date] | None = None) -> dict:
+    """Per file family: when each of its bronze tables was last loaded, and whether it is expected.
+
+    ``state`` is ``loaded`` (every table has a partition up to this snapshot), ``missing`` (expected
+    by now and at least one table never loaded), or ``not loaded`` (not expected yet).
+    """
+    expected = EXPECTED_FROM if expected is None else expected
+    out = {}
+    for family, tables in family_tables().items():
+        loaded = {t: last_loaded(bronze_root, t, snapshot_date) for t in tables}
+        due = expected.get(family)
+        if all(loaded.values()):
+            state = "loaded"
+        elif due is not None and due <= snapshot_date:
+            state = "missing"
+        else:
+            state = "not loaded"
+        out[family] = {"state": state, "expected_from": due.isoformat() if due else None,
+                       "last_loaded": {t: (d.isoformat() if d else None) for t, d in loaded.items()}}
+    return out
+
+
+def missing_expected(bronze_root: Path, snapshot_date: date, expected: dict[str, date] | None = None) -> list[str]:
+    """One line per expected family that bronze has never loaded up to ``snapshot_date``."""
+    lines = []
+    for family, s in source_status(bronze_root, snapshot_date, expected).items():
+        if s["state"] == "missing":
+            never = [t for t, d in s["last_loaded"].items() if d is None]
+            lines.append(f"{family} is expected from {s['expected_from']} but was never loaded up to "
+                         f"{snapshot_date} (no bronze {', '.join(never)}); download it into the shared "
+                         f"data folder with `ndcx acquire --source {family}`")
+    return lines
+
+
+def _raw_table(snap_dir: Path, source: Source) -> str | None:
+    """Why ``source`` cannot load from this raw snapshot (no file, unreadable zip, no member), or None."""
+    files = find_files(snap_dir, source.pattern)
+    if not files:
+        return f"no file matching {source.pattern}"
+    if source.member is None:
+        return None
+    for f in files:
+        try:
+            with zipfile.ZipFile(f) as zf:
+                if not any(re.fullmatch(source.member, n) for n in zf.namelist()):
+                    return f"{f.name} has no member matching {source.member!r}"
+        except zipfile.BadZipFile:
+            return f"{f.name} is not a readable zip"
+    return None
+
+
+def rebuild_problems(data_root: Path, expected: dict[str, date] | None = None) -> list[str]:
+    """Everything a rebuild would trip over, found from raw alone before anything is built or moved.
+
+    Raw must hold at least one snapshot with a manifest. Each file a snapshot has must have the
+    member its source reads. Each table of an expected family (``sources.EXPECTED_FROM``) must have
+    a usable file in some snapshot up to the newest, so one of CMS's two ASP files is not enough.
+    Headers and rows are checked by the build itself, in staging, before anything replaces the
+    current layers.
+    """
+    expected = EXPECTED_FROM if expected is None else expected
+    raw = paths(data_root)["raw"]
     snaps = raw_snapshots(data_root)
-    return [build_snapshot(data_root, d, gold=(d == snaps[-1])) for d in snaps]
+    if not snaps:
+        return [f"{raw} has no snapshot with a manifest.json: nothing to rebuild from"]
+    problems = []
+    usable: dict[str, list[date]] = {s.table: [] for s in SOURCES}
+    for snap in snaps:
+        for source in SOURCES:
+            why = _raw_table(raw / snap.isoformat(), source)
+            if why is None:
+                usable[source.table].append(snap)
+            elif not why.startswith("no file"):
+                problems.append(f"raw/{snap}: {source.table}: {why}")
+    upto = snaps[-1]
+    for source in SOURCES:
+        due = expected.get(source.family)
+        if due is not None and due <= upto and not usable[source.table]:
+            problems.append(f"{source.table} ({source.family}) is expected from {due} but no raw snapshot up to "
+                            f"{upto} has a usable file ({source.pattern})")
+    return problems
+
+
+def gold_changes(before: dict | None, after: dict) -> dict:
+    """Gold tables whose row count changed since ``before`` (an earlier build's ``gold`` counts)."""
+    before = before or {}
+    out = {}
+    for table in sorted(set(before) | set(after)):
+        b, a = before.get(table), after.get(table)
+        if b != a:
+            out[table] = {"before": b, "after": a}
+    return out
+
+
+def _previous_gold(reports: Path, snapshot_date: date) -> dict | None:
+    """Gold counts from this snapshot's last build, or else the newest earlier snapshot's."""
+    if not reports.exists():
+        return None
+    same = reports / f"{snapshot_date.isoformat()}.json"
+    candidates = [same] if same.exists() else []
+    earlier = []
+    for f in reports.glob("*.json"):
+        try:
+            when = date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if when < snapshot_date:
+            earlier.append((when, f))
+    candidates += [f for _, f in sorted(earlier, reverse=True)]
+    for f in candidates:
+        gold = json.loads(f.read_text()).get("gold")
+        if gold:
+            return gold
+    return None
+
+
+def rebuild(data_root: Path, expected: dict[str, date] | None = None) -> list[dict]:
+    """Rebuild bronze, silver, the ledger and gold from every raw snapshot, oldest first.
+
+    Raw is checked first (``rebuild_problems``). The layers are then built in ``<data>/.rebuild-staging``
+    and replace the current ones only when every snapshot built and the newest made gold; a failure
+    leaves the current layers, reports and build record as they were.
+    """
+    root = Path(data_root)
+    problems = rebuild_problems(root, expected)
+    if problems:
+        raise MissingSourceError("rebuild: nothing changed, raw is not complete:\n  - " + "\n  - ".join(problems))
+    snaps = raw_snapshots(root)
+    stage = root / STAGING
+    if stage.exists():  # left by a rebuild that stopped; everything in it is derived from raw
+        shutil.rmtree(stage)
+    stage.mkdir()
+    try:
+        reports = [build_snapshot(root, d, gold=(d == snaps[-1]), expected=expected, out_root=stage)
+                   for d in snaps]
+        if build_record_problems(stage, snaps[-1]):
+            raise MissingSourceError(f"rebuild: nothing changed, the staged build of {snaps[-1]} did not finish")
+    except BaseException:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    promote(root, stage)
+    return reports
+
+
+def promote(root: Path, stage: Path) -> None:
+    """Swap the staged layers in. Each layer moves by rename, so a crash part-way leaves every old
+    layer either in place or in ``.rebuild-previous``; put those back by hand and rebuild again."""
+    root, stage = Path(root), Path(stage)
+    old = root / PREVIOUS
+    if old.exists():
+        shutil.rmtree(old)
+    old.mkdir()
+    for layer in LAYERS:
+        if (root / layer).exists():
+            (root / layer).rename(old / layer)
+        if (stage / layer).exists():
+            (stage / layer).rename(root / layer)
+    reports = root / "reports"
+    reports.mkdir(exist_ok=True)
+    for f in sorted((stage / "reports").glob("*.json")):
+        f.replace(reports / f.name)
+    shutil.rmtree(stage)
+    shutil.rmtree(old)
+    log.info("rebuild: staged layers now in %s", root)
 
 
 def summary(report: dict) -> dict:
@@ -148,6 +429,10 @@ def summary(report: dict) -> dict:
            "silver_rows": report["silver"]["tables"],
            "rejects_by_reason": report["silver"].get("rejects_by_reason", {}),
            "histories": report["silver"].get("histories", {})}
+    if "sources" in report:
+        out["sources"] = {f: s["state"] for f, s in report["sources"].items()}
     if "gold" in report:
         out["gold_rows"] = report["gold"]
+    if "gold_changes" in report:
+        out["gold_changes"] = report["gold_changes"]
     return out

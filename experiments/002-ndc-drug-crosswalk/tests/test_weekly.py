@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ndcx import pipeline, sample, weekly
+from ndcx import dataroot, pipeline, sample, weekly
 from ndcx.weekly import Target
 
 
@@ -22,7 +22,8 @@ def world(tmp_path):
     src.mkdir()
     snap = sample.SNAPSHOTS[1]
     sample._zip(src / "ndctext.zip", sample.ndc_zip(snap))
-    sample._zip(src / "ndc_excluded.zip", sample.excluded_zip(snap))
+    # FDA never posts an empty excluded file, and a file with no rows does not load
+    sample._zip(src / "ndc_excluded.zip", sample.excluded_zip(sample.SNAPSHOTS[0]))
     (src / "nadac_2026.csv").write_text(sample.nadac(snap), newline="")
     sample._zip(src / "nsde.zip", {"Comprehensive NDC SPL Data Elements File.csv": sample.nsde()})
     targets = [
@@ -147,8 +148,10 @@ def test_asp_reminder_names_the_quarter_that_is_due(tmp_path):
 
 
 def test_main_writes_the_last_result_and_exits_2_when_something_needs_a_look(tmp_path, monkeypatch):
+    monkeypatch.setenv(dataroot.CONFIG_ENV, str(tmp_path / "shared-data.json"))
     root = tmp_path / "data"
     (root / "raw" / "2026-12-06").mkdir(parents=True)
+    dataroot.mark(root, "shared", execute=True)
     assert weekly.main(["--data", str(root), "--snapshot-date", "2026-12-06"]) == 2
     last = json.loads((root / "logs" / "weekly-refresh.last.json").read_text())
     assert last["status"] == "needs-a-look" and last["exit"] == 2
@@ -184,3 +187,13 @@ def test_publish_runs_after_a_clean_build_only_when_asked(world):
 
     r = weekly.run(root, date(2026, 12, 6), targets=targets, via="python", publish_after=True, ndcx=ndcx)
     assert r["status"] == "published" and calls == ["bq-sync", "bq-load", "bq-check"]
+
+
+def test_main_refuses_a_folder_that_is_not_the_shared_one(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    with pytest.raises(SystemExit, match="no .ndcx-data-root.json"):
+        weekly.main(["--data", str(root), "--dry-run"])
+    dataroot.mark(root, "trial", execute=True)
+    with pytest.raises(SystemExit, match="is a trial folder"):
+        weekly.main(["--data", str(root), "--dry-run"])

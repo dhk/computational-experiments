@@ -36,7 +36,9 @@ project with its own CLI, tests and CI workflow.
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
 - Always pass `--data <absolute path>` from this table. Each CLI's default is the
-  current worktree's own `data/` folder, which is empty in most worktrees.
+  current worktree's own `data/` folder, which is empty in most worktrees. 002's `ndcx`
+  has no default and checks the folder is the shared one (its `CLAUDE.md`); a trial's own
+  data folder must never receive downloads or feed anything published.
 - Run `uv` and the CLI from inside the experiment folder, never the repo root.
 - Before any command, check where you are: `pwd && git status -sb`.
 

@@ -13,13 +13,37 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 
 - Worktree: `/home/dhk/src/ce-ndc`. main is checked out here, so use a branch or a
   detached `origin/main`, and never check main out anywhere else.
-- Data: `--data /home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data`.
+- Data: one shared folder for every 002 worktree,
+  `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data`. Pass it as `--data` or set
+  `NDCX_DATA`; `ndcx` has no default, so a worktree's own `data/` is never used by accident.
+  The folder carries `.ndcx-data-root.json` (role `shared`), written once with
+  `ndcx --data <folder> data-root shared --execute`, which also writes
+  `~/.config/ndcx/shared-data.json` with its path and id. A command that needs the shared folder
+  checks both, and a second folder cannot be marked shared. Commands that write or publish hold
+  `<data>/.ndcx.lock`, so a second one on the same folder is refused until the first finishes.
+- Trials: a scratch build goes in a folder marked `trial` (`data-root trial --execute`) whose
+  `raw/` is hard-linked from the shared folder. `acquire`, `register`, `bq-load`, `bq-check`,
+  `site-export` and `hf-stage` refuse a trial folder, so every download lands in the shared
+  folder and nothing is published from a trial. `sample` goes only into a trial folder.
 - Set up: `uv sync --extra dev`. Tests: `uv run pytest -q`.
 
 ## Pipeline
 
-- `acquire --medicaid` downloads FDA, NLM, NADAC, SDUD and the rebate file. ASP and
-  NSDE are placed by hand (`data/README.md`), then `register <date>`.
+- `acquire --medicaid` downloads FDA, NLM, MED-RT, MeSH, NADAC, SDUD and the rebate file.
+  `acquire --source <family>` (repeatable) downloads only those families. It never replaces
+  a file already in the snapshot. Each download is recorded in the manifest as it finishes, so
+  after a failure the same command again skips what is recorded (checksum checked) and fetches
+  the rest. ASP is placed by hand (`data/README.md`), then `register <date>`.
+- Bronze counts a partition only when its file parsed: a member found, a header recognised and
+  rows read. Then `data.parquet` gets a `_loaded.json` beside it. A present file that does not
+  load leaves no partition and stops the build after bronze (`InvalidSourceError`).
+- Expected sources: `sources.EXPECTED_FROM` lists each file family and the first snapshot that
+  must have it. `rebuild` first checks raw: at least one snapshot, each table of an expected
+  family (both ASP files, say) with a usable file, each zip with its member. It then builds every
+  layer in `data/.rebuild-staging` and swaps them in only when the newest snapshot made gold, so a
+  failure changes nothing. `build` refuses gold if an expected family was never loaded, and
+  `bq-load` and `bq-check` refuse it too. Add a family there once its first snapshot is in the shared folder. Each build report
+  lists every family's state (`sources`) and the gold tables whose rows changed (`gold_changes`).
 - `build <date>` builds one snapshot. A second build of a date already in history
   skips the history merge, so after a code fix use `rebuild` (no date), which starts
   again from `raw/`.
@@ -36,6 +60,11 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - After a change to tables: `bq-sync` (dry run), then `bq-sync --execute`.
 - Load: `bq-load <date>`, then `--execute`; it re-runs `bq-sync` afterwards to restore
   descriptions. Per-snapshot partitions load with `--replace`, so reloading is safe.
+  Before loading, `bq-load` refuses unless `gold/_build.json` names this snapshot and every file
+  it would load still has the checksum recorded there (each build deletes the record first and a
+  finished build that made gold writes it last), an expected source that was never loaded, a
+  missing history for one, a gold file that is missing, and any whole table whose BigQuery rows an empty local file would replace
+  (`--allow-empty <dataset.table>` when that is meant).
 - Retention: `retention --check` fails if anything expires; `retention` prints the
   statements that clear it and `--execute` runs them (a change: DHK's yes first).
   `bq-load --execute` runs the check after every load.

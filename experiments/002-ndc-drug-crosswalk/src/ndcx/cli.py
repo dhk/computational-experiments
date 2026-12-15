@@ -3,22 +3,33 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import sys
 from datetime import date
 from pathlib import Path
 
-from . import acquire, bigquery, pipeline, sample, site
+from . import acquire, bigquery, dataroot, pipeline, sample, site
 from .bronze import LOG_FORMAT
 
 HERE = Path(__file__).resolve().parents[2]  # experiments/002-ndc-drug-crosswalk
-DEFAULT_DATA = HERE / "data"
+
+# The kind of data folder (dataroot.ROLES) each command may use; commands not listed take no data folder.
+ROLES_FOR = {
+    "acquire": ("shared",), "register": ("shared",),
+    "build": ("shared", "trial"), "rebuild": ("shared", "trial"), "sample": ("trial",),
+    "bq-load": ("shared",), "bq-public": ("shared",), "bq-check": ("shared",),
+    "site-export": ("shared",), "hf-stage": ("shared",), "changes": ("shared", "trial"),
+}
+# Commands that only read the data folder; every other one above holds its lock (dataroot.lock).
+READ_ONLY = {"bq-check", "changes"}
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="ndcx", description=__doc__)
-    ap.add_argument("--data", type=Path, default=DEFAULT_DATA, help="data root (default: %(default)s)")
+    ap.add_argument("--data", type=Path, help=f"data root, absolute (default: ${dataroot.ENV}; there is no other "
+                    "default, so a worktree's own data/ is never used by accident)")
     ap.add_argument("-q", "--quiet", action="store_true", help="no progress lines on stderr")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -30,6 +41,8 @@ def main(argv=None) -> None:
     a.add_argument("--nadac-year", type=int, help="NADAC year to fetch (default: latest)")
     a.add_argument("--sdud-year", type=int, help="SDUD year to fetch (default: latest; it is large)")
     a.add_argument("--list", action="store_true", help="print what would be downloaded, and download nothing")
+    a.add_argument("--source", action="append", metavar="FAMILY",
+                   help="download only this file family (repeatable), e.g. medrt, mesh_desc, mesh_supp")
 
     r = sub.add_parser("register", help="add files placed by hand in raw/<date>/ to its manifest")
     r.add_argument("snapshot_date", type=date.fromisoformat)
@@ -40,7 +53,12 @@ def main(argv=None) -> None:
     b.add_argument("--full-report", action="store_true",
                    help="print the whole JSON report (it is always written to reports/<date>.json)")
     sub.add_parser("rebuild", help="rebuild every layer from all raw snapshots, oldest first")
-    sub.add_parser("sample", help="write the made-up sample snapshots into raw/")
+    sub.add_parser("sample", help="write the made-up sample snapshots into raw/ (trial folders only)")
+
+    dr = sub.add_parser("data-root", help="mark --data as the shared data folder or a trial one "
+                        "(prints until --execute); see dataroot.py")
+    dr.add_argument("role", choices=dataroot.ROLES)
+    dr.add_argument("--execute", action="store_true")
 
     d = sub.add_parser("ddl", help="regenerate bigquery/ddl/*.sql")
     d.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
@@ -52,6 +70,8 @@ def main(argv=None) -> None:
     l.add_argument("snapshot_date", type=date.fromisoformat)
     l.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
     l.add_argument("--layers", default="bronze,silver,gold")
+    l.add_argument("--allow-empty", action="append", default=[], metavar="DATASET.TABLE",
+                   help="let this table's empty local file replace rows in BigQuery (repeatable)")
     l.add_argument("--execute", action="store_true")
 
     sy = sub.add_parser("bq-sync", help="compare every BigQuery table with the repo's definitions and print "
@@ -112,24 +132,58 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
                         stream=sys.stderr)
-    if args.cmd == "acquire":
-        targets = acquire.acquire_targets()
+    listing = args.cmd == "acquire" and args.list  # prints addresses, touches no folder
+    if (args.cmd in ROLES_FOR and not listing) or args.cmd == "data-root":
+        args.data = dataroot.resolve(args.data)
+        if args.cmd in ROLES_FOR:
+            dataroot.require(args.data, args.cmd, ROLES_FOR[args.cmd])
+    with contextlib.ExitStack() as held:
+        if (args.cmd in ROLES_FOR and args.cmd not in READ_ONLY and not listing) \
+                or (args.cmd == "data-root" and args.execute and args.data.is_dir()):
+            held.enter_context(dataroot.lock(args.data, args.cmd))
+        _run(args)
+
+
+def _run(args) -> None:
+    if args.cmd == "data-root":
+        dataroot.mark(args.data, args.role, execute=args.execute)
+    elif args.cmd == "acquire":
+        try:
+            targets = acquire.acquire_targets(set(args.source) if args.source else None)
+        except ValueError as e:
+            sys.exit(f"acquire: {e}")
         if args.medicaid:
             targets |= acquire.medicaid_targets(acquire.fetch_medicaid_catalogue(),
                                                 {"nadac": args.nadac_year, "sdud": args.sdud_year})
         if args.list:
             print(json.dumps(targets, indent=2))
         else:
-            print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date, targets=targets,
-                                  via=args.via))
+            try:
+                print(acquire.acquire(args.data / "raw", snapshot_date=args.snapshot_date, targets=targets,
+                                      via=args.via))
+            except FileExistsError as e:
+                sys.exit(f"acquire: {e}")
     elif args.cmd == "register":
         m = acquire.register_local(args.data / "raw" / args.snapshot_date.isoformat(), args.snapshot_date)
         print(json.dumps(m, indent=2))
     elif args.cmd == "build":
-        report = pipeline.build_snapshot(args.data, args.snapshot_date, workers=args.workers)
+        try:
+            report = pipeline.build_snapshot(args.data, args.snapshot_date, workers=args.workers)
+        except pipeline.MissingSourceError as e:
+            sys.exit(str(e))
         print(json.dumps(report if args.full_report else pipeline.summary(report), indent=2, default=str))
     elif args.cmd == "rebuild":
-        print(json.dumps(pipeline.rebuild(args.data), indent=2, default=str))
+        try:
+            reports = pipeline.rebuild(args.data)
+        except pipeline.MissingSourceError as e:
+            sys.exit(str(e))
+        print(json.dumps(reports, indent=2, default=str))
+        if reports:
+            last = pipeline.summary(reports[-1])
+            print(f"rebuild {last['snapshot_date']}: sources " + ", ".join(
+                f"{f} {st}" for f, st in last.get("sources", {}).items()), file=sys.stderr)
+            print(f"rebuild {last['snapshot_date']}: gold tables changed since the last build: "
+                  f"{len(last.get('gold_changes', {}))}", file=sys.stderr)
     elif args.cmd == "sample":
         for p in sample.write_sample(args.data / "raw"):
             print(p)
@@ -141,6 +195,14 @@ def main(argv=None) -> None:
                 print(p)
     elif args.cmd == "bq-load":
         layers = tuple(args.layers.split(","))
+        problems = bigquery.load_problems(args.data, args.snapshot_date, args.project, layers,
+                                          allow_empty=tuple(args.allow_empty), live=args.execute)
+        for p in problems:
+            print(f"PROBLEM  {p}")
+        if problems:
+            sys.exit(f"bq-load: nothing loaded; {len(problems)} problem(s) above")
+        if not args.execute:
+            print("# with --execute, bq-load first refuses any whole table whose rows an empty local file would replace")
         bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project, layers), execute=args.execute)
         if args.execute:
             # A load with --replace can reset a table's schema, so put the definitions back.
@@ -193,7 +255,6 @@ def main(argv=None) -> None:
         except changes.ChangesError as e:
             sys.exit(f"changes: {e}")
         print(json.dumps(result, indent=2, default=site._jsonable))
-
 
 
 def _hf_stage(args) -> None:

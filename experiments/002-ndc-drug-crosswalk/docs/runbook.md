@@ -97,8 +97,12 @@ versions: the Medicare Part B Payment Limit File for `asp_payment_limit_<quarter
 ASP NDC-HCPCS Crosswalk for `asp_ndc_hcpcs_<quarter>.csv`. If the choice isn't clear, ask.
 
 If any is missing, stop at gate A and tell DHK which. He either places them, or says to build
-without them. A missing source is allowed: that layer is simply not refreshed, and no history
-is closed. Do not copy files from an earlier snapshot into this one. Once the files are there:
+without them. A source missing from one snapshot is allowed: that layer is simply not
+refreshed, and no history is closed. A source that has never been loaded is not: once a
+family is in `sources.EXPECTED_FROM`, the build refuses gold without it (2026-12-15, when
+MED-RT and MeSH sat only in a trial folder and the shared build published them empty). Do
+not copy files from an earlier snapshot into this one, and download only into the shared
+data folder (`acquire` refuses any other). Once the files are there:
 
 ```bash
 CODE=/home/dhk/src/ce-ndc-checks/experiments/002-ndc-drug-crosswalk
@@ -119,8 +123,11 @@ cd "$CODE" && free -g && "$RUN" --running
 ```
 
 If memory is tight, add `--workers 1`. Build each date once: a second `build` of the same date
-skips the history merge. If a build fails partway, stop and report; `rebuild` deletes and
-recreates every layer and needs DHK's yes.
+skips the history merge. If a build fails partway, stop and report; `rebuild` recreates every
+layer and needs DHK's yes. It builds in `$D/.rebuild-staging` (as much disk again as bronze,
+silver and gold take) and replaces the current layers only once the newest snapshot has made
+gold; if it stops, the current layers and `gold/_build.json` are as they were. A build that
+fails deletes `gold/_build.json`, so `bq-load` loads nothing until a build of that date finishes.
 
 Read the printed summary and compare it with the previous snapshot's report
 (`ls "$D/reports"`, then the latest earlier `reports/<date>.json`):

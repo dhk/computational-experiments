@@ -26,18 +26,23 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .sources import SOURCES, find_files, check_licence_free
+from .sources import SOURCES, check_licence_free, family_of, find_files
 
 CHUNK = 1 << 20
 MANIFEST = "manifest.json"
 
 
-def acquire_targets() -> dict[str, str]:
-    """File name -> URL for every source with a stable download address."""
+def acquire_targets(families=None) -> dict[str, str]:
+    """File name -> URL for every source with a stable download address (only ``families``, if given)."""
     out = {}
     for s in SOURCES:
-        if s.acquire_url:
+        if s.acquire_url and (families is None or s.family in families):
             out[s.acquire_url.rsplit("/", 1)[1]] = s.acquire_url
+    if families is not None:
+        unknown = sorted(set(families) - {s.family for s in SOURCES if s.acquire_url})
+        if unknown:
+            known = sorted({s.family for s in SOURCES if s.acquire_url})
+            raise ValueError(f"no download address for {unknown}; families with one: {known}")
     return out
 
 
@@ -49,7 +54,9 @@ def sha256_file(path: Path) -> str:
     return sha.hexdigest()
 
 
-def _fetch(url: str, dest: Path, via: str = "auto") -> dict:
+def _fetch(url: str, dest: Path, via: str = "auto", finish: bool = True) -> dict:
+    """Download ``url`` to ``dest.part`` and check it; with ``finish`` (default) move it to ``dest``.
+    The manifest entry's size and checksum are the part file's, so a caller can record them first."""
     if via == "auto":
         via = "curl" if shutil.which("curl") else "python"
     print(f"downloading {url} with {via}", flush=True)
@@ -72,25 +79,71 @@ def _fetch(url: str, dest: Path, via: str = "auto") -> dict:
         size = tmp.stat().st_size
         tmp.unlink()
         raise ValueError(f"{url} did not return a zip file ({size:,} bytes); nothing saved")
-    tmp.replace(dest)
-    return {"url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "last_modified": last_modified, "bytes": dest.stat().st_size, "sha256": sha256_file(dest)}
+    info = {"url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "last_modified": last_modified, "bytes": tmp.stat().st_size, "sha256": sha256_file(tmp)}
+    if finish:
+        tmp.replace(dest)
+    return info
+
+
+def _done(snap_dir: Path, name: str, entry: dict) -> bool:
+    """Whether a file the manifest lists is in place with its recorded checksum, finishing a move
+    that a crash interrupted (manifest written, ``.part`` not yet renamed). Raises when neither."""
+    dest, part = snap_dir / name, snap_dir / f"{name}.part"
+    if not dest.exists() and part.exists() and sha256_file(part) == entry.get("sha256"):
+        part.replace(dest)
+    if not dest.exists():
+        raise FileExistsError(f"{snap_dir}/{MANIFEST} lists {name} but the file is gone; nothing downloaded. "
+                              "Check the folder by hand")
+    if sha256_file(dest) != entry.get("sha256"):
+        raise FileExistsError(f"{dest} no longer matches the checksum in {MANIFEST}; nothing downloaded. "
+                              "Raw files are never replaced: check it by hand")
+    return True
 
 
 def acquire(raw_root: Path, snapshot_date: date | None = None, targets: dict[str, str] | None = None,
-            via: str = "auto") -> Path:
+            via: str = "auto", out=print) -> Path:
     """Download each stable-URL source into ``raw/<snapshot_date>/`` (default: today, UTC).
 
-    Files already registered in that snapshot are kept, so hand-placed CMS
-    files and downloads can share one snapshot.
+    Files already registered in that snapshot are kept, so hand-placed CMS files and downloads can
+    share one snapshot. Each download is recorded as it finishes: its manifest entry is written, then
+    the checked ``.part`` file takes its name. So when a later download fails, a retry with the same
+    sources skips the ones already recorded (after checking their checksum) and fetches the rest.
+
+    A file is never replaced. The call refuses before downloading anything when a target's name, or
+    another file of the same family (except families that append several files), is in the snapshot
+    without being a recorded download of that same target, or when a recorded file has changed.
     """
     snap = snapshot_date or datetime.now(timezone.utc).date()
     snap_dir = Path(raw_root) / snap.isoformat()
-    snap_dir.mkdir(parents=True, exist_ok=True)
+    targets = targets or acquire_targets()
     files = read_manifest(snap_dir)["files"] if (snap_dir / MANIFEST).exists() else {}
-    for name, url in (targets or acquire_targets()).items():
-        files[name] = _fetch(url, snap_dir / name, via=via)
-    write_manifest(snap_dir, snap, files)
+    present = [p.name for p in snap_dir.iterdir() if p.is_file() and not p.name.endswith(".part")] \
+        if snap_dir.exists() else []
+    resumed = {n for n, url in targets.items() if n in files and files[n].get("url") == url}
+    for n in sorted(resumed):
+        _done(snap_dir, n, files[n])
+    fetch = {n: url for n, url in targets.items() if n not in resumed}
+    multi = {s.family for s in SOURCES if s.multi}  # these append several files to one partition
+    clash = sorted({n for n in fetch if n in files or n in present}
+                   | {p for p in present for n in fetch if p not in resumed
+                      and family_of(p) and family_of(p) == family_of(n) and family_of(p) not in multi})
+    if clash:
+        raise FileExistsError(f"{snap_dir} already has {clash}; raw files are never replaced. "
+                              "Pick the sources still missing with --source, or a new --snapshot-date")
+    if resumed:
+        out(f"already downloaded into {snap_dir}, checksum checked: {', '.join(sorted(resumed))}")
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    for name, url in fetch.items():
+        try:
+            files[name] = _fetch(url, snap_dir / name, via=via, finish=False)
+        except BaseException:
+            (snap_dir / f"{name}.part").unlink(missing_ok=True)  # the ones recorded so far stay
+            raise
+        write_manifest(snap_dir, snap, files)  # recorded before the name exists: a crash leaves a .part to finish
+        (snap_dir / f"{name}.part").replace(snap_dir / name)
+    if not files:
+        write_manifest(snap_dir, snap, files)
     return snap_dir
 
 

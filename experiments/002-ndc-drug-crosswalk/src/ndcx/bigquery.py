@@ -636,6 +636,54 @@ def local_counts(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -
     return out
 
 
+def live_rows_query(project: str, layers=tuple(DATASETS)) -> str:
+    """Rows in every table BigQuery already has, from each dataset's ``__TABLES__`` (missing tables are simply absent)."""
+    return "\nUNION ALL\n".join(
+        f"SELECT CONCAT('{DATASETS[layer]}.', table_id) AS table_name, row_count "
+        f"FROM `{project}.{DATASETS[layer]}.__TABLES__`" for layer in layers)
+
+
+def local_problems(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> list[str]:
+    """What the local build lacks before anything can be loaded or checked: a finished build of this
+    snapshot whose files are unchanged (``pipeline.build_record_problems``), every expected source
+    loaded, and silver's history for each expected source."""
+    from . import pipeline
+    from .silver import history_path
+    from .sources import BY_TABLE
+
+    root = Path(data_root)
+    problems = [f"build: {m}" for m in pipeline.build_record_problems(root, snapshot_date, layers)]
+    problems += [f"source: {m}" for m in pipeline.missing_expected(root / "bronze", snapshot_date)]
+    if "silver" in layers:
+        for name, (_, _, required) in HISTORIES.items():
+            needed = (required,) if isinstance(required, str) else required
+            expected = pipeline.EXPECTED_FROM
+            due = [expected[BY_TABLE[t].family] for t in needed if BY_TABLE[t].family in expected]
+            if due and min(due) <= snapshot_date and not history_path(root / "silver", name).exists():
+                problems.append(f"silver: {DATASETS['silver']}.{name}_history is missing, though "
+                                f"{', '.join(needed)} is expected by {snapshot_date}")
+    if "gold" in layers and not any(p.startswith("build: ") for p in problems):  # else the files may not be gold's
+        problems += [f"local build has no {n}: build {snapshot_date} first"
+                     for n, v in local_counts(data_root, snapshot_date, ("gold",)).items() if v is None]
+    return problems
+
+
+def load_problems(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT, layers=tuple(DATASETS),
+                  *, allow_empty=(), live: bool = True, query=bq_query_json) -> list[str]:
+    """Every reason ``bq-load`` should not run. With ``live``, also asks BigQuery how many rows each
+    whole-replaced table holds, and refuses to replace rows with an empty local file."""
+    problems = local_problems(data_root, snapshot_date, layers)
+    if not live:
+        return problems
+    want = {n: v for n, v in local_counts(data_root, snapshot_date, layers).items() if not _per_snapshot(n)}
+    have = {r["table_name"]: int(r["row_count"]) for r in query(project, live_rows_query(project, layers))}
+    for name, n in sorted(want.items()):
+        if n == 0 and have.get(name, 0) > 0 and name not in allow_empty:
+            problems.append(f"empty: local {name} has 0 rows and would replace BigQuery's {have[name]:,} "
+                            f"(pass --allow-empty {name} if that is intended)")
+    return problems
+
+
 def _per_snapshot(name: str) -> bool:
     ds, table = name.split(".", 1)
     return ds == DATASETS["bronze"] or (ds == DATASETS["silver"] and table in SILVER_PER_SNAPSHOT)
@@ -700,6 +748,10 @@ def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PR
     want = local_counts(data_root, snapshot_date)
     missing = [n for n, v in want.items() if v is None]
     problems += [f"local build has no {n}: build {snapshot_date} before checking" for n in missing]
+    # A source never loaded leaves per-snapshot tables at 0 locally and in BigQuery, which would match;
+    # and counts from a build of another snapshot, or from files changed since, prove nothing.
+    problems += [p for p in local_problems(data_root, snapshot_date)
+                 if not p.startswith("local build has no")]
     live = {r["table_name"]: int(r["row_count"])
             for r in query(project, count_query(project, [n for n in want if want[n] is not None], snapshot_date))}
     matched = 0

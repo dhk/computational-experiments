@@ -381,7 +381,8 @@ def write_sample(raw_root: Path) -> list[Path]:
         d = Path(raw_root) / snap.isoformat()
         d.mkdir(parents=True, exist_ok=True)
         _zip(d / "ndctext.zip", ndc_zip(snap))
-        _zip(d / "ndc_excluded.zip", excluded_zip(snap))
+        if any(excluded_zip(snap)[n].count("\n") > 1 for n in excluded_zip(snap)):  # FDA never posts an empty one
+            _zip(d / "ndc_excluded.zip", excluded_zip(snap))
         _zip(d / f"RxNorm_full_prescribe_{snap:%m%d%Y}.zip", rxnorm(snap))
         _zip(d / "Core_MEDRT_XML.zip", medrt(snap))
         _zip(d / f"desc{MESH_SAMPLE_YEAR}.zip", mesh_desc())
