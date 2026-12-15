@@ -1003,6 +1003,59 @@
       }
     ]
   },
+  "dim_snapshot": {
+    "description": "Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the source families it fetched; the calendar of the weekly change report.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of a snapshot the pipeline built."
+      },
+      {
+        "name": "previous_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "The snapshot built before this one; null for the first."
+      },
+      {
+        "name": "sequence",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Position of the snapshot in build order, counting from 1."
+      },
+      {
+        "name": "has_fda_packages",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the snapshot read FDA package files."
+      },
+      {
+        "name": "families",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source file families the snapshot fetched, '; '-separated; empty when it fetched none."
+      },
+      {
+        "name": "file_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of source files the snapshot's manifest lists."
+      },
+      {
+        "name": "role",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "pre_baseline before the first snapshot with FDA package files, baseline for it, week after it."
+      },
+      {
+        "name": "package_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Newest snapshot with FDA package files at or before this one."
+      }
+    ]
+  },
   "dim_substance": {
     "description": "Active substances by name.",
     "fields": [
@@ -1052,6 +1105,71 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "Dosage that one billing unit of the HCPCS code represents."
+      }
+    ]
+  },
+  "fact_medicaid_load": {
+    "description": "Every load of a Medicaid utilisation quarter: row count, content hash and whether it was the first load, a refresh with changed content or unchanged.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot that delivered the quarter."
+      },
+      {
+        "name": "year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Year of the utilisation quarter."
+      },
+      {
+        "name": "quarter",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Utilisation quarter, 1 to 4."
+      },
+      {
+        "name": "quarter_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First day of the utilisation quarter."
+      },
+      {
+        "name": "row_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Rows the snapshot delivered for the quarter."
+      },
+      {
+        "name": "content_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MD5 over the quarter's rows, sorted; equal hashes mean equal content."
+      },
+      {
+        "name": "load_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "initial for the quarter's first load, refresh when the content changed, unchanged otherwise."
+      },
+      {
+        "name": "previous_load_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot of the quarter's previous load; null for the first."
+      },
+      {
+        "name": "source_files",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "State Drug Utilization Data files the snapshot read, '; '-separated."
+      },
+      {
+        "name": "source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of each of those files, '; '-separated, in the same order."
       }
     ]
   },
@@ -1318,6 +1436,59 @@
         "type": "DATE",
         "mode": "NULLABLE",
         "description": "Effective date of the NADAC in effect."
+      }
+    ]
+  },
+  "fact_source_load": {
+    "description": "Every source file each snapshot read, with its SHA-256, size, URL and server dates.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      },
+      {
+        "name": "family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source file family: fda_ndc, fda_nsde, rxnorm, cms_nadac, cms_sdud and so on; null for a file no source reads."
+      },
+      {
+        "name": "file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name in the snapshot's raw folder."
+      },
+      {
+        "name": "sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the file as stored."
+      },
+      {
+        "name": "bytes",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Size of the file in bytes."
+      },
+      {
+        "name": "url",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Where the file was downloaded from; null for a file placed by hand."
+      },
+      {
+        "name": "retrieved_at",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE",
+        "description": "When the file was downloaded."
+      },
+      {
+        "name": "last_modified",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The server's Last-Modified header for the file, as sent."
       }
     ]
   },

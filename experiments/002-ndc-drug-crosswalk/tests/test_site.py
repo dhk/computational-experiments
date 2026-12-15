@@ -41,9 +41,20 @@ def data(built, tmp_path_factory) -> Path:
     shutil.copytree(built / "gold", root / "gold")
     con = duckdb.connect()
     con.sql("""create table m (ndc11 varchar, state varchar, is_national_total boolean, year integer,
-               quarter integer, utilization_type varchar, suppressed boolean, number_of_prescriptions bigint)""")
-    con.executemany("insert into m values (?, ?, ?, ?, ?, ?, ?, ?)", MEDICAID)
+               quarter integer, utilization_type varchar, suppressed boolean, number_of_prescriptions bigint,
+               source_snapshot_date date)""")
+    # 2025 Q4 arrived with the second snapshot; everything else was already there with the first.
+    con.executemany("insert into m values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [(*r, date(2026, 11, 29) if (r[3], r[4]) == (2025, 4) else date(2026, 11, 22)) for r in MEDICAID])
     con.sql(f"copy m to '{root / 'gold' / 'fact_medicaid_utilisation.parquet'}' (format parquet)")
+    # The load history to match: every quarter loaded once, in the snapshot above.
+    con.sql(f"""copy (select source_snapshot_date as snapshot_date, year, quarter,
+                             make_date(year, quarter * 3 - 2, 1) as quarter_start_date, count(*) as row_count,
+                             md5(string_agg(ndc11 || state || utilization_type, '' order by all)) as content_hash,
+                             'initial' as load_type, null::date as previous_load_snapshot_date,
+                             'sdud_' || year || '.csv' as source_files, null::varchar as source_sha256
+                      from m group by all)
+                to '{root / 'gold' / 'fact_medicaid_load.parquet'}' (format parquet)""")
     return root
 
 

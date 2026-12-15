@@ -108,6 +108,11 @@ DESCRIPTIONS = {
     "fact_nadac_price": "NADAC per unit per ndc11 per effective date (latest as-of date wins).",
     "fact_asp_payment_limit": "ASP payment limit per HCPCS Level II code per quarter.",
     "fact_medicaid_utilisation": "Medicaid units, prescriptions and spend per ndc11, state, quarter and utilisation type; suppressed cells null.",
+    "dim_snapshot": ("Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the "
+                     "source families it fetched; the calendar of the weekly change report."),
+    "fact_source_load": "Every source file each snapshot read, with its SHA-256, size, URL and server dates.",
+    "fact_medicaid_load": ("Every load of a Medicaid utilisation quarter: row count, content hash and whether it was "
+                           "the first load, a refresh with changed content or unchanged."),
     "ndc_wide": "One current row per package with product, labeler, substances, classes, RxCUIs, HCPCS and NADAC flattened.",
 }
 

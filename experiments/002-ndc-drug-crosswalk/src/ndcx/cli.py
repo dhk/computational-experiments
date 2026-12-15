@@ -89,6 +89,12 @@ def main(argv=None) -> None:
     se = sub.add_parser("site-export", help="write the static JSON for the public drug site (brief 003) from gold")
     se.add_argument("--snapshot", type=date.fromisoformat, help="refuse unless gold holds this snapshot")
     se.add_argument("--out", type=Path, help="output folder (default: <data>/site/<snapshot>)")
+    se.add_argument("--previous", type=Path, help="earlier export to compare the change report with "
+                    "(default: --out if it is an export, else the newest earlier <data>/site/<date>)")
+    se.add_argument("--revision-reason", help="why a rebuilt week changed, recorded on each revised week")
+
+    ch = sub.add_parser("changes", help="print each week's change counts from gold (writes nothing)")
+    ch.add_argument("--week", type=date.fromisoformat, help="print this week's full report instead of the counts")
 
     hf = sub.add_parser("hf-stage", help="copy one snapshot's gold Parquet files and write the Hugging Face card, "
                         "agent files and release manifest into an empty folder (uploads nothing)")
@@ -175,10 +181,18 @@ def main(argv=None) -> None:
             snap = args.snapshot or site.snapshot_of(site._con(args.data / "gold"))
             out = args.data / "site" / snap.isoformat()
         try:
-            result = site.export_site(args.data, out, snapshot=args.snapshot)
+            result = site.export_site(args.data, out, snapshot=args.snapshot, previous=args.previous,
+                                      revision_reason=args.revision_reason)
         except site.SiteExportError as e:
             sys.exit(f"site-export: {e}")
         print(json.dumps({"out": str(out), **result}, indent=2))
+    elif args.cmd == "changes":
+        from . import changes
+        try:
+            result = changes.summary(args.data / "gold", week_ending=args.week)
+        except changes.ChangesError as e:
+            sys.exit(f"changes: {e}")
+        print(json.dumps(result, indent=2, default=site._jsonable))
 
 
 

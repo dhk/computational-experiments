@@ -212,6 +212,23 @@ Send DHK one short report:
 4. `retention --check` and `bq-check` results, word for word.
 5. What is public now, and what still waits for him.
 6. The run-log lines: `"$RUN" --tail 20 ndcx`.
+7. The week's change counts (read-only, reads gold only): `uv run ndcx --data "$D" changes | head -30`.
+   This is the weekly change report the site publishes at /changes/; the counts show what moved.
+   `site-export` compares each week with the previous export (`--previous`, default the newest earlier
+   `$D/site/<date>`). A week that comes out different is marked revised, with its old file kept under
+   `changes/revisions/`; pass `--revision-reason "..."` when you know why (a rule fix, a source reissue).
+   A source's first load (MED-RT's first week, say) is reported as a baseline, not as changes.
+   A snapshot without new FDA files still gets its week (Medicaid quarters and MED-RT changes land
+   there), but its NADAC moves show in the next week that has FDA files, and the site shows it only
+   once a later snapshot with FDA files is exported.
+   The weeks come from gold alone: `dim_snapshot` lists every snapshot built (from `$D/ledger/`, one
+   file per build, written from the manifest), `fact_source_load` every file each one read, and
+   `fact_medicaid_load` every load of each Medicaid quarter as `initial`, `refresh` or `unchanged`.
+   A snapshot that changed nothing is still a week, with zero counts. A clean `rebuild` and a week at
+   a time give the same events; `--previous` only decides which weeks are marked revised. The first
+   gold build after updating to this version writes the ledger for earlier snapshots from their
+   reports in `$D/reports/`; a quarter's loads before then are known only from the silver partitions
+   still on disk.
 
 ## Not in this runbook
 

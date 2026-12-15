@@ -31,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import bigquery
+from . import bigquery, changes
 
 log = logging.getLogger("ndcx")
 
@@ -215,8 +215,29 @@ def schema_document() -> dict:
     }
 
 
-def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dict:
-    """Write the site export for the snapshot in gold. Returns counts."""
+def previous_export(out: Path, snap: date) -> Path | None:
+    """The export a rebuild is compared with: ``out`` itself, else the newest earlier dated sibling."""
+    out = Path(out)
+    if (out / "meta.json").exists():
+        return out
+    earlier = []
+    for d in out.parent.iterdir() if out.parent.is_dir() else []:
+        try:
+            when = date.fromisoformat(d.name)
+        except ValueError:
+            continue
+        if when < snap and (d / "meta.json").exists():
+            earlier.append((when, d))
+    return max(earlier)[1] if earlier else None
+
+
+def export_site(data_root: Path, out: Path, snapshot: date | None = None, previous: Path | None = None,
+                revision_reason: str | None = None) -> dict:
+    """Write the site export for the snapshot in gold. Returns counts.
+
+    ``previous`` is the export the change report is compared with, to mark revised weeks
+    (default: :func:`previous_export`). It is read before ``out`` is replaced.
+    """
     gold = Path(data_root) / "gold"
     con = _con(gold)
     snap = snapshot_of(con)
@@ -224,9 +245,10 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
         raise SiteExportError(f"gold holds snapshot {snap}, not {snapshot}: build that snapshot first")
 
     out = Path(out)
+    if out.exists() and not (out / "meta.json").exists():
+        raise SiteExportError(f"{out} exists and is not a site export; refusing to replace it")
+    prior = changes.load_previous(previous if previous is not None else previous_export(out, snap))
     if out.exists():
-        if not (out / "meta.json").exists():
-            raise SiteExportError(f"{out} exists and is not a site export; refusing to replace it")
         shutil.rmtree(out)
     out.mkdir(parents=True)
 
@@ -318,8 +340,12 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
     for k, entries in name_shards.items():
         _write(out / "search" / "names" / f"{k}.json", sorted(entries.values(), key=lambda e: (e[0].lower(), e[1])))
 
+    weekly = changes.export_changes(gold, out, with_pages & set(by_product), _write, title_for,
+                                    {"license": LICENSE, "credit": CREDIT},
+                                    previous=prior, revision_reason=revision_reason)
+
     counts = {"packages": len(packages), "products": len(by_product), "product_pages": len(with_pages & set(by_product)),
-              "ndc_shards": len(ndc_shards), "name_shards": len(name_shards)}
+              "ndc_shards": len(ndc_shards), "name_shards": len(name_shards), "change_weeks": len(weekly["weeks"])}
     _write(out / "schema.json", schema_document())
     _write(out / "meta.json", {
         "format_version": FORMAT_VERSION,
@@ -331,6 +357,8 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None) -> dic
                    "ndc_row": ["ndc11", "ndc_product11", "title", "labeler_name", "directory_status", "has_page"],
                    "name_shard": "first 2 letters or digits of the name, lower case",
                    "name_row": ["name", "ndc_product11", "title", "labeler_name", "has_page", "package_count"]},
+        "changes": {"index": "changes/index.json", "week": "changes/<snapshot_date>.json",
+                    "latest": weekly["weeks"][0]["snapshot_date"] if weekly["weeks"] else None},
         "license": LICENSE,
         "credit": CREDIT,
         "sources": ["FDA NDC Directory", "FDA NSDE", "NLM RxNorm (Current Prescribable Content)",

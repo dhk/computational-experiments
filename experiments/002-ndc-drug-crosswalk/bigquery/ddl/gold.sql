@@ -230,6 +230,19 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_rxnorm_concept` (
 CLUSTER BY rxcui
 OPTIONS (description = "RxNorm concepts (prescribable subset, RxNorm's own names only), SCD Type 2.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_snapshot` (
+  `snapshot_date` DATE OPTIONS (description = "Date of a snapshot the pipeline built."),
+  `previous_snapshot_date` DATE OPTIONS (description = "The snapshot built before this one; null for the first."),
+  `sequence` INT64 OPTIONS (description = "Position of the snapshot in build order, counting from 1."),
+  `has_fda_packages` BOOL OPTIONS (description = "true when the snapshot read FDA package files."),
+  `families` STRING OPTIONS (description = "Source file families the snapshot fetched, '; '-separated; empty when it fetched none."),
+  `file_count` INT64 OPTIONS (description = "Number of source files the snapshot's manifest lists."),
+  `role` STRING OPTIONS (description = "pre_baseline before the first snapshot with FDA package files, baseline for it, week after it."),
+  `package_snapshot_date` DATE OPTIONS (description = "Newest snapshot with FDA package files at or before this one.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the source families it fetched; the calendar of the weekly change report.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_substance` (
   `substance_sk` STRING OPTIONS (description = "Surrogate key of the substance: MD5 of its upper-case name (dim_substance)."),
   `substance_name` STRING OPTIONS (description = "Active substance name, upper case.")
@@ -246,6 +259,21 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_asp_payment_limit
 PARTITION BY DATE_TRUNC(quarter_start_date, MONTH)
 CLUSTER BY hcpcs_code
 OPTIONS (description = "ASP payment limit per HCPCS Level II code per quarter.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_medicaid_load` (
+  `snapshot_date` DATE OPTIONS (description = "Snapshot that delivered the quarter."),
+  `year` INT64 OPTIONS (description = "Year of the utilisation quarter."),
+  `quarter` INT64 OPTIONS (description = "Utilisation quarter, 1 to 4."),
+  `quarter_start_date` DATE OPTIONS (description = "First day of the utilisation quarter."),
+  `row_count` INT64 OPTIONS (description = "Rows the snapshot delivered for the quarter."),
+  `content_hash` STRING OPTIONS (description = "MD5 over the quarter's rows, sorted; equal hashes mean equal content."),
+  `load_type` STRING OPTIONS (description = "initial for the quarter's first load, refresh when the content changed, unchanged otherwise."),
+  `previous_load_snapshot_date` DATE OPTIONS (description = "Snapshot of the quarter's previous load; null for the first."),
+  `source_files` STRING OPTIONS (description = "State Drug Utilization Data files the snapshot read, '; '-separated."),
+  `source_sha256` STRING OPTIONS (description = "SHA-256 of each of those files, '; '-separated, in the same order.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every load of a Medicaid utilisation quarter: row count, content hash and whether it was the first load, a refresh with changed content or unchanged.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_medicaid_utilisation` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),
@@ -311,6 +339,19 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_package_snapshot`
 PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "One row per package per weekly snapshot, with as-of keys and the NADAC price in effect.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_source_load` (
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from."),
+  `family` STRING OPTIONS (description = "Source file family: fda_ndc, fda_nsde, rxnorm, cms_nadac, cms_sdud and so on; null for a file no source reads."),
+  `file` STRING OPTIONS (description = "File name in the snapshot's raw folder."),
+  `sha256` STRING OPTIONS (description = "SHA-256 of the file as stored."),
+  `bytes` INT64 OPTIONS (description = "Size of the file in bytes."),
+  `url` STRING OPTIONS (description = "Where the file was downloaded from; null for a file placed by hand."),
+  `retrieved_at` TIMESTAMP OPTIONS (description = "When the file was downloaded."),
+  `last_modified` STRING OPTIONS (description = "The server's Last-Modified header for the file, as sent.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every source file each snapshot read, with its SHA-256, size, URL and server dates.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.ndc_wide` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),
