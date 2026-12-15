@@ -205,3 +205,88 @@ def test_a_rebuilt_week_that_differs_is_revised_and_the_old_file_kept(data, tmp_
     again = load(c / "changes" / "2026-11-29.json")
     assert (again["version"], again["revisions"]) == (2, w["revisions"])
     assert load(c / r["file"]) == older
+
+
+def _gold_copy(data, tmp_path):
+    gold = tmp_path / "gold"
+    shutil.copytree(data / "gold", gold)
+    return gold
+
+
+def _rewrite(gold: Path, table: str, sql: str):
+    """Replace a gold table with ``sql`` run over it (as ``t``)."""
+    p = gold / f"{table}.parquet"
+    con = duckdb.connect()
+    con.sql(f"create table t as select * from read_parquet('{p}')")
+    con.sql(f"create table n as {sql}")
+    con.sql(f"copy n to '{p}' (format parquet)")
+
+
+def test_a_product_that_drops_out_of_both_fda_files_is_no_longer_listed(data, tmp_path):
+    gold = _gold_copy(data, tmp_path)
+    con = duckdb.connect()
+    (p11,) = con.sql(f"""select ndc_product11 from read_parquet('{gold}/dim_product.parquet')
+                         where is_current and directory_status = 'listed' and valid_from < date '2026-11-29'
+                         order by 1 limit 1""").fetchone()
+    # As silver writes it: the listed version closes on 11-29 and nothing follows it.
+    _rewrite(gold, "dim_product", f"""select * replace (
+                 case when ndc_product11 = '{p11}' and is_current then date '2026-11-29' else valid_to end as valid_to,
+                 case when ndc_product11 = '{p11}' and is_current then false else is_current end as is_current) from t""")
+    w = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    (gone,) = [p for p in w["products"]["no_longer_listed"] if p["ndc_product11"] == p11]
+    assert gone["code"] == "product_no_longer_listed"
+    assert gone["fields"] == [{"field": "directory_status", "from": "listed", "to": "absent"}]
+    assert w["counts"]["no_longer_listed_products"] == 1
+
+
+def test_a_condition_link_that_comes_back_after_a_gap_is_added(data, tmp_path):
+    gold = _gold_copy(data, tmp_path)
+    con = duckdb.connect()
+    key = con.sql(f"""select rxcui, relation, mesh_id from read_parquet('{gold}/bridge_ingredient_condition.parquet')
+                      where valid_to is null and valid_from = date '2026-11-22' order by 1, 2, 3 limit 1""").fetchone()
+    match = f"rxcui = '{key[0]}' and relation = '{key[1]}' and mesh_id = '{key[2]}' and valid_to is null"
+    # The link was there until 11-15, gone on 11-22, and back on 11-29.
+    _rewrite(gold, "bridge_ingredient_condition", f"""
+        select * replace (case when {match} then date '2026-11-29' else valid_from end as valid_from) from t
+        union all by name
+        select * replace (date '2026-11-08' as valid_from, date '2026-11-15' as valid_to, false as is_current)
+        from t where {match}""")
+    before = changes.summary(data / "gold", week_ending=site.date(2026, 11, 29))["counts"]["condition_links_added"]
+    w = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    assert w["counts"]["condition_links_added"] == before + 1
+    assert any((a["rxcui"], a["relation"], a["mesh_id"]) == key for a in w["conditions"]["added"])
+    assert not any((r["rxcui"], r["relation"], r["mesh_id"]) == key for r in w["conditions"]["renamed"])
+
+
+def test_a_snapshot_without_fda_files_still_has_its_week(data, tmp_path):
+    gold = _gold_copy(data, tmp_path)
+    # A snapshot on 11-25 that only loaded the Medicaid quarter: no FDA files, no package rows.
+    _rewrite(gold, "fact_medicaid_utilisation", """select * replace (
+                 case when source_snapshot_date = date '2026-11-29' then date '2026-11-25' else source_snapshot_date end
+                 as source_snapshot_date) from t""")
+    weeks = {w["snapshot_date"]: w for w in changes.summary(gold)}
+    assert sorted(weeks) == [site.date(2026, 11, 25), site.date(2026, 11, 29)]
+    mid = changes.summary(gold, week_ending=site.date(2026, 11, 25))
+    assert [q["label"] for q in mid["medicaid_quarters"]] == ["2025 Q4"]
+    assert mid["nadac"]["moves"] == [] and mid["nadac"]["gone"] == []  # no package state of its own
+    last = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    assert last["medicaid_quarters"] == []
+    assert last["counts"]["nadac_falls"] == 1  # compared with the last package state, 11-22
+
+
+def test_a_refreshed_medicaid_quarter_does_not_revise_the_week_that_first_loaded_it(data, tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    site.export_site(data, a)
+    first = load(a / "changes" / "2026-11-29.json")
+    assert [q["label"] for q in first["medicaid_quarters"]] == ["2025 Q4"]
+    # Gold keeps only the latest load of a quarter; here the 11-29 load no longer shows on 11-29.
+    root = tmp_path / "data"
+    shutil.copytree(data, root, ignore=shutil.ignore_patterns("site*"))
+    _rewrite(root / "gold", "fact_medicaid_utilisation", """select * replace (
+                 case when source_snapshot_date = date '2026-11-29' then date '2026-11-22' else source_snapshot_date end
+                 as source_snapshot_date) from t""")
+    site.export_site(root, b, previous=a)
+    w = load(b / "changes" / "2026-11-29.json")
+    assert (w["version"], w["revisions"]) == (1, [])
+    assert w["medicaid_quarters"] == first["medicaid_quarters"]
+    assert w["counts"]["medicaid_quarters"] == 1

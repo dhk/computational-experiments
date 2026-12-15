@@ -218,6 +218,11 @@ Send DHK one short report:
    `$D/site/<date>`). A week that comes out different is marked revised, with its old file kept under
    `changes/revisions/`; pass `--revision-reason "..."` when you know why (a rule fix, a source reissue).
    A source's first load (MED-RT's first week, say) is reported as a baseline, not as changes.
+   A snapshot without new FDA files still gets its week (Medicaid quarters and MED-RT changes land
+   there), but its NADAC moves show in the next week that has FDA files, and the site shows it only
+   once a later snapshot with FDA files is exported. Known gap: gold keeps only the latest load of
+   each Medicaid quarter, so a refreshed quarter would vanish from the week that first loaded it; the
+   export carries that line forward from `--previous`, so always pass the last export (the default).
 
 ## Not in this runbook
 

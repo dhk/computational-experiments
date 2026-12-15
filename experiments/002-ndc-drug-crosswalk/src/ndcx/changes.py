@@ -216,7 +216,33 @@ START_DATES = ("marketing_start_date",)
 
 
 def snapshots(con) -> list[date]:
-    return [r[0] for r in con.sql("select distinct snapshot_date from fact_package_snapshot order by 1").fetchall()]
+    """Every snapshot gold was built from, from the first one with FDA package files.
+
+    A snapshot without new FDA files has no rows in fact_package_snapshot, but it can still load a
+    Medicaid quarter or a MED-RT release, so the dates also come from those loads and from the
+    observed starts and ends of the history tables (each one is a snapshot date by construction).
+    """
+    parts = ["select snapshot_date as d from fact_package_snapshot",
+             "select source_snapshot_date from fact_medicaid_utilisation"]
+    for t in ("dim_product", "dim_package", "dim_labeler"):
+        parts += [f"select valid_from from {t} where history_source = 'observed'",
+                  f"select valid_to from {t} where history_source = 'observed'"]
+    if _has_table(con, "bridge_ingredient_condition"):
+        parts += ["select valid_from from bridge_ingredient_condition", "select valid_to from bridge_ingredient_condition"]
+    return [r[0] for r in con.sql(f"""
+        with d as ({" union ".join(parts)})
+        select distinct d from d
+        where d is not null and d >= (select min(snapshot_date) from fact_package_snapshot)
+        order by 1""").fetchall()]
+
+
+def _has_table(con, name: str) -> bool:
+    return bool(con.execute("select count(*) from duckdb_views() where view_name = ?", [name]).fetchone()[0])
+
+
+def _package_date(con, on: date) -> date | None:
+    """The newest snapshot at or before ``on`` that has FDA package rows (the package state then)."""
+    return con.execute("select max(snapshot_date) from fact_package_snapshot where snapshot_date <= ?", [on]).fetchone()[0]
 
 
 class _Lookup:
@@ -267,7 +293,8 @@ def _products(con, lk: _Lookup, first: date, cur: date) -> dict:
              "returned": "product_listed_again", "changed": "product_changed", "filled_in": "product_filled_in"}
     ever_before = {r[0] for r in con.execute(
         "select distinct ndc_product11 from dim_product where valid_from < ?", [cur]).fetchall()}
-    for p11, (old, new) in sorted(_versions(con, "dim_product", "ndc_product11", cur).items()):
+    versions = _versions(con, "dim_product", "ndc_product11", cur)
+    for p11, (old, new) in sorted(versions.items()):
         item = lk.product(p11)
         if old is None:
             if p11 in ever_before:  # came back after a gap
@@ -290,6 +317,16 @@ def _products(con, lk: _Lookup, first: date, cur: date) -> dict:
             fields = [f for f in fields if f["field"] == "directory_status"]
         when = _source_date(END_DATES, new, old) if bucket == "no_longer_listed" else _source_date(())
         out[bucket].append({**item, **_event(cur, codes[bucket], p11), "fields": fields, **when})
+    # A product that drops out of both FDA files has its listed version closed with no successor
+    # (silver writes no "absent" row for products), so _versions() above never sees it.
+    for p11, old in sorted(_ended(con, "dim_product", "ndc_product11", cur).items()):
+        if p11 in versions or old["directory_status"] != "listed":
+            continue
+        out["no_longer_listed"].append({
+            **lk.product(p11), **_event(cur, codes["no_longer_listed"], p11),
+            "fields": [{"field": "directory_status", "from": "listed", "to": "absent"}],
+            **_source_date(END_DATES, old)})
+    out["no_longer_listed"].sort(key=lambda p: p["event_id"])
     return out
 
 
@@ -347,6 +384,12 @@ def _packages(con, lk: _Lookup, cur: date, skip_products: set[str]) -> tuple[dic
 
 
 def _nadac(con, lk: _Lookup, prev: date, cur: date) -> dict:
+    # Prices are read from the package state in effect on each date. A week without new FDA
+    # package files has no package state of its own, so its NADAC moves show in the next week
+    # that has one (compared with the last state before it).
+    prev, cur = _package_date(con, prev), _package_date(con, cur)
+    if prev == cur:
+        return {"first_load": False, "moves": [], "first_prices": [], "first_price_count": 0, "gone": []}
     rows = _rows(con, """
         with a as (select ndc11, nadac_per_unit p, nadac_pricing_unit u from fact_package_snapshot where snapshot_date = ?),
              b as (select ndc11, nadac_per_unit p, nadac_pricing_unit u, nadac_effective_date e
@@ -393,9 +436,11 @@ def _conditions(con, have: set[str], cur: date) -> dict:
     loaded_before = con.execute("select count(*) from bridge_ingredient_condition where valid_from < ?",
                                 [cur]).fetchone()[0] > 0
     cols = "rxcui, ingredient_name, relation, mesh_id, condition_name, mesh_descriptor_id"
+    # Added: a link starting this week whose key did not end this week (that is a rename). A link
+    # that comes back after a gap ended earlier, so it counts as added again.
     added = _rows(con, f"""select {cols} from bridge_ingredient_condition b where valid_from = ?
                            and not exists (select 1 from bridge_ingredient_condition o
-                                           where ({key}) = (b.rxcui, b.relation, b.mesh_id) and o.valid_from < ?)
+                                           where ({key}) = (b.rxcui, b.relation, b.mesh_id) and o.valid_to = ?)
                            order by {key}""", [cur, cur])
     removed = _rows(con, f"""select {cols} from bridge_ingredient_condition b where valid_to = ?
                              and not exists (select 1 from bridge_ingredient_condition n
@@ -573,6 +618,7 @@ def revise(w: dict, prior: dict | None, exported_snapshot: date, reason: str | N
         return {**plain, "version": 1, "revised_at": None, "revisions": []}, {}
     history = {"version": prior.get("version", 1), "revised_at": prior.get("revised_at"),
                "revisions": prior.get("revisions", [])}
+    plain = _keep_medicaid_loads(plain, prior)
     if _strip(plain) == _strip(prior):
         return {**plain, **history}, {}
     before = prior.get("counts", {})
@@ -585,6 +631,21 @@ def revise(w: dict, prior: dict | None, exported_snapshot: date, reason: str | N
              "counts_changed": changed}
     return ({**plain, "version": history["version"] + 1, "revised_at": now,
              "revisions": history["revisions"] + [entry]}, {kept: prior})
+
+
+def _keep_medicaid_loads(w: dict, prior: dict) -> dict:
+    """Keep the Medicaid quarter loads a week was first published with.
+
+    Gold keeps only the latest load of each quarter, so when CMS refreshes a quarter the week that
+    first loaded it would lose that line on a rebuild and read as a revision. Until gold keeps
+    every load, the published line is carried forward from the previous export instead.
+    """
+    have = {q["event_id"] for q in w.get("medicaid_quarters", [])}
+    kept = [q for q in prior.get("medicaid_quarters", []) if q.get("event_id") not in have]
+    if not kept:
+        return w
+    quarters = sorted(w["medicaid_quarters"] + kept, key=lambda q: (q["year"], q["quarter"]))
+    return {**w, "medicaid_quarters": quarters, "counts": {**w["counts"], "medicaid_quarters": len(quarters)}}
 
 
 def definitions() -> dict:
@@ -605,7 +666,10 @@ def export_changes(gold: Path, out: Path, with_pages: set[str], write, title_for
     marked revised, and its earlier file is kept under changes/revisions/.
     """
     con, have = _con(gold)
-    snaps = snapshots(con)
+    # The site's snapshot is the newest one with FDA package files; a later snapshot without them
+    # waits for the next export that has them, so the report never runs ahead of the drug pages.
+    newest = _package_date(con, date.max)
+    snaps = [d for d in snapshots(con) if d <= newest]
     lk = _Lookup(con, with_pages, title_for)
     previous = previous or {"weeks": {}, "revision_files": {}}
     now = now or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
