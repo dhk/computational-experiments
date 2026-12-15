@@ -1,7 +1,10 @@
 """Weekly change report: the made-up week from 2026-11-22 to 2026-11-29, item by item."""
 
 import json
+import shutil
 from pathlib import Path
+
+import duckdb
 
 import pytest
 
@@ -32,7 +35,7 @@ def test_index_lists_every_week_after_the_first(export):
 
 def test_counts(week):
     assert week["counts"] == {
-        "new_products": 0, "new_packages": 1, "obsoleted_products": 0, "obsoleted_packages": 1,
+        "new_products": 0, "new_packages": 1, "no_longer_listed_products": 0, "no_longer_listed_packages": 1,
         "returned_products": 1, "changed_products": 0, "changed_packages": 1, "filled_in_products": 0,
         "filled_in_packages": 0, "labelers_renamed": 1,
         "class_changes": 1, "rxnorm_changes": 2, "nadac_rises": 0, "nadac_falls": 1, "nadac_first_prices": 0,
@@ -43,7 +46,7 @@ def test_counts(week):
 def test_packages(week):
     (new,) = week["packages"]["new"]
     assert (new["ndc11"], new["ndc_product11"], new["has_page"]) == ("12345067805", "123450678", True)
-    (gone,) = week["packages"]["obsoleted"]
+    (gone,) = week["packages"]["no_longer_listed"]
     assert (gone["ndc11"], gone["change_type"], gone["from_value"], gone["to_value"]) == \
         ("00999010190", "discontinued", "listed", "absent")
     assert gone["fields"] == []  # an absent package's emptied fields are not "changes"
@@ -54,7 +57,7 @@ def test_packages(week):
 
 def test_products_that_return_are_not_new(week):
     p = week["products"]
-    assert p["new"] == [] and p["obsoleted"] == []
+    assert p["new"] == [] and p["no_longer_listed"] == []
     (r,) = p["returned"]
     assert r["ndc_product11"] == "543210099"
     assert r["fields"] == [{"field": "directory_status", "from": "excluded_E", "to": "listed"}]
@@ -62,7 +65,8 @@ def test_products_that_return_are_not_new(week):
 
 def test_labeler_names_are_current(week):
     assert week["labelers_renamed"] == [
-        {"labeler_code": "00999", "from": "SYNTHETIC PHARMA INC", "to": "SYNTHETIC PHARMA HOLDINGS INC"}]
+        {"code": "labeler_renamed", "event_id": "2026-11-29:labeler_renamed:00999",
+         "labeler_code": "00999", "from": "SYNTHETIC PHARMA INC", "to": "SYNTHETIC PHARMA HOLDINGS INC"}]
     # The product page link carries the labeler's name now, not the one the product last changed under.
     (move,) = week["nadac"]["moves"]
     assert move["labeler_name"] == "SYNTHETIC PHARMA HOLDINGS INC"
@@ -121,3 +125,83 @@ def test_blank_fields_gaining_a_value_are_filled_in_not_changed():
     assert not changes.only_filled_in([])
     assert not changes.only_filled_in([fill, {"field": "nsde_billing_unit", "from": "EA", "to": "ML"}])
     assert not changes.only_filled_in([{"field": "marketing_end_date", "from": "2026-01-01", "to": None}])
+
+
+def _items(week):
+    for group in ("products", "packages"):
+        for rows in week[group].values():
+            yield from rows
+    yield from week["labelers_renamed"] + week["classes"] + week["rxnorm"] + week["medicaid_quarters"]
+    yield from week["nadac"]["moves"] + week["nadac"]["first_prices"] + week["nadac"]["gone"]
+    for k in ("added", "removed", "renamed"):
+        yield from week["conditions"][k]
+
+
+def test_every_item_has_a_listed_code_and_a_unique_event_id(export, week):
+    index = load(export / "changes" / "index.json")
+    items = list(_items(week))
+    assert items and all(i["code"] in index["change_codes"] for i in items)
+    ids = [i["event_id"] for i in items]
+    assert len(ids) == len(set(ids))
+    assert all(i.startswith("2026-11-29:") for i in ids)
+    # Every count names its unit and the codes it adds up.
+    assert set(index["count_definitions"]) == set(changes.COUNT_KEYS)
+    for d in index["count_definitions"].values():
+        assert d["unit"] and set(d["codes"]) <= set(index["change_codes"])
+
+
+def test_source_dates_sit_beside_the_week_they_were_seen(week):
+    (new,) = week["packages"]["new"]
+    assert (new["source_date_field"], new["source_date"]) == ("marketing_start_date", "2026-11-20")
+    (gone,) = week["packages"]["no_longer_listed"]
+    assert (gone["source_date_field"], gone["source_date"]) == ("marketing_end_date", "2026-11-25")
+    (move,) = week["nadac"]["moves"]
+    assert (move["source_date_field"], move["source_date"]) == ("nadac_effective_date", move["effective_date"])
+
+
+def test_sources_header(week):
+    by = {s["family"]: s for s in week["sources"]}
+    assert by["fda_ndc"]["fetched_in_snapshot"] == "2026-11-29" and by["fda_ndc"]["files"] == ["ndctext.zip"]
+    assert by["fda_nsde"]["fetched_in_snapshot"] == "2026-11-22"  # not refetched: still the first week's file
+    assert by["rxnorm"]["as_of"] == "2026-11-29"
+    assert by["cms_sdud"]["as_of"] == "2025 Q4"
+    assert by["medrt"]["as_of_meaning"] == "MED-RT version"
+
+
+def test_a_first_load_is_a_baseline_not_a_change(data, tmp_path):
+    gold = tmp_path / "gold"
+    shutil.copytree(data / "gold", gold)
+    p = gold / "bridge_ingredient_condition.parquet"
+    con = duckdb.connect()
+    con.sql(f"""create table b as select * replace (date '2026-11-29' as valid_from, null::date as valid_to)
+                from read_parquet('{p}') where valid_to is null""")
+    n = con.sql("select count(*) from b").fetchone()[0]
+    con.sql(f"copy b to '{p}' (format parquet)")
+    w = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    assert w["counts"]["condition_links_added"] == 0
+    assert w["baseline"] == {"condition_links": n} and n > 0
+    assert w["conditions"]["first_load"] is True and w["conditions"]["added"] == []
+
+
+def test_a_rebuilt_week_that_differs_is_revised_and_the_old_file_kept(data, tmp_path):
+    a, b, c = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    site.export_site(data, a)
+    first = load(a / "changes" / "2026-11-29.json")
+    assert (first["version"], first["revised_at"], first["revisions"]) == (1, None, [])
+    # Pretend the earlier build counted one more changed package.
+    older = {**first, "counts": {**first["counts"], "changed_packages": 2}}
+    (a / "changes" / "2026-11-29.json").write_text(json.dumps(older))
+    site.export_site(data, b, previous=a, revision_reason="Fixed the filled-in rule")
+    w = load(b / "changes" / "2026-11-29.json")
+    assert w["version"] == 2 and w["revised_at"]
+    (r,) = w["revisions"]
+    assert r["version"] == 1 and r["reason"] == "Fixed the filled-in rule"
+    assert r["counts_changed"] == {"changed_packages": [2, 1]}
+    assert load(b / r["file"]) == older
+    index = load(b / "changes" / "index.json")
+    assert (index["weeks"][0]["version"], index["weeks"][0]["revised_at"]) == (2, w["revised_at"])
+    # Unchanged on the next rebuild: the history carries over, nothing new is added.
+    site.export_site(data, c, previous=b)
+    again = load(c / "changes" / "2026-11-29.json")
+    assert (again["version"], again["revisions"]) == (2, w["revisions"])
+    assert load(c / r["file"]) == older

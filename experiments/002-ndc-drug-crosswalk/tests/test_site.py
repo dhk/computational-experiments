@@ -39,6 +39,7 @@ MEDICAID = [
 def data(built, tmp_path_factory) -> Path:
     root = tmp_path_factory.mktemp("site") / "data"
     shutil.copytree(built / "gold", root / "gold")
+    shutil.copytree(built / "raw", root / "raw")  # the manifests give each source's dates
     con = duckdb.connect()
     con.sql("""create table m (ndc11 varchar, state varchar, is_national_total boolean, year integer,
                quarter integer, utilization_type varchar, suppressed boolean, number_of_prescriptions bigint,

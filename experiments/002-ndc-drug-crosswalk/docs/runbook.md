@@ -214,6 +214,10 @@ Send DHK one short report:
 6. The run-log lines: `"$RUN" --tail 20 ndcx`.
 7. The week's change counts (read-only, reads gold only): `uv run ndcx --data "$D" changes | head -30`.
    This is the weekly change report the site publishes at /changes/; the counts show what moved.
+   `site-export` compares each week with the previous export (`--previous`, default the newest earlier
+   `$D/site/<date>`). A week that comes out different is marked revised, with its old file kept under
+   `changes/revisions/`; pass `--revision-reason "..."` when you know why (a rule fix, a source reissue).
+   A source's first load (MED-RT's first week, say) is reported as a baseline, not as changes.
 
 ## Not in this runbook
 
