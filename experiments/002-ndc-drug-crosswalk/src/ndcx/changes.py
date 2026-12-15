@@ -57,7 +57,7 @@ _TABLES = ("dim_product", "dim_package", "dim_labeler", "fact_package_change", "
 _OPTIONAL = ("bridge_ingredient_condition",)
 
 COUNT_KEYS = ("new_products", "new_packages", "obsoleted_products", "obsoleted_packages",
-              "changed_products", "changed_packages", "labelers_renamed", "class_changes",
+              "returned_products", "changed_products", "changed_packages", "labelers_renamed", "class_changes",
               "rxnorm_changes", "nadac_rises", "nadac_falls", "nadac_first_prices", "nadac_prices_gone",
               "medicaid_quarters", "condition_links_added", "condition_links_removed",
               "condition_links_renamed")
@@ -159,9 +159,15 @@ def _products(con, lk: _Lookup, first: date, cur: date) -> dict:
     return out
 
 
-def _packages(con, lk: _Lookup, cur: date) -> tuple[dict, list, list, list]:
+def _packages(con, lk: _Lookup, cur: date, skip_products: set[str]) -> tuple[dict, list, list, list]:
+    """Package events, labeler renames, and class and RxNorm link changes for the week.
+
+    Class links belong to products and RxNorm links to packages. A product that arrives, leaves
+    or returns this week brings or takes its links with it, so those link rows are left out of
+    ``classes`` and ``rxnorm``: they would only repeat the product or package line.
+    """
     out = {"new": [], "obsoleted": [], "changed": []}
-    labelers, classes, rxnorm = [], [], []
+    labelers, classes, rxnorm, rxnorm_rows = [], [], [], []
     versions = _versions(con, "dim_package", "ndc11", cur)
     for r in _rows(con, """select * from fact_package_change where change_date = ?
                            order by change_type, ndc11, ndc_product11, labeler_code, from_value, to_value""", [cur]):
@@ -169,10 +175,12 @@ def _packages(con, lk: _Lookup, cur: date) -> tuple[dict, list, list, list]:
         if t == "labeler_renamed":
             labelers.append({"labeler_code": r["labeler_code"], "from": r["from_value"], "to": r["to_value"]})
         elif t in ("class_added", "class_removed"):
+            if r["ndc_product11"] in skip_products:
+                continue
             classes.append({**lk.product(r["ndc_product11"]), "change_type": t,
                             "class_name": r["to_value"] or r["from_value"]})
         elif t in ("rxcui_added", "rxcui_removed"):
-            rxnorm.append({**lk.package(r["ndc11"]), "change_type": t, "rxcui": r["to_value"] or r["from_value"]})
+            rxnorm_rows.append(r)
         else:
             old, new = versions.get(r["ndc11"], (None, None))
             bucket = "new" if t in PACKAGE_NEW else "obsoleted" if t in PACKAGE_OBSOLETED else "changed"
@@ -183,6 +191,12 @@ def _packages(con, lk: _Lookup, cur: date) -> tuple[dict, list, list, list]:
             item = {**lk.package(r["ndc11"], r["ndc_product11"]), "change_type": t,
                     "from_value": r["from_value"], "to_value": r["to_value"], "fields": fields}
             out[bucket].append(item)
+    moved = {x["ndc11"] for x in out["new"] + out["obsoleted"]}
+    for r in rxnorm_rows:
+        if r["ndc11"] in moved or lk.package_product.get(r["ndc11"]) in skip_products:
+            continue
+        rxnorm.append({**lk.package(r["ndc11"]), "change_type": r["change_type"],
+                       "rxcui": r["to_value"] or r["from_value"]})
     return out, labelers, classes, rxnorm
 
 
@@ -252,7 +266,8 @@ def _conditions(con, have: set[str], cur: date) -> dict:
 
 def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date) -> dict:
     products = _products(con, lk, first, cur)
-    packages, labelers, classes, rxnorm = _packages(con, lk, cur)
+    skip = {p["ndc_product11"] for k in ("new", "obsoleted", "returned") for p in products[k]}
+    packages, labelers, classes, rxnorm = _packages(con, lk, cur, skip)
     nadac = _nadac(con, lk, prev, cur)
     medicaid = _medicaid(con, prev, cur)
     conditions = _conditions(con, have, cur)
@@ -261,7 +276,8 @@ def week(con, have: set[str], lk: _Lookup, first: date, prev: date, cur: date) -
         "new_packages": len(packages["new"]),
         "obsoleted_products": len(products["obsoleted"]),
         "obsoleted_packages": len(packages["obsoleted"]),
-        "changed_products": len(products["changed"]) + len(products["returned"]),
+        "returned_products": len(products["returned"]),
+        "changed_products": len(products["changed"]),
         "changed_packages": len(packages["changed"]),
         "labelers_renamed": len(labelers),
         "class_changes": len(classes),

@@ -33,8 +33,8 @@ def test_index_lists_every_week_after_the_first(export):
 def test_counts(week):
     assert week["counts"] == {
         "new_products": 0, "new_packages": 1, "obsoleted_products": 0, "obsoleted_packages": 1,
-        "changed_products": 1, "changed_packages": 1, "labelers_renamed": 1, "class_changes": 1,
-        "rxnorm_changes": 3, "nadac_rises": 0, "nadac_falls": 1, "nadac_first_prices": 0,
+        "returned_products": 1, "changed_products": 0, "changed_packages": 1, "labelers_renamed": 1,
+        "class_changes": 1, "rxnorm_changes": 2, "nadac_rises": 0, "nadac_falls": 1, "nadac_first_prices": 0,
         "nadac_prices_gone": 0, "medicaid_quarters": 1, "condition_links_added": 3,
         "condition_links_removed": 1, "condition_links_renamed": 1}
 
@@ -92,8 +92,8 @@ def test_classes_and_rxnorm(week):
     assert [(c["ndc_product11"], c["change_type"], c["class_name"]) for c in week["classes"]] == \
         [("543210012", "class_added", "Fiction Modulators")]
     assert sorted((r["ndc11"], r["change_type"], r["rxcui"]) for r in week["rxnorm"]) == [
-        ("12345067801", "rxcui_added", "900003"), ("12345067801", "rxcui_removed", "900002"),
-        ("12345067805", "rxcui_added", "900002")]
+        ("12345067801", "rxcui_added", "900003"), ("12345067801", "rxcui_removed", "900002")]
+    # 12345067805 is new this week: its RxNorm link arrives with it and is not listed again.
 
 
 def test_same_gold_same_files(data, tmp_path):
