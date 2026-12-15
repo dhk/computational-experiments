@@ -72,3 +72,12 @@ def test_package_to_condition_join_reads_as_documented(q):
         join '$root/gold/bridge_ingredient_condition.parquet' c on c.rxcui = i.ingredient_rxcui and c.is_current
         where i.ndc11 = '12345067805' order by all""")
     assert rows == [("12345067805", "may_treat", "Hypertension"), ("12345067805", "may_treat", "Pain, Acute")]
+
+
+def test_nested_extras_keep_repeated_and_deeper_elements():
+    from xml.etree.ElementTree import fromstring
+    from ndcx.bronze import _subtree
+    q = fromstring("<qualifier><name>source</name><value>a</value><value>b</value>"
+                   "<evidence><source>VA</source><source>FDA</source></evidence></qualifier>")
+    assert _subtree(q) == {"name": "source", "value": ["a", "b"],
+                           "evidence": {"source": ["VA", "FDA"]}}

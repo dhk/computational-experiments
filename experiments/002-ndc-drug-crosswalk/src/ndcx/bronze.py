@@ -167,6 +167,25 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def _subtree(el) -> dict:
+    """An element's children as JSON-ready data, losing nothing: a leaf is its text, a nested
+    child is its own dict, and a tag that repeats becomes a list in document order."""
+    out: dict = {}
+    text = (el.text or "").strip()
+    if text:
+        out["_text"] = text
+    for child in el:
+        tag = _local(child.tag)
+        value = _subtree(child) if len(child) else (child.text or "")
+        if tag not in out:
+            out[tag] = value
+        elif isinstance(out[tag], list):  # a single value is a str or dict, never a list
+            out[tag].append(value)
+        else:
+            out[tag] = [out[tag], value]
+    return out
+
+
 def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: dict) -> None:
     """One row per ``source.xml_record`` element, streamed so the whole tree is never held."""
     cols = writer.cols
@@ -188,7 +207,7 @@ def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: di
             for child in children:
                 tag = _local(child.tag)
                 if len(child):  # nested, for example <qualifier><name/><value/></qualifier>
-                    extras.setdefault(tag, []).append({_local(g.tag): g.text or "" for g in child})
+                    extras.setdefault(tag, []).append(_subtree(child))
                     unexpected.add(tag)
                 elif tag in source.columns and tag not in values:
                     values[tag] = child.text or ""
