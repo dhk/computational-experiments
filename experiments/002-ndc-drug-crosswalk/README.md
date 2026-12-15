@@ -17,7 +17,7 @@ Silver and gold are public in BigQuery (`computational-experiments.ndc` and `ndc
 - [x] `ndcx bq-check` passes, and silver and gold are public (snapshot 2026-12-08)
 - [ ] Hugging Face dataset (gold)
 - [ ] BI document corpus
-- [ ] Visualization page
+- [ ] Visualization page: the export step is `ndcx site-export` (below); the site itself is built in a separate repository from brief 003 (`docs/design/003-public-site.md`, in [PR #105](https://github.com/dhk/computational-experiments/pull/105))
 
 ## Approach
 
@@ -29,7 +29,10 @@ The same conventions as [Experiment 001](../001-spatial-density/): medallion lay
 uv sync --extra dev
 uv run pytest -q
 uv run ndcx sample && uv run ndcx rebuild   # builds every layer from the made-up snapshots
+uv run ndcx site-export                     # static JSON for the public drug site, from gold only
 ```
+
+`site-export` writes `data/site/<snapshot>/`: `meta.json`, `schema.json` (gold tables, columns and views from the checked-in BigQuery definitions), one `products/<product NDC>.json` per product with a NADAC price or Medicaid use, and sharded search files under `search/` covering every package. Medicaid cells carry a status (`reported`, `partial` as a lower bound, `hidden`, `no_row`), and a change from the quarter before is computed only when both quarters are complete. The Part B comparison is left out until its unit conversion is checked on real rows.
 
 ## Licence
 
