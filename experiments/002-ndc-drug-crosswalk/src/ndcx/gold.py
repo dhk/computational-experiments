@@ -109,6 +109,15 @@ def build_gold(silver_root: Path, gold_root: Path, ledger_root: Path | None = No
             + (f"select * from read_parquet({[str(f) for f in ledger]!r}, union_by_name = true)" if ledger
                else _EMPTY_LEDGER))
 
+    # The MED-RT release each snapshot read, from its own silver partition (the version is carried in the
+    # history, so an unchanged link keeps the release that opened it and can't say which release is current).
+    medrt = sorted((silver_root / "medrt_indication").glob("*/data.parquet")) \
+        if (silver_root / "medrt_indication").exists() else []
+    con.sql("create view s_medrt_release as "
+            + (f"select snapshot_date, max(medrt_version) as medrt_version "
+               f"from read_parquet({[str(f) for f in medrt]!r}, union_by_name = true) group by snapshot_date"
+               if medrt else "select null::date as snapshot_date, null::varchar as medrt_version where false"))
+
     for name in HISTORIES:
         p = history_path(silver_root, name)
         con.sql(f"create view h_{name} as " + (f"select * from read_parquet('{p}')" if p.exists()
@@ -438,10 +447,12 @@ def _snapshot_tables(con, materialise) -> None:
     package files; snapshots before it are pre_baseline and every one after it is a week.
     """
     materialise("fact_source_load", """
-        select snapshot_date, family, file, sha256, bytes, url,
-               try_cast(retrieved_at as timestamptz) as retrieved_at, last_modified
-        from s_build_ledger where file is not null
-        order by snapshot_date, family nulls last, file""")
+        select l.snapshot_date, l.family, l.file, l.sha256, l.bytes, l.url,
+               try_cast(l.retrieved_at as timestamptz) as retrieved_at, l.last_modified,
+               case when l.family = 'medrt' then r.medrt_version end as source_version
+        from s_build_ledger l left join s_medrt_release r on r.snapshot_date = l.snapshot_date
+        where l.file is not null
+        order by l.snapshot_date, l.family nulls last, l.file""")
     materialise("dim_snapshot", """
         with built as (
             select snapshot_date from s_build_ledger

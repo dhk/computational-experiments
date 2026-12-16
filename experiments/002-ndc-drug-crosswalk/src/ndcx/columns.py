@@ -398,6 +398,7 @@ TABLE_COLUMNS = {
     ("fact_source_load", "url"): "Where the file was downloaded from; null for a file placed by hand.",
     ("fact_source_load", "retrieved_at"): "When the file was downloaded.",
     ("fact_source_load", "last_modified"): "The server's Last-Modified header for the file, as sent.",
+    ("fact_source_load", "source_version"): "The source's own release version read from inside the file: MED-RT's YYYY.MM.DD from the XML file name in the zip; null for other sources.",
     ("fact_medicaid_load", "snapshot_date"): "Snapshot that delivered the quarter.",
     ("fact_medicaid_load", "year"): "Year of the utilisation quarter.",
     ("fact_medicaid_load", "quarter"): "Utilisation quarter, 1 to 4.",
