@@ -1489,6 +1489,12 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "The server's Last-Modified header for the file, as sent."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The source's own release version read from inside the file: MED-RT's YYYY.MM.DD from the XML file name in the zip; null for other sources."
       }
     ]
   },

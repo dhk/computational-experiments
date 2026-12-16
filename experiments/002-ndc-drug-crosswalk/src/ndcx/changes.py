@@ -254,6 +254,11 @@ def _has_table(con, name: str) -> bool:
     return bool(con.execute("select count(*) from duckdb_views() where view_name = ?", [name]).fetchone()[0])
 
 
+def _has_column(con, table: str, column: str) -> bool:
+    return bool(con.execute("select count(*) from information_schema.columns where table_name = ? and column_name = ?",
+                            [table, column]).fetchone()[0])
+
+
 def _package_date(con, on: date) -> date | None:
     """The newest snapshot at or before ``on`` that has FDA package rows (the package state then)."""
     return con.execute("select max(snapshot_date) from fact_package_snapshot where snapshot_date <= ?", [on]).fetchone()[0]
@@ -490,23 +495,32 @@ def _sources(con, have: set[str], cur: date) -> list[dict]:
     quarter loaded at or before ``cur`` (fact_medicaid_load).
     """
     loads: dict[str, dict] = {}
-    for family, when, files, modified, retrieved in con.execute("""
+    versions: dict[str, str] = {}
+    # source_version came later; gold built before it has no such column.
+    version = "max(source_version)" if _has_column(con, "fact_source_load", "source_version") else "null"
+    for family, when, files, modified, retrieved, ver in con.execute(f"""
             select family, snapshot_date, list(file order by file), max(last_modified),
                    -- Formatted in SQL: fetching a timestamptz into Python needs pytz, which isn't installed.
-                   strftime(max(retrieved_at) at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ')
+                   strftime(max(retrieved_at) at time zone 'UTC', '%Y-%m-%dT%H:%M:%SZ'), {version}
             from fact_source_load where family is not null and snapshot_date <= ?
             group by family, snapshot_date
             qualify row_number() over (partition by family order by snapshot_date desc) = 1""", [cur]).fetchall():
         loads[family] = {"fetched_in_snapshot": when, "files": list(files), "last_modified": modified,
                          "retrieved_at": retrieved}
+        if ver:
+            versions[family] = ver
     package_date = _package_date(con, cur)
     nadac = con.execute("select max(nadac_effective_date) from fact_package_snapshot where snapshot_date = ?",
                         [package_date]).fetchone()[0] if package_date else None
     sdud = con.execute("select max(year * 10 + quarter) from fact_medicaid_load where snapshot_date <= ?",
                        [cur]).fetchone()[0]
-    medrt = (con.execute("""select max(medrt_version) from bridge_ingredient_condition
-                            where valid_from <= ? and (valid_to is null or valid_to > ?)""", [cur, cur]).fetchone()[0]
-             if "bridge_ingredient_condition" in have else None)
+    # The release read by the newest MED-RT load at or before cur. Not max(medrt_version) over current links:
+    # that version is carried, so links a newer release left unchanged still name the release that opened them.
+    medrt = versions.get("medrt")
+    if medrt is None and "bridge_ingredient_condition" in have:  # gold built before source_version
+        medrt = con.execute("""select max(medrt_version) from bridge_ingredient_condition
+                               where valid_from <= ? and (valid_to is null or valid_to > ?)""",
+                            [cur, cur]).fetchone()[0]
     as_of = {"cms_nadac": (nadac, "latest NADAC effective date in the package state this week reads"),
              "cms_sdud": (f"{sdud // 10} Q{sdud % 10}" if sdud else None, "latest quarter loaded"),
              "medrt": (medrt, "MED-RT version")}

@@ -166,6 +166,30 @@ def test_sources_header(week):
     assert by["rxnorm"]["as_of"] == "2026-11-29"
     assert by["cms_sdud"]["as_of"] == "2025 Q4"
     assert by["medrt"]["as_of_meaning"] == "MED-RT version"
+    assert by["medrt"]["as_of"] == "2026.12.07"  # the release the second snapshot read
+
+
+def test_the_medrt_version_is_the_release_read_not_the_one_that_opened_each_link(data, tmp_path):
+    # A newer MED-RT release that leaves every link unchanged: the history keeps each link's carried
+    # medrt_version from the release that opened it, so no current link names the newer release.
+    gold = _gold_copy(data, tmp_path)
+    p = gold / "bridge_ingredient_condition.parquet"
+    con = duckdb.connect()
+    con.sql(f"create table b as select * replace ('2026.11.02' as medrt_version) from read_parquet('{p}')")
+    con.sql(f"copy b to '{p}' (format parquet)")
+    w = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    by = {s["family"]: s for s in w["sources"]}
+    assert by["medrt"]["as_of"] == "2026.12.07"
+
+
+def test_gold_built_before_source_version_falls_back_to_the_links(data, tmp_path):
+    gold = _gold_copy(data, tmp_path)
+    p = gold / "fact_source_load.parquet"
+    con = duckdb.connect()
+    con.sql(f"create table f as select * exclude (source_version) from read_parquet('{p}')")
+    con.sql(f"copy f to '{p}' (format parquet)")
+    w = changes.summary(gold, week_ending=site.date(2026, 11, 29))
+    assert {s["family"]: s for s in w["sources"]}["medrt"]["as_of"] == "2026.12.07"
 
 
 def test_a_first_load_is_a_baseline_not_a_change(data, tmp_path):

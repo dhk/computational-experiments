@@ -348,7 +348,8 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_source_load` (
   `bytes` INT64 OPTIONS (description = "Size of the file in bytes."),
   `url` STRING OPTIONS (description = "Where the file was downloaded from; null for a file placed by hand."),
   `retrieved_at` TIMESTAMP OPTIONS (description = "When the file was downloaded."),
-  `last_modified` STRING OPTIONS (description = "The server's Last-Modified header for the file, as sent.")
+  `last_modified` STRING OPTIONS (description = "The server's Last-Modified header for the file, as sent."),
+  `source_version` STRING OPTIONS (description = "The source's own release version read from inside the file: MED-RT's YYYY.MM.DD from the XML file name in the zip; null for other sources.")
 )
 PARTITION BY snapshot_date
 OPTIONS (description = "Every source file each snapshot read, with its SHA-256, size, URL and server dates.");
