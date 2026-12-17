@@ -71,7 +71,8 @@ HISTORIES = {
                  "dea_schedule", "labeler_code", "directory_status", "marketing_start_date",
                  "marketing_end_date"),
         carried=("product_id", "labeler_name", "listing_certified_through")), "product", "fda_ndc_product"),
-    "labeler": (scd2.SCD2Spec("labeler", ("labeler_code",), tracked=("labeler_name",)),
+    # A labeler's name in another case or spacing is the same name: no new version, no labeler_renamed.
+    "labeler": (scd2.SCD2Spec("labeler", ("labeler_code",), tracked=("labeler_name",), fold=("labeler_name",)),
                 "labeler", "fda_ndc_product"),
     "product_substance": (scd2.SCD2Spec(
         "product_substance", ("ndc_product11", "substance_name"),
@@ -192,6 +193,30 @@ def ndc_lookup(con: duckdb.DuckDBPyConnection, name: str, values_sql: str, kind:
         out["reason"].append(reason)
     con.register(name, pa.table(out, schema=pa.schema(
         [pa.field(k, pa.bool_() if k == "repaired" else pa.string()) for k in out])))
+
+
+def labeler_sql(snapshot_date: date) -> str:
+    """One name per labeler code, from ``s_product``.
+
+    Spellings that differ only in case or spacing count together. The name with the most products wins,
+    then the shorter, then the first in sort order; within the winner, the most used spelling, then the
+    first in sort order. Every tie ends in a sort on the text itself, so two builds of the same files pick
+    the same name.
+    """
+    return f"""
+        with counts as (
+            select labeler_code, labeler_name, {scd2.fold_sql('labeler_name')} as name_key, count(*) as n
+            from s_product where labeler_name is not null group by all
+        ),
+        names as (
+            select labeler_code, name_key, sum(n) as key_n, count(*) as spellings,
+                   arg_min(labeler_name, (-n, labeler_name)) as spelling
+            from counts group by labeler_code, name_key
+        )
+        select labeler_code, arg_min(spelling, (-key_n, length(name_key), name_key)) as labeler_name,
+               sum(spellings)::int as distinct_names, date '{snapshot_date.isoformat()}' as snapshot_date
+        from names group by labeler_code order by labeler_code
+    """
 
 
 class Silver:
@@ -330,15 +355,7 @@ class Silver:
             from packages_typed where ndc_reason is null and _dup = 1
             order by ndc11
         """)
-        self.write("labeler", f"""
-            with counts as (
-                select labeler_code, labeler_name, count(*) as n from s_product
-                where labeler_name is not null group by all
-            )
-            select labeler_code, arg_max(labeler_name, (n, -length(labeler_name))) as labeler_name,
-                   count(*)::int as distinct_names, date '{self.snap.isoformat()}' as snapshot_date
-            from counts group by labeler_code order by labeler_code
-        """)
+        self.write("labeler", labeler_sql(self.snap))
 
     def reject_dates_from(self, table: str, view: str, cols: list[str]) -> None:
         for c in cols:

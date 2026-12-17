@@ -14,6 +14,9 @@ A history table holds one row per version of a key's tracked attributes:
   one (for example a listing certification date, which moves with every relisting).
 * A key missing from a snapshot has its current version closed. If it comes
   back, a new version opens.
+* Folded attributes (``fold``, a subset of ``tracked``) are compared with case and runs of
+  whitespace ignored, so ``Celltrion, Inc.`` and ``CELLTRION,  INC.`` are one version. The
+  version keeps the spelling that opened it.
 * Merges are append-only: a snapshot older than the last merged one is
   refused, and re-merging the last one is a no-op, so reruns are safe.
 """
@@ -37,6 +40,11 @@ class SCD2Spec:
     key: tuple[str, ...]
     tracked: tuple[str, ...]
     carried: tuple[str, ...] = field(default_factory=tuple)
+    fold: tuple[str, ...] = field(default_factory=tuple)
+
+    def __post_init__(self):
+        if not set(self.fold) <= set(self.tracked):
+            raise ValueError(f"{self.name}: fold columns must be tracked: {sorted(set(self.fold) - set(self.tracked))}")
 
     @property
     def sk(self) -> str:
@@ -58,8 +66,15 @@ def _with_meta(table: pa.Table, snapshots: list[str]) -> pa.Table:
     return table.replace_schema_metadata(meta)
 
 
-def _hash_expr(cols) -> str:
-    parts = ", ".join(f"coalesce(cast({c} as varchar), chr(0))" for c in cols)
+def fold_sql(expr: str) -> str:
+    """SQL for a name with case and runs of whitespace ignored: the comparison key of a folded column."""
+    return f"lower(regexp_replace(trim({expr}), '[[:space:]]+', ' ', 'g'))"
+
+
+def _hash_expr(cols, fold=()) -> str:
+    parts = ", ".join(
+        f"coalesce({fold_sql(f'cast({c} as varchar)') if c in fold else f'cast({c} as varchar)'}, chr(0))"
+        for c in cols)
     return f"md5(concat_ws(chr(31), {parts}))"
 
 
@@ -99,10 +114,14 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
     sk_expr = f"md5(concat_ws(chr(31), '{spec.name}', {', '.join(f'cast({k} as varchar)' for k in spec.key)}, cast(valid_from as varchar)))"
     con.sql(f"""
         create temp table n as
-        select {cols}, {_hash_expr(spec.tracked)} as attr_hash from s
+        select {cols}, {_hash_expr(spec.tracked, spec.fold)} as attr_hash from s
     """)
+    # With folded columns the current versions are re-hashed the same way, so a history written
+    # before a column was folded compares like one written after.
+    cur = (f"select * replace ({_hash_expr(spec.tracked, spec.fold)} as attr_hash) from h where is_current"
+           if spec.fold else "select * from h where is_current")
     result = con.sql(f"""
-        with cur as (select * from h where is_current),
+        with cur as ({cur}),
         kept as (
             select c.* from cur c join n on {on} and c.attr_hash = n.attr_hash
         ),
@@ -157,7 +176,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
             where history_source = '{OBSERVED}' group by all
         ),
         ev as (
-            select e.*, {_hash_expr(spec.tracked)} as attr_hash,
+            select e.*, {_hash_expr(spec.tracked, spec.fold)} as attr_hash,
                    coalesce(f.first_from, date '{first_snapshot}') as boundary
             from e left join first_obs f using ({key})
             where e.event_date is not null
