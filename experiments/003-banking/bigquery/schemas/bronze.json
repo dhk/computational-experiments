@@ -1,0 +1,737 @@
+{
+  "attributes": {
+    "description": "NIC attribute files (active, closed, branches) as delivered, every field as text, per snapshot.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row came from."
+      },
+      {
+        "name": "nic_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "For attribute rows, the file it came from: active, closed or branch. Null for relationships and transformations."
+      },
+      {
+        "name": "source_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the bulk file as saved in data/raw/<date>/."
+      },
+      {
+        "name": "source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the saved file, to tie the row to an exact file."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Fields beyond the header's columns, joined with '|'; null when the row had none."
+      },
+      {
+        "name": "ID_RSSD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID, the Federal Reserve's permanent identifier for the entity."
+      },
+      {
+        "name": "D_DT_START",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record took effect, as a timestamp."
+      },
+      {
+        "name": "D_DT_END",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record stopped being effective; 12/31/9999 while current, as a timestamp."
+      },
+      {
+        "name": "BHC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Bank holding company indicator, a code (decoded in silver as bhc_ind_desc)."
+      },
+      {
+        "name": "BROAD_REG_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Broad regulatory code, a code."
+      },
+      {
+        "name": "CHTR_AUTH_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Chartering authority code: who granted the charter."
+      },
+      {
+        "name": "CHTR_TYPE_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Charter type code (decoded in silver as charter_type_desc)."
+      },
+      {
+        "name": "FBO_4C9_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Foreign banking organisation 4(c)(9) indicator."
+      },
+      {
+        "name": "FHC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Financial holding company indicator, a code (decoded in silver as fhc_ind_desc)."
+      },
+      {
+        "name": "FUNC_REG",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Functional regulator code."
+      },
+      {
+        "name": "INSUR_PRI_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Primary deposit insurer code."
+      },
+      {
+        "name": "MBR_FHLBS_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Member of the Federal Home Loan Bank System indicator."
+      },
+      {
+        "name": "MBR_FRS_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Member of the Federal Reserve System indicator."
+      },
+      {
+        "name": "SEC_RPTG_STATUS",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. SEC reporting status code."
+      },
+      {
+        "name": "EST_TYPE_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Establishment type code (decoded in silver as est_type_desc)."
+      },
+      {
+        "name": "BANK_CNT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Bank count field."
+      },
+      {
+        "name": "BNK_TYPE_ANALYS_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Bank type analysis code."
+      },
+      {
+        "name": "D_DT_EXIST_CMNC",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity commenced existence, as a timestamp."
+      },
+      {
+        "name": "D_DT_EXIST_TERM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity ceased to exist, as a timestamp."
+      },
+      {
+        "name": "FISC_YREND_MMDD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Fiscal year end, as MMDD."
+      },
+      {
+        "name": "D_DT_INSUR",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date deposit insurance began, as a timestamp."
+      },
+      {
+        "name": "D_DT_OPEN",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity opened for business, as a timestamp."
+      },
+      {
+        "name": "FNCL_SUB_HOLDER",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Financial subsidiary holder indicator."
+      },
+      {
+        "name": "FNCL_SUB_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Financial subsidiary indicator."
+      },
+      {
+        "name": "IBF_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. International Banking Facility indicator."
+      },
+      {
+        "name": "ID_RSSD_HD_OFF",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID of the head office, for branches."
+      },
+      {
+        "name": "MJR_OWN_MNRTY",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Majority-owned-by-minorities code."
+      },
+      {
+        "name": "NM_LGL",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Legal name."
+      },
+      {
+        "name": "NM_SHORT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Short name."
+      },
+      {
+        "name": "NM_SRCH_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Name search code."
+      },
+      {
+        "name": "ORG_TYPE_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Organisation type code."
+      },
+      {
+        "name": "REASON_TERM_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Reason the entity was terminated, a code (decoded in silver as reason_term_desc)."
+      },
+      {
+        "name": "CNSRVTR_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Conservatorship code."
+      },
+      {
+        "name": "ENTITY_TYPE",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Entity type code (decoded in silver as entity_type_desc)."
+      },
+      {
+        "name": "AUTH_REG_DIST_FRS",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Federal Reserve district with regulatory authority."
+      },
+      {
+        "name": "ACT_PRIM_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Primary activity code."
+      },
+      {
+        "name": "CITY",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. City of the physical location."
+      },
+      {
+        "name": "CNTRY_NM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Country name of the physical location."
+      },
+      {
+        "name": "ID_CUSIP",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. CUSIP identifier."
+      },
+      {
+        "name": "STATE_ABBR_NM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. State abbreviation of the physical location."
+      },
+      {
+        "name": "PLACE_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Place code of the physical location."
+      },
+      {
+        "name": "STATE_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. State code of the physical location."
+      },
+      {
+        "name": "STATE_HOME_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Home state code."
+      },
+      {
+        "name": "STREET_LINE1",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Street address, first line."
+      },
+      {
+        "name": "STREET_LINE2",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Street address, second line."
+      },
+      {
+        "name": "ZIP_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. ZIP code."
+      },
+      {
+        "name": "ID_THRIFT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Thrift identifier (former OTS docket number)."
+      },
+      {
+        "name": "ID_THRIFT_HC",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Thrift holding company identifier (former OTS number)."
+      },
+      {
+        "name": "DOMESTIC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Domestic indicator."
+      },
+      {
+        "name": "ID_ABA_PRIM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Primary ABA routing number."
+      },
+      {
+        "name": "ID_FDIC_CERT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. FDIC certificate number."
+      },
+      {
+        "name": "ID_NCUA",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. NCUA charter number."
+      },
+      {
+        "name": "COUNTY_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. County code of the physical location."
+      },
+      {
+        "name": "DIST_FRS",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Federal Reserve district of the physical location."
+      },
+      {
+        "name": "ID_OCC",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. OCC charter number."
+      },
+      {
+        "name": "CNTRY_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Country code of the physical location."
+      },
+      {
+        "name": "DT_END",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record stopped being effective; 12/31/9999 while current, as YYYYMMDD."
+      },
+      {
+        "name": "DT_EXIST_CMNC",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity commenced existence, as YYYYMMDD."
+      },
+      {
+        "name": "DT_EXIST_TERM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity ceased to exist, as YYYYMMDD."
+      },
+      {
+        "name": "DT_INSUR",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date deposit insurance began, as YYYYMMDD."
+      },
+      {
+        "name": "DT_OPEN",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the entity opened for business, as YYYYMMDD."
+      },
+      {
+        "name": "DT_START",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record took effect, as YYYYMMDD."
+      },
+      {
+        "name": "ID_TAX",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Tax identifier as published."
+      },
+      {
+        "name": "PROV_REGION",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Province or region, outside the United States."
+      },
+      {
+        "name": "URL",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Web address."
+      },
+      {
+        "name": "SLHC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Savings and loan holding company indicator."
+      },
+      {
+        "name": "SLHC_TYPE_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Savings and loan holding company type indicator."
+      },
+      {
+        "name": "PRIM_FED_REG",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Primary federal regulator."
+      },
+      {
+        "name": "STATE_INC_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. State of incorporation code."
+      },
+      {
+        "name": "CNTRY_INC_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Country of incorporation code."
+      },
+      {
+        "name": "STATE_INC_ABBR_NM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. State of incorporation abbreviation."
+      },
+      {
+        "name": "CNTRY_INC_NM",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Country of incorporation name."
+      },
+      {
+        "name": "ID_LEI",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Legal Entity Identifier."
+      },
+      {
+        "name": "IHC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Intermediate holding company indicator."
+      }
+    ]
+  },
+  "relationships": {
+    "description": "NIC relationship file as delivered, every field as text, per snapshot.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row came from."
+      },
+      {
+        "name": "nic_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "For attribute rows, the file it came from: active, closed or branch. Null for relationships and transformations."
+      },
+      {
+        "name": "source_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the bulk file as saved in data/raw/<date>/."
+      },
+      {
+        "name": "source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the saved file, to tie the row to an exact file."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Fields beyond the header's columns, joined with '|'; null when the row had none."
+      },
+      {
+        "name": "ID_RSSD_PARENT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID of the parent (the holder)."
+      },
+      {
+        "name": "ID_RSSD_OFFSPRING",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID of the offspring (the entity held)."
+      },
+      {
+        "name": "D_DT_START",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record took effect, as a timestamp."
+      },
+      {
+        "name": "RELN_LVL",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Relationship level, a code (decoded in silver as reln_lvl_desc)."
+      },
+      {
+        "name": "CTRL_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Control indicator, a code (decoded in silver as ctrl_desc)."
+      },
+      {
+        "name": "D_DT_RELN_EST",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the relationship was established, as a timestamp."
+      },
+      {
+        "name": "EQUITY_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Equity indicator: how the holding is expressed, a code (decoded in silver)."
+      },
+      {
+        "name": "OTHER_BASIS_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Other basis of control indicator, a code (decoded in silver)."
+      },
+      {
+        "name": "PCT_EQUITY",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Percentage of equity held."
+      },
+      {
+        "name": "PCT_OTHER",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Percentage held on another basis."
+      },
+      {
+        "name": "REASON_ROW_CRTD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Reason the row was created, a code."
+      },
+      {
+        "name": "REASON_TERM_RELN",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Reason the relationship ended, a code (decoded in silver)."
+      },
+      {
+        "name": "REG_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Regulated indicator, a code (decoded in silver)."
+      },
+      {
+        "name": "PCT_EQUITY_BRACKET",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Percentage of equity held, as a bracket."
+      },
+      {
+        "name": "PCT_EQUITY_FORMAT",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Format of the percentage of equity."
+      },
+      {
+        "name": "D_DT_END",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record stopped being effective; 12/31/9999 while current, as a timestamp."
+      },
+      {
+        "name": "MB_COST",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Merchant banking cost field."
+      },
+      {
+        "name": "FC_IND",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Financial consolidation indicator, a code (decoded in silver)."
+      },
+      {
+        "name": "REGK_INV",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Regulation K investment field."
+      },
+      {
+        "name": "DT_END",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record stopped being effective; 12/31/9999 while current, as YYYYMMDD."
+      },
+      {
+        "name": "DT_RELN_EST",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date the relationship was established, as YYYYMMDD."
+      },
+      {
+        "name": "DT_START",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date this version of the record took effect, as YYYYMMDD."
+      }
+    ]
+  },
+  "transformations": {
+    "description": "NIC transformation file as delivered, every field as text, per snapshot.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row came from."
+      },
+      {
+        "name": "nic_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "For attribute rows, the file it came from: active, closed or branch. Null for relationships and transformations."
+      },
+      {
+        "name": "source_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the bulk file as saved in data/raw/<date>/."
+      },
+      {
+        "name": "source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the saved file, to tie the row to an exact file."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Fields beyond the header's columns, joined with '|'; null when the row had none."
+      },
+      {
+        "name": "ID_RSSD_PREDECESSOR",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID of the predecessor entity."
+      },
+      {
+        "name": "ID_RSSD_SUCCESSOR",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. RSSD ID of the successor entity."
+      },
+      {
+        "name": "D_DT_TRANS",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date of the transformation, as a timestamp."
+      },
+      {
+        "name": "TRNSFM_CD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Transformation code: merger, failure, charter change and so on (decoded in silver)."
+      },
+      {
+        "name": "ACCT_METHOD",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Accounting method, a code (decoded in silver)."
+      },
+      {
+        "name": "DT_TRANS",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Date of the transformation, as YYYYMMDD."
+      }
+    ]
+  }
+}
