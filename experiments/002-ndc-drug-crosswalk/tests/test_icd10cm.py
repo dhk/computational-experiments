@@ -218,6 +218,19 @@ def test_build_refuses_gold_on_a_coverage_drop_unless_a_reason_is_given(tmp_path
     assert pipeline.summary(report)["coverage_drop_allowed"]["reason"] == "test: sample is small"
 
 
+def test_guard_stops_when_an_ontology_loses_every_icd10cm_xref(tmp_path, monkeypatch):
+    from datetime import date
+    root = tmp_path / "data"
+    sample.write_sample(root / "raw")
+    bare = "\n".join(l for l in sample.mondo().splitlines() if not l.startswith("xref: ICD10CM:"))
+    (root / "raw" / S2 / "mondo.obo").write_text(bare.replace("2026-11-15", "2026-11-29") + "\n")
+    from ndcx import acquire
+    acquire.register_local(root / "raw" / S2, date.fromisoformat(S2))
+    monkeypatch.delenv(pipeline.ALLOW_COVERAGE_DROP_ENV, raising=False)
+    pipeline.build_snapshot(root, date.fromisoformat(S1))
+    with pytest.raises(pipeline.CoverageDropError, match="mondo terms with an ICD-10-CM xref: 5 -> 0"):
+        pipeline.build_snapshot(root, date.fromisoformat(S2))
+
 def test_weekly_never_publishes_a_build_whose_drop_was_allowed():
     summary = {"bronze": {}, "coverage_drop_allowed": {"reason": "DOID split a branch", "problems": ["x: 10 -> 5"]}}
     assert weekly.compare(None, summary) == ["ICD-10-CM mapping coverage drop allowed (DOID split a branch): x: 10 -> 5"]

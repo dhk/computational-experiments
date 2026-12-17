@@ -1026,9 +1026,10 @@ class Silver:
                 "both_agree": r[4], "both_nested": r[5], "both_disagree": r[6]}
         # From the latest disease_xref partition, not this snapshot's ontology report: a snapshot that
         # doesn't refresh an ontology has no ontology report, and the guard needs the figure every time.
-        cov["terms_with_icd10cm"] = {src: n for src, n in con.sql(f"""
+        # Zero for an ontology with none, so the guard sees a total loss rather than a missing figure.
+        cov["terms_with_icd10cm"] = {src: 0 for src in ONTOLOGIES} | dict(con.sql(f"""
             select source, count(distinct term_id) from {xref}
-            where xref_system = 'ICD10CM' and not is_obsolete group by source order by source""").fetchall()}
+            where xref_system = 'ICD10CM' and not is_obsolete group by source order by source""").fetchall())
         return cov
 
     # -- CMS -------------------------------------------------------------------
