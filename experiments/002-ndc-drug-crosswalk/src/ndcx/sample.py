@@ -396,7 +396,8 @@ def mondo() -> str:
     eq = '{source="MONDO:equivalentTo"}'
     return ("format-version: 1.2\ndata-version: releases/2026-11-15/mondo.owl\nontology: mondo\n\n"
             f"[Term]\nid: MONDO:0000001\nname: hypertensive disorder\nxref: ICD10CM:I10 {eq}\n"
-            f"xref: MESH:D900001 {eq}\n\n"
+            f"xref: MESH:D900001 {eq}\n"
+            'xref: ICD10CM:I63.9 {source="MONDO:obsoleteEquivalent"}\n\n'  # never mapped
             f"[Term]\nid: MONDO:0000002\nname: diabetes mellitus\nxref: ICD10CM:E08-E13 "
             '{source="MONDO:relatedTo"}\n'
             f"xref: ICD10CM:E11.9 {eq}\nxref: MESH:D900004 {eq}\n\n"
@@ -467,7 +468,7 @@ def icd10cm_tabular(snap: date) -> dict[str, str]:
                            "classified (R00-R99)",
                      [("R50-R69", "General symptoms and signs (R50-R69)", [("R52", "Pain, unspecified")])])
            + "</ICD10CM.tabular>\n")
-    return {f"Table and Index/icd10cm-tabular-{year}.xml": xml}
+    return {f"icd10cm-table-and-index-{year}/icd10cm-tabular_-{year}.xml": xml}  # CDC's own odd name
 
 
 def _zip(path: Path, members: dict[str, str]) -> None:

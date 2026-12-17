@@ -42,7 +42,8 @@ not used.
 ## How it maps
 
 1. A MED-RT condition's MeSH concept, its descriptor and its supplementary record ID are looked
-   up in each ontology's MeSH xrefs. Obsolete terms, and xrefs Mondo marks obsolete, are skipped.
+   up in each ontology's MeSH xrefs. Obsolete terms, and MeSH or ICD-10-CM xrefs Mondo marks
+   obsolete (`MONDO:obsoleteEquivalent`), are skipped.
 2. The term's own ICD-10-CM xrefs give rows with `match_type` exact, broader, narrower or range.
    A range is kept only when it is a block or chapter in `icd10cm_code`.
 3. A term with no ICD-10-CM xref of its own borrows the codes of its nearest `is_a` ancestor that
@@ -60,7 +61,8 @@ so a new release of any one of them refreshes the bridge and its history.
 The build report's `silver.icd10cm_map` counts coverage. Before gold, the build compares it with
 the last build (same snapshot, else the newest earlier one) and stops with `CoverageDropError`
 when conditions with their own codes, or either ontology's terms with an ICD-10-CM xref, fall by
-more than 10%, or when the mapping was built with no rows. A person who expects the drop builds
+more than 10%, or when the mapping was built with no rows. The ontology figures come from the
+latest `disease_xref` partition, so a snapshot without a new DOID or Mondo file still has them. A person who expects the drop builds
 again with `--allow-coverage-drop '<reason>'` (or `NDCX_ALLOW_COVERAGE_DROP`); the report keeps
 the reason, and the weekly refresh then stops for a look instead of publishing.
 

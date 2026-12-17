@@ -50,6 +50,17 @@ def test_tabular_chapter_gives_one_row_per_category_with_its_section():
         ("4", "E08-E13", "E11", "Type 2 diabetes mellitus")]
 
 
+
+def test_zip_member_patterns_take_cdcs_own_file_names():
+    import re
+    from ndcx.sources import BY_TABLE
+    order, tabular = BY_TABLE["icd10cm_order"].member, BY_TABLE["icd10cm_tabular"].member
+    for name in ("icd10cm-code-descriptions-2027/icd10cm-order-2027.txt", "Code Descriptions/icd10cm_order_2026.txt"):
+        assert re.fullmatch(order, name)
+    for name in ("icd10cm-table-and-index-2027/icd10cm-tabular_-2027.xml", "Table and Index/icd10cm_tabular_2026.xml"):
+        assert re.fullmatch(tabular, name)
+    assert not re.fullmatch(tabular, "icd10cm-table-and-index-2027/icd10cm-index-2027.xml")
+
 # -- silver ------------------------------------------------------------------------------------------
 
 def test_disease_xref_normalises_codes_and_reads_mondo_equivalence(q):
@@ -118,6 +129,25 @@ def test_build_report_counts_coverage(built):
     assert cov["sources"]["doid"]["conditions_ancestor_only"] == 1
     assert cov["sources"]["doid"]["codes_not_in_icd10cm"] == 1
     assert cov["terms_with_icd10cm"] == {"doid": 5, "mondo": 5}
+
+
+def test_icd10cm_xrefs_marked_obsolete_are_never_mapped(q):
+    assert q(f"select xref_qualifier from '$root/silver/disease_xref/{S1}/data.parquet' "
+             "where term_id = 'MONDO:0000001' and xref_code = 'I63.9'") == [('source="MONDO:obsoleteEquivalent"',)]
+    for snap in (S1, S2):
+        assert q(f"select count(*) from '$root/silver/condition_icd10cm/{snap}/data.parquet' "
+                 "where source = 'mondo' and source_term_id = 'MONDO:0000001' and icd10cm_code = 'I63.9'") == [(0,)]
+
+
+def test_coverage_keeps_ontology_figures_when_a_snapshot_does_not_refresh_an_ontology(tmp_path):
+    from datetime import date
+    root = tmp_path / "data"
+    sample.write_sample(root / "raw")
+    (root / "raw" / S2 / "doid.obo").unlink()  # neither ontology arrives with the second snapshot
+    pipeline.build_snapshot(root, date.fromisoformat(S1))
+    report = pipeline.build_snapshot(root, date.fromisoformat(S2))["silver"]
+    assert "ontology" not in report or not report["ontology"]
+    assert report["icd10cm_map"]["terms_with_icd10cm"] == {"doid": 5, "mondo": 5}
 
 
 # -- gold --------------------------------------------------------------------------------------------

@@ -912,6 +912,7 @@ class Silver:
             select x.source, x.term_id, x.xref_code as code, x.xref_qualifier, x.is_equivalent
             from {xref} x
             where x.xref_system = 'ICD10CM' and not x.is_obsolete
+              and coalesce(x.xref_qualifier, '') not ilike '%obsolete%'
               and x.xref_code in (select icd10cm_code from {icd})""")
         con.sql(f"""
             create or replace temp table map_walk as
@@ -984,9 +985,9 @@ class Silver:
         if any(self.present.get(t) for t in (*ONTOLOGIES.values(), "icd10cm_order", "icd10cm_tabular")):
             for src, table in ONTOLOGIES.items():
                 self.reject(table, "value", "xref_code", "'icd10cm_code_unknown'", f"source = '{src}'", "map_unknown")
-        self.report["icd10cm_map"] = self._map_coverage(t)
+        self.report["icd10cm_map"] = self._map_coverage(t, xref)
 
-    def _map_coverage(self, t: pa.Table) -> dict:
+    def _map_coverage(self, t: pa.Table, xref: str) -> dict:
         """Coverage of the condition to ICD-10-CM mapping, the figures the pipeline's guard compares."""
         con = self.con
         own = "match_type <> 'ancestor'"
@@ -1023,8 +1024,11 @@ class Silver:
         cov |= {"conditions_with_any_code": r[0], "conditions_with_own_codes": r[1],
                 "conditions_with_own_codes_equivalent_only": r[2], "conditions_coded_by_both": r[3],
                 "both_agree": r[4], "both_nested": r[5], "both_disagree": r[6]}
-        cov["terms_with_icd10cm"] = {src: v.get("terms_with_icd10cm")
-                                     for src, v in (self.report.get("ontology") or {}).items()}
+        # From the latest disease_xref partition, not this snapshot's ontology report: a snapshot that
+        # doesn't refresh an ontology has no ontology report, and the guard needs the figure every time.
+        cov["terms_with_icd10cm"] = {src: n for src, n in con.sql(f"""
+            select source, count(distinct term_id) from {xref}
+            where xref_system = 'ICD10CM' and not is_obsolete group by source order by source""").fetchall()}
         return cov
 
     # -- CMS -------------------------------------------------------------------

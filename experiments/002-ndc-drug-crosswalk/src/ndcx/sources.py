@@ -217,10 +217,10 @@ SOURCES: tuple[Source, ...] = (
            header=False, line_rows="obo_tags", acquire_url=MONDO_URL),
     Source("icd10cm_order", "icd10cm", ICD10CM_CODES_ZIP, _cols("""
         order_number code header_flag short_description long_description
-        """), member=r"(?i)(.*/)?icd10cm[-_ ]order[-_ ][0-9]{4}\.txt", header=False, line_rows="icd10cm_order"),
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+order[-_ ]+[0-9]{4}\.txt", header=False, line_rows="icd10cm_order"),
     Source("icd10cm_tabular", "icd10cm_tabular", ICD10CM_TABULAR_ZIP, _cols("""
         chapter_number chapter_title section_id section_title category_code category_title
-        """), member=r"(?i)(.*/)?icd10cm[-_ ]tabular[-_ ][0-9]{4}\.xml", xml_record="chapter", xml_rows="icd10cm_chapter"),
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+tabular[-_ ]+[0-9]{4}\.xml", xml_record="chapter", xml_rows="icd10cm_chapter"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
 

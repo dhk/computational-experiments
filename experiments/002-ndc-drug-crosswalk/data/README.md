@@ -41,7 +41,7 @@ The weekly refresh (`docs/weekly-refresh.md`) also downloads NSDE from FDA's fix
 | `mdrp_product` | CMS Medicaid Drug Rebate Program product file | CSV |
 | `sdud` | CMS Medicaid State Drug Utilization Data | CSV; several files (one per year) are allowed |
 | `icd10cm*descriptions*.zip` (any case) | CDC NCHS ICD-10-CM code descriptions zip, as downloaded (for example `icd10cm-CodesDescriptions-2027.zip`) | Read: the `icd10cm-order-<year>.txt` member. The fiscal year comes from the member's name. Public domain; credit NCHS |
-| `icd10cm*table*index*.zip` (any case) | CDC NCHS ICD-10-CM table and index zip, as downloaded | Read: the `icd10cm-tabular-<year>.xml` member, for chapters and blocks. Optional: without it codes have no block |
+| `icd10cm*table*index*.zip` (any case) | CDC NCHS ICD-10-CM table and index zip, as downloaded | Read: the `icd10cm-tabular-<year>.xml` member (CDC's 2027 zip names it `icd10cm-tabular_-2027.xml`), for chapters and blocks. Optional: without it codes have no block |
 
 The ICD-10-CM files come from CDC's NCHS ICD-10-CM page, one release per fiscal year (from 1 October), so they change once a year; place both zips in the first snapshot after a release.
 
