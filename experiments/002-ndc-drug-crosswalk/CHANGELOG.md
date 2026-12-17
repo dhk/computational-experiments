@@ -22,9 +22,15 @@ Not in the public data yet. These notes become the next snapshot's entry.
   next load.
 - **Where to find this changelog:** the Hugging Face card and the `ndc` and `ndc_silver` dataset
   descriptions in BigQuery link here from the next release.
-- **In progress:** ICD-10-CM diagnosis codes for each condition, matched through the Disease Ontology and
-  Mondo. Under review in [pull request 136](https://github.com/dhk/computational-experiments/pull/136);
-  nothing is published until it is merged and a snapshot is loaded.
+- **ICD-10-CM diagnosis codes for each condition** ([pull request 136](https://github.com/dhk/computational-experiments/pull/136)),
+  matched through the Human Disease Ontology (CC0) and Mondo (CC BY 4.0) by MeSH ID. Gold `dim_icd10cm`
+  (CDC NCHS ICD-10-CM codes and titles, with chapters and blocks) and `bridge_condition_icd10cm` (SCD Type 2);
+  silver `disease_xref`, `disease_isa`, `icd10cm_code`, `condition_icd10cm` and its history. Each row names
+  its ontology and how it matched (exact, broader, narrower, range, or from an ancestor term), and where
+  both ontologies code a condition, whether they agree; disagreements keep both rows. In a trial build of
+  snapshot 2026-12-14, 723 of the 1,501 conditions had their own codes and 1,079 had a code once ancestors
+  are counted. Reaches BigQuery and Hugging Face with the first snapshot loaded after the CDC files are in
+  place.
 
 ## Snapshot 2026-12-14
 <!-- release: snapshot=2026-12-14 code=39ab31c -->

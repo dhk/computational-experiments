@@ -35,6 +35,14 @@ nested one such as a qualifier, goes to ``_extra_fields``. For XML rows
 an extractor (``Source.xml_rows``, ``mesh.py``) that makes one row per concept
 or heading mapping from the fields it needs; those rows carry their record's
 position and child count, and no extras: the full records stay in ``raw/``.
+The ICD-10-CM tabular list is read the same way (``icd10cm.py``), one row per
+three-character category under its chapter.
+
+Some text files are neither delimited nor XML: the OBO flat files of the disease
+ontologies and the fixed-width ICD-10-CM order file. For those an extractor
+(``Source.line_rows``, ``ontology.py``) reads the decoded lines and makes rows;
+``_line_number`` is the line the row came from, ``_source_field_count`` the
+number of values the extractor found on it, and there are no extras.
 The parser is the
 standard library's expat, which fetches no external entities and, from expat
 2.4, refuses entity-expansion attacks.
@@ -60,7 +68,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .mesh import EXTRACTORS
+from .icd10cm import EXTRACTORS as ICD10CM_EXTRACTORS
+from .mesh import EXTRACTORS as MESH_EXTRACTORS
+from .ontology import LINE_EXTRACTORS, OPTIONAL_COLUMNS
 from .sources import SOURCES, Source, find_files
 
 BATCH_ROWS = 100_000
@@ -86,6 +96,9 @@ def bronze_schema(source: Source) -> pa.Schema:
         pa.field("_extra_fields", pa.string()),
     ]
     return pa.schema(fields)
+
+
+EXTRACTORS = MESH_EXTRACTORS | ICD10CM_EXTRACTORS
 
 
 def _decoded_lines(fh, stats: dict):
@@ -261,12 +274,39 @@ def parse_xml_member(fh, member: str, source: Source, writer: _Writer, stats: di
     stats.setdefault("unexpected_columns", {})[member] = sorted(unexpected)
 
 
+def parse_line_member(fh, member: str, source: Source, writer: _Writer, stats: dict) -> None:
+    """Rows from a line extractor (OBO tags, a fixed-width file); each row keeps its line number."""
+    cols = writer.cols
+    seen: set[str] = set()
+    rows = 0
+    for line_no, values in LINE_EXTRACTORS[source.line_rows](_decoded_lines(fh, stats)):
+        found = [k for k, v in values.items() if v is not None]
+        seen.update(found)
+        for c in source.columns:
+            cols[c].append(values.get(c))
+        cols["_line_number"].append(line_no)
+        cols["_source_field_count"].append(len(found))
+        cols["_extra_fields"].append(None)
+        rows += 1
+        if rows % BATCH_ROWS == 0:
+            writer.flush()
+            if rows % PROGRESS_ROWS == 0:
+                log.info("bronze %s: %s rows", source.table, f"{stats['rows'] + rows:,}")
+    stats["rows"] += rows
+    optional = OPTIONAL_COLUMNS.get(source.line_rows, ())
+    stats.setdefault("missing_columns", {})[member] = sorted(set(source.columns) - seen - set(optional))
+    stats.setdefault("unexpected_columns", {})[member] = []
+
+
 def parse_member(fh, member: str, source: Source, sha: str | None, snapshot_date: date,
                  writer: _Writer, stats: dict) -> None:
     writer.set_member(snapshot_date=snapshot_date, _source_family=source.family, _source_member=member,
                       _source_sha256=sha)
     if source.xml_record:
         parse_xml_member(fh, member, source, writer, stats)
+        return
+    if source.line_rows:
+        parse_line_member(fh, member, source, writer, stats)
         return
     reader = _reader(_decoded_lines(fh, stats), source)
     if source.header:

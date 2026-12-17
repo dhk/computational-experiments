@@ -31,6 +31,71 @@ PARTITION BY snapshot_date
 CLUSTER BY hcpcs_code
 OPTIONS (description = "CMS Medicare Part B ASP payment limits, HCPCS Level II only; CPT rows withheld.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.condition_icd10cm` (
+  `mesh_id` STRING OPTIONS (description = "MED-RT condition, the MeSH ID MED-RT gives (dim_condition's key)."),
+  `source` STRING OPTIONS (description = "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."),
+  `source_term_id` STRING OPTIONS (description = "Ontology term matched to the condition through its MeSH cross-reference."),
+  `source_term_name` STRING OPTIONS (description = "Name of that ontology term."),
+  `source_version` STRING OPTIONS (description = "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."),
+  `matched_mesh_id` STRING OPTIONS (description = "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."),
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `match_type` STRING OPTIONS (description = "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."),
+  `path_length` INT64 OPTIONS (description = "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."),
+  `via_term_id` STRING OPTIONS (description = "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."),
+  `is_equivalent` BOOL OPTIONS (description = "true where Mondo marks the ICD-10-CM link source='MONDO:equivalentTo', false where it does not; null for DOID, which has no such mark."),
+  `agreement` STRING OPTIONS (description = "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "MED-RT condition (MeSH) to ICD-10-CM through DOID and Mondo, one row per condition, ontology term, code and match type, with how the two ontologies compare.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.condition_icd10cm_history` (
+  `condition_icd10cm_sk` STRING OPTIONS (description = "Surrogate key for this version of the condition to ICD-10-CM row."),
+  `mesh_id` STRING OPTIONS (description = "MED-RT condition, the MeSH ID MED-RT gives (dim_condition's key)."),
+  `source` STRING OPTIONS (description = "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."),
+  `source_term_id` STRING OPTIONS (description = "Ontology term matched to the condition through its MeSH cross-reference."),
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `match_type` STRING OPTIONS (description = "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."),
+  `path_length` INT64 OPTIONS (description = "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."),
+  `via_term_id` STRING OPTIONS (description = "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."),
+  `matched_mesh_id` STRING OPTIONS (description = "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."),
+  `is_equivalent` BOOL OPTIONS (description = "true where Mondo marks the ICD-10-CM link source='MONDO:equivalentTo', false where it does not; null for DOID, which has no such mark."),
+  `agreement` STRING OPTIONS (description = "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."),
+  `source_term_name` STRING OPTIONS (description = "Name of that ontology term."),
+  `source_version` STRING OPTIONS (description = "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."),
+  `attr_hash` STRING OPTIONS (description = "Hash of the tracked attributes; a change opens a new version."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `history_source` STRING OPTIONS (description = "How the version was found: observed means seen in a snapshot.")
+)
+OPTIONS (description = "SCD Type 2 history: condition_icd10cm. valid_from/valid_to are observation dates.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.disease_isa` (
+  `source` STRING OPTIONS (description = "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."),
+  `child_id` STRING OPTIONS (description = "Ontology term on the child side of the is_a link."),
+  `parent_id` STRING OPTIONS (description = "Ontology term on the parent side of the is_a link."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "is_a links between DOID and Mondo terms, child to parent, used to find a term's nearest coded ancestor.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.disease_xref` (
+  `source` STRING OPTIONS (description = "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."),
+  `source_version` STRING OPTIONS (description = "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."),
+  `term_id` STRING OPTIONS (description = "Ontology term ID, for example DOID:9352 or MONDO:0005148."),
+  `term_name` STRING OPTIONS (description = "Name of the ontology term."),
+  `is_obsolete` BOOL OPTIONS (description = "true when the ontology marks the term obsolete; obsolete terms are not used for the mapping."),
+  `xref_system` STRING OPTIONS (description = "Vocabulary of the cross-reference: MESH or ICD10CM."),
+  `xref_code` STRING OPTIONS (description = "Cross-referenced code: a MeSH descriptor (D...) or supplementary record (C...), or an ICD-10-CM code written dotted (E11.9) or a block as a range (E08-E13)."),
+  `xref_qualifier` STRING OPTIONS (description = "The ontology's qualifier block on the cross-reference, as delivered; Mondo records there whether the link is an equivalence."),
+  `is_equivalent` BOOL OPTIONS (description = "true where Mondo marks the ICD-10-CM link source='MONDO:equivalentTo', false where it does not; null for DOID, which has no such mark."),
+  `line_number` INT64 OPTIONS (description = "Line of the cross-reference in the ontology's OBO file (bronze _line_number)."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "MeSH and ICD-10-CM cross-references of Human Disease Ontology (DOID, CC0) and Mondo Disease Ontology (CC BY 4.0) terms, with Mondo's equivalence mark; one row per term and code.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.hcpcs_history` (
   `hcpcs_sk` STRING OPTIONS (description = "Surrogate key of the HCPCS code version (dim_hcpcs)."),
   `hcpcs_code` STRING OPTIONS (description = "HCPCS Level II code. CPT codes are withheld under the AMA licence and never appear."),
@@ -45,6 +110,48 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.hcpcs_history` 
 )
 CLUSTER BY hcpcs_code
 OPTIONS (description = "SCD Type 2 history: hcpcs. valid_from/valid_to are observation dates.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.icd10cm_code` (
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `code_compact` STRING OPTIONS (description = "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."),
+  `description` STRING OPTIONS (description = "Full title of the code, block or chapter (NCHS's long description)."),
+  `short_description` STRING OPTIONS (description = "NCHS's short title of the code; null for blocks and chapters."),
+  `level` STRING OPTIONS (description = "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."),
+  `is_billable` BOOL OPTIONS (description = "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."),
+  `parent_code` STRING OPTIONS (description = "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."),
+  `chapter_code` STRING OPTIONS (description = "Code range of the chapter, for example E00-E89."),
+  `chapter_title` STRING OPTIONS (description = "Title of the chapter, without its code range."),
+  `block_code` STRING OPTIONS (description = "Code range of the block (NCHS section), for example E08-E13."),
+  `block_title` STRING OPTIONS (description = "Title of the block."),
+  `category_code` STRING OPTIONS (description = "Three-character category the code is in; null for blocks and chapters."),
+  `fiscal_year` INT64 OPTIONS (description = "U.S. federal fiscal year of the ICD-10-CM release read (October 1 of the year before to September 30)."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "CDC NCHS ICD-10-CM chapters, blocks, categories, subcategories and codes with titles and billable flag, from the order file and tabular list of one fiscal year's release.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.icd10cm_code_history` (
+  `icd10cm_code_sk` STRING OPTIONS (description = "Surrogate key for this version of the ICD-10-CM code."),
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `description` STRING OPTIONS (description = "Full title of the code, block or chapter (NCHS's long description)."),
+  `short_description` STRING OPTIONS (description = "NCHS's short title of the code; null for blocks and chapters."),
+  `level` STRING OPTIONS (description = "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."),
+  `is_billable` BOOL OPTIONS (description = "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."),
+  `parent_code` STRING OPTIONS (description = "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."),
+  `chapter_code` STRING OPTIONS (description = "Code range of the chapter, for example E00-E89."),
+  `block_code` STRING OPTIONS (description = "Code range of the block (NCHS section), for example E08-E13."),
+  `code_compact` STRING OPTIONS (description = "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."),
+  `chapter_title` STRING OPTIONS (description = "Title of the chapter, without its code range."),
+  `block_title` STRING OPTIONS (description = "Title of the block."),
+  `category_code` STRING OPTIONS (description = "Three-character category the code is in; null for blocks and chapters."),
+  `fiscal_year` INT64 OPTIONS (description = "U.S. federal fiscal year of the ICD-10-CM release read (October 1 of the year before to September 30)."),
+  `attr_hash` STRING OPTIONS (description = "Hash of the tracked attributes; a change opens a new version."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `history_source` STRING OPTIONS (description = "How the version was found: observed means seen in a snapshot.")
+)
+OPTIONS (description = "SCD Type 2 history: icd10cm_code. valid_from/valid_to are observation dates.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_silver.labeler` (
   `labeler_code` STRING OPTIONS (description = "Labeler segment of the NDC, zero-padded to five digits."),

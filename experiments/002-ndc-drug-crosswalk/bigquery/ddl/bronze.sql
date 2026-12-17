@@ -136,6 +136,24 @@ PARTITION BY snapshot_date
 CLUSTER BY labeler_code
 OPTIONS (description = "As delivered, every field as text: cms_sdud, per snapshot.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.doid_term` (
+  `ontology_version` STRING OPTIONS (description = "As delivered, text. Release of the ontology file, from its header's data-version line."),
+  `term_id` STRING OPTIONS (description = "As delivered, text. ID of the [Term] stanza the tag line is in, for example DOID:9352 or MONDO:0005148."),
+  `tag` STRING OPTIONS (description = "As delivered, text. OBO tag of the line: id, name, xref, is_a, is_obsolete, synonym and so on."),
+  `value` STRING OPTIONS (description = "As delivered, text. Value of the tag line, without its qualifier block or trailing ! comment."),
+  `qualifiers` STRING OPTIONS (description = "As delivered, text. The tag line's {...} qualifier block without its braces, for example Mondo's source='MONDO:equivalentTo'; null when none."),
+  `comment` STRING OPTIONS (description = "As delivered, text. The tag line's trailing ! comment, for example the parent's name on an is_a line; null when none."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
+  `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
+  `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),
+  `_source_sha256` STRING OPTIONS (description = "SHA-256 of the source file as downloaded, to tie the row to an exact file."),
+  `_line_number` INT64 OPTIONS (description = "Line of the tag in the OBO file, counting from 1."),
+  `_source_field_count` INT64 OPTIONS (description = "Number of parts found on the line: ontology version, term, tag, value, qualifiers, comment."),
+  `_extra_fields` STRING OPTIONS (description = "Always null: every part of a tag line has a column.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "As delivered, every field as text: doid_term, per snapshot.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.fda_ndc_excluded_package` (
   `productid` STRING OPTIONS (description = "As delivered, text. FDA's internal product identifier, joining packages to products (PRODUCTID)."),
   `productndc` STRING OPTIONS (description = "As delivered, text. Product NDC as FDA delivers it, labeler and product segments with a hyphen (PRODUCTNDC)."),
@@ -265,6 +283,41 @@ PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "As delivered, every field as text: fda_nsde, per snapshot.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.icd10cm_order` (
+  `order_number` STRING OPTIONS (description = "As delivered, text. Order number of the code in the file, positions 1-5."),
+  `code` STRING OPTIONS (description = "As delivered, text. ICD-10-CM code without its dot, positions 7-13."),
+  `header_flag` STRING OPTIONS (description = "As delivered, text. 1 for a billable code, 0 for a header that has codes below it (position 15)."),
+  `short_description` STRING OPTIONS (description = "As delivered, text. Short title of the code, positions 17-76."),
+  `long_description` STRING OPTIONS (description = "As delivered, text. Full title of the code, from position 78."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
+  `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
+  `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),
+  `_source_sha256` STRING OPTIONS (description = "SHA-256 of the source file as downloaded, to tie the row to an exact file."),
+  `_line_number` INT64 OPTIONS (description = "Line number of the row in the source file, counting from 1 and including header lines."),
+  `_source_field_count` INT64 OPTIONS (description = "Number of the five fixed-width fields the line had a value in."),
+  `_extra_fields` STRING OPTIONS (description = "Always null: the fixed-width layout has no extra fields.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "As delivered, every field as text: icd10cm_order, per snapshot.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.icd10cm_tabular` (
+  `chapter_number` STRING OPTIONS (description = "As delivered, text. Chapter number in the tabular list (chapter/name)."),
+  `chapter_title` STRING OPTIONS (description = "As delivered, text. Chapter title with its code range, as the tabular list gives it (chapter/desc)."),
+  `section_id` STRING OPTIONS (description = "As delivered, text. Block (section) the category is in, as a code range such as E08-E13 (section/@id)."),
+  `section_title` STRING OPTIONS (description = "As delivered, text. Title of that block (section/desc)."),
+  `category_code` STRING OPTIONS (description = "As delivered, text. Three-character category code (diag/name directly under a section)."),
+  `category_title` STRING OPTIONS (description = "As delivered, text. Title of the category (diag/desc)."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
+  `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
+  `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),
+  `_source_sha256` STRING OPTIONS (description = "SHA-256 of the source file as downloaded, to tie the row to an exact file."),
+  `_line_number` INT64 OPTIONS (description = "Position of the chapter element in the XML file, counting from 1; one row per category."),
+  `_source_field_count` INT64 OPTIONS (description = "Number of child elements the chapter element had."),
+  `_extra_fields` STRING OPTIONS (description = "Always null: the extractor reads named fields only; the full list stays in the raw file.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "As delivered, every field as text: icd10cm_tabular, per snapshot.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.medrt_association` (
   `namespace` STRING OPTIONS (description = "As delivered, text. Namespace of the association type, MEDRT for MED-RT's own (association/namespace)."),
   `name` STRING OPTIONS (description = "As delivered, text. Association type, for example may_treat, may_prevent, CI_with or has_MoA (association/name)."),
@@ -337,6 +390,24 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.mesh_scr_headin
 )
 PARTITION BY snapshot_date
 OPTIONS (description = "As delivered, every field as text: mesh_scr_heading, per snapshot.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.mondo_term` (
+  `ontology_version` STRING OPTIONS (description = "As delivered, text. Release of the ontology file, from its header's data-version line."),
+  `term_id` STRING OPTIONS (description = "As delivered, text. ID of the [Term] stanza the tag line is in, for example DOID:9352 or MONDO:0005148."),
+  `tag` STRING OPTIONS (description = "As delivered, text. OBO tag of the line: id, name, xref, is_a, is_obsolete, synonym and so on."),
+  `value` STRING OPTIONS (description = "As delivered, text. Value of the tag line, without its qualifier block or trailing ! comment."),
+  `qualifiers` STRING OPTIONS (description = "As delivered, text. The tag line's {...} qualifier block without its braces, for example Mondo's source='MONDO:equivalentTo'; null when none."),
+  `comment` STRING OPTIONS (description = "As delivered, text. The tag line's trailing ! comment, for example the parent's name on an is_a line; null when none."),
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot these files were acquired for."),
+  `_source_family` STRING OPTIONS (description = "Source family the file belongs to (for example fda_ndc or cms_asp)."),
+  `_source_member` STRING OPTIONS (description = "File name of the source member the row came from, inside its archive where there is one."),
+  `_source_sha256` STRING OPTIONS (description = "SHA-256 of the source file as downloaded, to tie the row to an exact file."),
+  `_line_number` INT64 OPTIONS (description = "Line of the tag in the OBO file, counting from 1."),
+  `_source_field_count` INT64 OPTIONS (description = "Number of parts found on the line: ontology version, term, tag, value, qualifiers, comment."),
+  `_extra_fields` STRING OPTIONS (description = "Always null: every part of a tag line has a column.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "As delivered, every field as text: mondo_term, per snapshot.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc_bronze.rxnorm_rxnconso` (
   `rxcui` STRING OPTIONS (description = "As delivered, text. RxNorm concept unique identifier (RXCUI)."),

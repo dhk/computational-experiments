@@ -206,6 +206,10 @@ def compare(previous: dict | None, current: dict) -> list[str]:
         m = gold.get(table)
         if isinstance(n, int) and n > 0 and (not m or m < n * (1 - GOLD_DROP)):
             problems.append(f"gold {table}: {n:,} rows before, {m or 0:,} now")
+    allowed = current.get("coverage_drop_allowed")
+    if allowed:  # a person allowed it for one build; an unattended run still stops for a look
+        problems.append(f"ICD-10-CM mapping coverage drop allowed ({allowed['reason']}): "
+                        + "; ".join(allowed["problems"]))
     return problems
 
 

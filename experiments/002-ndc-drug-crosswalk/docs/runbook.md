@@ -83,7 +83,7 @@ large file: only the latest year is fetched, which is what we want.
 
 ## Phase 2: the hand-placed sources
 
-ASP and NSDE have no stable download address (see `data/README.md`). Check whether they are in
+ASP, NSDE and ICD-10-CM have no stable download address (see `data/README.md`). Check whether they are in
 `raw/$SNAP/`:
 
 | Name starts with | Source |
@@ -91,6 +91,7 @@ ASP and NSDE have no stable download address (see `data/README.md`). Check wheth
 | `nsde` | FDA Comprehensive NDC SPL Data Elements (CSV) |
 | `asp_payment_limit` | CMS ASP payment limit file, saved as CSV, quarter in the name (`asp_payment_limit_2026q4.csv`) |
 | `asp_ndc_hcpcs` | CMS ASP NDC–HCPCS crosswalk, saved as CSV, quarter in the name |
+| `icd10cm*descriptions*.zip`, `icd10cm*table*index*.zip` | CDC NCHS ICD-10-CM zips, as downloaded; needed only in the first snapshot after each 1 October release |
 
 Each CMS zip holds more than one CSV. The 2026-12-05 and 12-08 snapshots used the "section 508"
 versions: the Medicare Part B Payment Limit File for `asp_payment_limit_<quarter>.csv` and the

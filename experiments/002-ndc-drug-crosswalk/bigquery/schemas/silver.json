@@ -123,6 +123,302 @@
       }
     ]
   },
+  "condition_icd10cm": {
+    "description": "MED-RT condition (MeSH) to ICD-10-CM through DOID and Mondo, one row per condition, ontology term, code and match type, with how the two ontologies compare.",
+    "fields": [
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT condition, the MeSH ID MED-RT gives (dim_condition's key)."
+      },
+      {
+        "name": "source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."
+      },
+      {
+        "name": "source_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term matched to the condition through its MeSH cross-reference."
+      },
+      {
+        "name": "source_term_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of that ontology term."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."
+      },
+      {
+        "name": "matched_mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."
+      },
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "match_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."
+      },
+      {
+        "name": "path_length",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."
+      },
+      {
+        "name": "via_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."
+      },
+      {
+        "name": "is_equivalent",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true where Mondo marks the ICD-10-CM link source=\"MONDO:equivalentTo\", false where it does not; null for DOID, which has no such mark."
+      },
+      {
+        "name": "agreement",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
+  "condition_icd10cm_history": {
+    "description": "SCD Type 2 history: condition_icd10cm. valid_from/valid_to are observation dates.",
+    "fields": [
+      {
+        "name": "condition_icd10cm_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key for this version of the condition to ICD-10-CM row."
+      },
+      {
+        "name": "mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MED-RT condition, the MeSH ID MED-RT gives (dim_condition's key)."
+      },
+      {
+        "name": "source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."
+      },
+      {
+        "name": "source_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term matched to the condition through its MeSH cross-reference."
+      },
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "match_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."
+      },
+      {
+        "name": "path_length",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."
+      },
+      {
+        "name": "via_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."
+      },
+      {
+        "name": "matched_mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."
+      },
+      {
+        "name": "is_equivalent",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true where Mondo marks the ICD-10-CM link source=\"MONDO:equivalentTo\", false where it does not; null for DOID, which has no such mark."
+      },
+      {
+        "name": "agreement",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."
+      },
+      {
+        "name": "source_term_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of that ontology term."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."
+      },
+      {
+        "name": "attr_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the tracked attributes; a change opens a new version."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "disease_isa": {
+    "description": "is_a links between DOID and Mondo terms, child to parent, used to find a term's nearest coded ancestor.",
+    "fields": [
+      {
+        "name": "source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."
+      },
+      {
+        "name": "child_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term on the child side of the is_a link."
+      },
+      {
+        "name": "parent_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term on the parent side of the is_a link."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
+  "disease_xref": {
+    "description": "MeSH and ICD-10-CM cross-references of Human Disease Ontology (DOID, CC0) and Mondo Disease Ontology (CC BY 4.0) terms, with Mondo's equivalence mark; one row per term and code.",
+    "fields": [
+      {
+        "name": "source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."
+      },
+      {
+        "name": "term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term ID, for example DOID:9352 or MONDO:0005148."
+      },
+      {
+        "name": "term_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of the ontology term."
+      },
+      {
+        "name": "is_obsolete",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the ontology marks the term obsolete; obsolete terms are not used for the mapping."
+      },
+      {
+        "name": "xref_system",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Vocabulary of the cross-reference: MESH or ICD10CM."
+      },
+      {
+        "name": "xref_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Cross-referenced code: a MeSH descriptor (D...) or supplementary record (C...), or an ICD-10-CM code written dotted (E11.9) or a block as a range (E08-E13)."
+      },
+      {
+        "name": "xref_qualifier",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The ontology's qualifier block on the cross-reference, as delivered; Mondo records there whether the link is an equivalence."
+      },
+      {
+        "name": "is_equivalent",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true where Mondo marks the ICD-10-CM link source=\"MONDO:equivalentTo\", false where it does not; null for DOID, which has no such mark."
+      },
+      {
+        "name": "line_number",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line of the cross-reference in the ontology's OBO file (bronze _line_number)."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
   "hcpcs_history": {
     "description": "SCD Type 2 history: hcpcs. valid_from/valid_to are observation dates.",
     "fields": [
@@ -155,6 +451,214 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "Quarter the ASP file applies to, YYYYQn, from the file name or else the snapshot."
+      },
+      {
+        "name": "attr_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the tracked attributes; a change opens a new version."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "icd10cm_code": {
+    "description": "CDC NCHS ICD-10-CM chapters, blocks, categories, subcategories and codes with titles and billable flag, from the order file and tabular list of one fiscal year's release.",
+    "fields": [
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "code_compact",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."
+      },
+      {
+        "name": "description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Full title of the code, block or chapter (NCHS's long description)."
+      },
+      {
+        "name": "short_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NCHS's short title of the code; null for blocks and chapters."
+      },
+      {
+        "name": "level",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."
+      },
+      {
+        "name": "is_billable",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."
+      },
+      {
+        "name": "parent_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."
+      },
+      {
+        "name": "chapter_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the chapter, for example E00-E89."
+      },
+      {
+        "name": "chapter_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the chapter, without its code range."
+      },
+      {
+        "name": "block_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the block (NCHS section), for example E08-E13."
+      },
+      {
+        "name": "block_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the block."
+      },
+      {
+        "name": "category_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Three-character category the code is in; null for blocks and chapters."
+      },
+      {
+        "name": "fiscal_year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "U.S. federal fiscal year of the ICD-10-CM release read (October 1 of the year before to September 30)."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      }
+    ]
+  },
+  "icd10cm_code_history": {
+    "description": "SCD Type 2 history: icd10cm_code. valid_from/valid_to are observation dates.",
+    "fields": [
+      {
+        "name": "icd10cm_code_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key for this version of the ICD-10-CM code."
+      },
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Full title of the code, block or chapter (NCHS's long description)."
+      },
+      {
+        "name": "short_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NCHS's short title of the code; null for blocks and chapters."
+      },
+      {
+        "name": "level",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."
+      },
+      {
+        "name": "is_billable",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."
+      },
+      {
+        "name": "parent_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."
+      },
+      {
+        "name": "chapter_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the chapter, for example E00-E89."
+      },
+      {
+        "name": "block_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the block (NCHS section), for example E08-E13."
+      },
+      {
+        "name": "code_compact",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."
+      },
+      {
+        "name": "chapter_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the chapter, without its code range."
+      },
+      {
+        "name": "block_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the block."
+      },
+      {
+        "name": "category_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Three-character category the code is in; null for blocks and chapters."
+      },
+      {
+        "name": "fiscal_year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "U.S. federal fiscal year of the ICD-10-CM release read (October 1 of the year before to September 30)."
       },
       {
         "name": "attr_hash",

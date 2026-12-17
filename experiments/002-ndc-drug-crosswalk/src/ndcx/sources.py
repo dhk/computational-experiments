@@ -78,7 +78,8 @@ class Source:
     multi: bool = False             # several matching files append to one partition
     acquire_url: str | None = None  # stable download URL, if there is one
     xml_record: str | None = None   # XML source: the element that is one record (its children are columns)
-    xml_rows: str | None = None     # XML source whose rows a named extractor in mesh.py makes from each record
+    xml_rows: str | None = None     # XML source whose rows a named extractor (mesh.py, icd10cm.py) makes from each record
+    line_rows: str | None = None    # line-oriented source read by a named extractor in ontology.py (OBO, fixed width)
     allow_empty: bool = False       # True: a file with a header and no rows still counts as loaded (none today)
 
     def canonical(self, delivered: str) -> str | None:
@@ -128,6 +129,16 @@ MESH_YEAR = 2026
 MESH_DESC_ZIP = "desc[0-9][0-9][0-9][0-9].zip"
 MESH_SUPP_ZIP = "supp[0-9][0-9][0-9][0-9].zip"
 _MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
+# Disease Ontology (CC0) and Mondo (CC BY 4.0) publish OBO releases at OBO Foundry PURLs that redirect to
+# the current release; the release tag is the file's own data-version line. Unchecked from the machine
+# this was written on (the proxy refused the PURL host); the first acquire checks them.
+DOID_URL = "https://purl.obolibrary.org/obo/doid.obo"
+MONDO_URL = "https://purl.obolibrary.org/obo/mondo.obo"
+# CDC NCHS posts ICD-10-CM per fiscal year as zips whose names have changed over the years and hold
+# spaces ("icd10cm-Code Descriptions-2027.zip", "icd10cm-Table and Index-2027.zip"), so they are
+# placed by hand and registered, like ASP. The patterns allow either spelling.
+ICD10CM_CODES_ZIP = "icd10cm*descriptions*.zip"
+ICD10CM_TABULAR_ZIP = "icd10cm*table*index*.zip"
 
 SOURCES: tuple[Source, ...] = (
     Source("fda_ndc_product", "fda_ndc", FDA_NDC_ZIP, FDA_PRODUCT, "\t", r"(?i)(.*/)?product\.txt",
@@ -200,6 +211,16 @@ SOURCES: tuple[Source, ...] = (
     Source("mesh_scr_heading", "mesh_supp", MESH_SUPP_ZIP, _cols("""
         supplemental_record_ui descriptor_ui descriptor_name qualifier_ui qualifier_name
         """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord", xml_rows="scr_headings"),
+    Source("doid_term", "doid", "doid*.obo", _cols("ontology_version term_id tag value qualifiers comment"),
+           header=False, line_rows="obo_tags", acquire_url=DOID_URL),
+    Source("mondo_term", "mondo", "mondo*.obo", _cols("ontology_version term_id tag value qualifiers comment"),
+           header=False, line_rows="obo_tags", acquire_url=MONDO_URL),
+    Source("icd10cm_order", "icd10cm", ICD10CM_CODES_ZIP, _cols("""
+        order_number code header_flag short_description long_description
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+order[-_ ]+[0-9]{4}\.txt", header=False, line_rows="icd10cm_order"),
+    Source("icd10cm_tabular", "icd10cm_tabular", ICD10CM_TABULAR_ZIP, _cols("""
+        chapter_number chapter_title section_id section_title category_code category_title
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+tabular[-_ ]+[0-9]{4}\.xml", xml_record="chapter", xml_rows="icd10cm_chapter"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
 

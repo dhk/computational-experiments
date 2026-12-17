@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
 import zipfile
@@ -38,6 +39,17 @@ class MissingSourceError(RuntimeError):
 
 class InvalidSourceError(MissingSourceError):
     """A file in the snapshot matched a source but could not be read (no member, no header, no rows)."""
+
+
+class CoverageDropError(MissingSourceError):
+    """The condition to ICD-10-CM mapping lost more than ``COVERAGE_DROP_LIMIT`` of its coverage."""
+
+
+# The ICD-10-CM mapping's guard: gold is refused when a figure below drops by more than this share
+# since the last build, unless the drop is allowed with a reason (``allow_coverage_drop`` or the
+# environment variable below), which the report keeps.
+COVERAGE_DROP_LIMIT = 0.10
+ALLOW_COVERAGE_DROP_ENV = "NDCX_ALLOW_COVERAGE_DROP"
 
 
 # Written last by a build that made gold, and deleted first by every build: bq-load and bq-check
@@ -103,14 +115,16 @@ def backfill_ledger(data_root: Path, upto: date, out_root: Path | None = None) -
 
 def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
                    workers: int | None = None, expected: dict[str, date] | None = None,
-                   out_root: Path | None = None) -> dict:
+                   out_root: Path | None = None, allow_coverage_drop: str | None = None) -> dict:
     """Build one raw snapshot through bronze and silver, and gold when ``gold``.
 
     Reads ``data_root``'s raw files and writes the layers under ``out_root`` (default: ``data_root``;
     ``rebuild`` passes its staging folder). Stops with ``InvalidSourceError`` when a file in the
     snapshot matched a source but did not load, before silver can carry an older partition forward.
     Gold is refused (``MissingSourceError``) while a family in ``expected`` (default
-    ``sources.EXPECTED_FROM``) has never been loaded up to this snapshot. Only a build that made gold
+    ``sources.EXPECTED_FROM``) has never been loaded up to this snapshot, and (``CoverageDropError``)
+    when the condition to ICD-10-CM mapping lost coverage (``coverage_problems``) and the drop was not
+    allowed with a reason (``allow_coverage_drop`` or ``NDCX_ALLOW_COVERAGE_DROP``). Only a build that made gold
     writes ``gold/_build.json``; every build deletes it first, so a failed build leaves none.
     """
     p = paths(out_root or data_root)
@@ -145,6 +159,16 @@ def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True,
         if missing:
             raise MissingSourceError(f"build {snapshot_date}: gold not built, an expected source is missing:\n  - "
                                      + "\n  - ".join(missing))
+        report["coverage_guard"] = coverage_guard(
+            report["silver"], previous_coverage(data_root, snapshot_date, out_root),
+            allow_coverage_drop or os.environ.get(ALLOW_COVERAGE_DROP_ENV))
+        guard = report["coverage_guard"]
+        if guard["problems"] and not guard["allowed"]:
+            raise CoverageDropError(
+                f"build {snapshot_date}: gold not built, the condition to ICD-10-CM mapping lost coverage "
+                f"since {guard['compared_with']}:\n  - " + "\n  - ".join(guard["problems"])
+                + f"\nIf the drop is expected, build again with {ALLOW_COVERAGE_DROP_ENV}='<reason>' "
+                "(or --allow-coverage-drop '<reason>'); the report keeps the reason.")
         log.info("build %s: gold", snapshot_date)
         backfill_ledger(data_root, snapshot_date, out_root)
         before = _previous_gold(paths(data_root)["reports"], snapshot_date)
@@ -326,6 +350,72 @@ def rebuild_problems(data_root: Path, expected: dict[str, date] | None = None) -
     return problems
 
 
+def _report_candidates(data_root: Path, snapshot_date: date, out_root: Path | None) -> list[Path]:
+    """Reports to compare a build with: this snapshot's last build, then earlier snapshots, newest first.
+
+    A rebuild writes its reports in staging (``out_root``), so the earlier snapshots it just built
+    come before the shared folder's own reports.
+    """
+    dirs = [paths(out_root)["reports"]] if out_root else []
+    dirs.append(paths(data_root)["reports"])
+    same = paths(data_root)["reports"] / f"{snapshot_date.isoformat()}.json"
+    out = [same] if same.exists() else []
+    for d in dirs:
+        if not d.exists():
+            continue
+        earlier = []
+        for f in d.glob("*.json"):
+            try:
+                when = date.fromisoformat(f.stem)
+            except ValueError:
+                continue
+            if when < snapshot_date:
+                earlier.append((when, f))
+        out += [f for _, f in sorted(earlier, reverse=True)]
+    return out
+
+
+def previous_coverage(data_root: Path, snapshot_date: date, out_root: Path | None = None) -> dict | None:
+    """The last built mapping's coverage (silver ``icd10cm_map``) with the snapshot it came from."""
+    for f in _report_candidates(data_root, snapshot_date, out_root):
+        cov = (json.loads(f.read_text()).get("silver") or {}).get("icd10cm_map")
+        if cov and "skipped" not in cov:
+            return {"snapshot_date": f.stem, **cov}
+    return None
+
+
+def _coverage_figures(cov: dict) -> dict[str, int]:
+    figures = {"conditions with their own ICD-10-CM codes": cov.get("conditions_with_own_codes")}
+    for src, n in (cov.get("terms_with_icd10cm") or {}).items():
+        figures[f"{src} terms with an ICD-10-CM xref"] = n
+    return {k: v for k, v in figures.items() if isinstance(v, int)}
+
+
+def coverage_problems(before: dict | None, after: dict | None, limit: float = COVERAGE_DROP_LIMIT) -> list[str]:
+    """What the guard stops on: a mapping that was built but has no rows, or a figure that fell by more than ``limit``."""
+    if not after or "skipped" in after:
+        return []
+    problems = []
+    if after.get("rows") == 0:
+        problems.append("the mapping was built but has no rows")
+    if before:
+        now = _coverage_figures(after)
+        for name, b in _coverage_figures(before).items():
+            a = now.get(name)
+            if b and a is not None and a < b * (1 - limit):
+                problems.append(f"{name}: {b:,} -> {a:,} ({(a - b) / b:+.1%})")
+    return problems
+
+
+def coverage_guard(silver: dict, before: dict | None, allowed: str | None) -> dict:
+    """The guard's record for the report: what it compared with, what it found, and any reason given."""
+    after = silver.get("icd10cm_map")
+    return {"compared_with": (before or {}).get("snapshot_date"),
+            "problems": coverage_problems(before, after),
+            "allowed": (allowed or "").strip() or None,
+            "limit": COVERAGE_DROP_LIMIT}
+
+
 def gold_changes(before: dict | None, after: dict) -> dict:
     """Gold tables whose row count changed since ``before`` (an earlier build's ``gold`` counts)."""
     before = before or {}
@@ -359,7 +449,8 @@ def _previous_gold(reports: Path, snapshot_date: date) -> dict | None:
     return None
 
 
-def rebuild(data_root: Path, expected: dict[str, date] | None = None) -> list[dict]:
+def rebuild(data_root: Path, expected: dict[str, date] | None = None,
+            allow_coverage_drop: str | None = None) -> list[dict]:
     """Rebuild bronze, silver, the ledger and gold from every raw snapshot, oldest first.
 
     Raw is checked first (``rebuild_problems``). The layers are then built in ``<data>/.rebuild-staging``
@@ -376,7 +467,8 @@ def rebuild(data_root: Path, expected: dict[str, date] | None = None) -> list[di
         shutil.rmtree(stage)
     stage.mkdir()
     try:
-        reports = [build_snapshot(root, d, gold=(d == snaps[-1]), expected=expected, out_root=stage)
+        reports = [build_snapshot(root, d, gold=(d == snaps[-1]), expected=expected, out_root=stage,
+                                  allow_coverage_drop=allow_coverage_drop)
                    for d in snaps]
         if build_record_problems(stage, snaps[-1]):
             raise MissingSourceError(f"rebuild: nothing changed, the staged build of {snaps[-1]} did not finish")
@@ -435,4 +527,12 @@ def summary(report: dict) -> dict:
         out["gold_rows"] = report["gold"]
     if "gold_changes" in report:
         out["gold_changes"] = report["gold_changes"]
+    cov = report["silver"].get("icd10cm_map")
+    if cov:
+        out["icd10cm_map"] = cov if "skipped" in cov else {
+            k: cov.get(k) for k in ("conditions", "conditions_with_own_codes", "conditions_with_any_code",
+                                    "conditions_coded_by_both", "terms_with_icd10cm")}
+    guard = report.get("coverage_guard") or {}
+    if guard.get("problems") and guard.get("allowed"):
+        out["coverage_drop_allowed"] = {"reason": guard["allowed"], "problems": guard["problems"]}
     return out

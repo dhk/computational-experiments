@@ -36,14 +36,18 @@ PUBLIC_ROLE = "roles/bigquery.dataViewer"
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from U.S. Food and Drug "
           "Administration, National Library of Medicine, Centers for Medicare & Medicaid Services and U.S. "
-          "Department of Veterans Affairs (MED-RT) public data")
+          "Department of Veterans Affairs (MED-RT) and CDC National Center for Health Statistics (ICD-10-CM) "
+          "public data, the Human Disease Ontology (CC0) and the Mondo Disease Ontology (CC BY 4.0, Monarch "
+          "Initiative)")
 NLM_STATEMENT = ("This product uses publicly available data courtesy of the U.S. National Library of Medicine "
                  "(NLM), National Institutes of Health, Department of Health and Human Services; NLM is not "
                  "responsible for the product and does not endorse or recommend this or any other product.")
 CAVEATS = ("Not endorsed by FDA or CMS. An NDC listing does not denote FDA approval or Medicare or Medicaid "
            "coverage. Medicaid utilisation cells under 11 are suppressed by CMS and stay null. CPT-coded "
            "rows are withheld. MED-RT may_treat and may_prevent links are VA reference links between ingredients "
-           "and conditions, not FDA-approved indications.")
+           "and conditions, not FDA-approved indications. ICD-10-CM is NCHS's U.S. clinical modification of the "
+           "World Health Organization's ICD-10; condition to ICD-10-CM links come from DOID and Mondo "
+           "cross-references, not from MED-RT, CMS or a coding authority, and are not billing guidance.")
 _PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. {NLM_STATEMENT} {CAVEATS} The source "
                 "data are U.S. Government works; the licence covers this derived dataset. "
                 f"What changed in each snapshot: {CHANGELOG_URL}")
@@ -52,11 +56,13 @@ DATASET_DESCRIPTIONS = {
                "includes CPT-coded rows from CMS ASP files, which are not published."),
     "silver": "NDC drug crosswalk typed tables, rejects and SCD Type 2 histories (silver)." + _PUBLIC_NOTE,
     "gold": "NDC drug crosswalk star schema (gold): packages, products, labelers, substances, classes, "
-            "RxNorm, HCPCS, NADAC prices, ASP limits, Medicaid utilisation and MED-RT conditions with MeSH descriptors." + _PUBLIC_NOTE,
+            "RxNorm, HCPCS, NADAC prices, ASP limits, Medicaid utilisation and MED-RT conditions with MeSH descriptors "
+            "and ICD-10-CM codes." + _PUBLIC_NOTE,
 }
 SILVER_PER_SNAPSHOT = (
     "product", "product_substance", "product_pharm_class", "product_route", "package", "labeler", "nsde",
-    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "medrt_indication", "mesh_concept_descriptor", "nadac",
+    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "medrt_indication", "mesh_concept_descriptor",
+    "disease_xref", "disease_isa", "icd10cm_code", "condition_icd10cm", "nadac",
     "asp_payment_limit", "asp_ndc_hcpcs", "mdrp_product", "sdud", "rejects",
 )
 SILVER_CUMULATIVE = tuple(f"{name}_history" for name in HISTORIES)
@@ -78,6 +84,13 @@ DESCRIPTIONS = {
     "mesh_concept_descriptor": ("NLM MeSH: each concept (M...) and the descriptor (D...) it rolls up to, from descriptor "
                                 "records and supplementary records' headings. Courtesy of the U.S. National Library of "
                                 "Medicine; MeSH year in mesh_year."),
+    "disease_xref": ("MeSH and ICD-10-CM cross-references of Human Disease Ontology (DOID, CC0) and Mondo Disease "
+                     "Ontology (CC BY 4.0) terms, with Mondo's equivalence mark; one row per term and code."),
+    "disease_isa": "is_a links between DOID and Mondo terms, child to parent, used to find a term's nearest coded ancestor.",
+    "icd10cm_code": ("CDC NCHS ICD-10-CM chapters, blocks, categories, subcategories and codes with titles and billable "
+                     "flag, from the order file and tabular list of one fiscal year's release."),
+    "condition_icd10cm": ("MED-RT condition (MeSH) to ICD-10-CM through DOID and Mondo, one row per condition, "
+                          "ontology term, code and match type, with how the two ontologies compare."),
     "nadac": "CMS National Average Drug Acquisition Cost rows as delivered in the snapshot, typed.",
     "asp_payment_limit": "CMS Medicare Part B ASP payment limits, HCPCS Level II only; CPT rows withheld.",
     "asp_ndc_hcpcs": "CMS ASP NDC-HCPCS crosswalk, HCPCS Level II only; CPT rows withheld.",
@@ -101,6 +114,12 @@ DESCRIPTIONS = {
                       "descriptor (D...) each rolls up to in the current MeSH."),
     "bridge_condition_descriptor": ("MED-RT condition (MeSH concept) to every MeSH descriptor it rolls up to in the "
                                     "current MeSH; is_primary marks the one used in dim_condition."),
+    "dim_icd10cm": ("ICD-10-CM chapters, blocks, categories, subcategories and codes (CDC NCHS), latest titles, "
+                    "with the first and last fiscal year each was listed. ICD-10-CM is NCHS's clinical modification "
+                    "of WHO's ICD-10."),
+    "bridge_condition_icd10cm": ("MED-RT condition to ICD-10-CM code through the DOID and Mondo cross-references, "
+                                 "SCD Type 2: one row per condition, ontology term, code and match type, both "
+                                 "ontologies kept, with agreement between them. Not billing guidance."),
     "bridge_ingredient_condition": ("RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), "
                                     "SCD Type 2 validity. Reference links, not FDA-approved indications."),
     "bridge_ndc_ingredient": ("Current package to its RxNorm ingredients (IN, PIN, MIN), walked down RxNorm's "
@@ -119,7 +138,7 @@ DESCRIPTIONS = {
 }
 
 # Views in gold that spare a reader the SCD Type 2 filter: view name -> (source table, WHERE).
-_SCD2_GOLD = ("bridge_ingredient_condition", "bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class",
+_SCD2_GOLD = ("bridge_condition_icd10cm", "bridge_ingredient_condition", "bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class",
               "bridge_product_substance",
               "dim_hcpcs", "dim_labeler", "dim_medicaid_rebate", "dim_package", "dim_product", "dim_rxnorm_concept")
 CURRENT_VIEWS = {f"{t}_current": t for t in (*_SCD2_GOLD, "fact_package_snapshot")}
