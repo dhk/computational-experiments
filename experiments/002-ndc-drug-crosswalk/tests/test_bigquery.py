@@ -178,6 +178,9 @@ def test_public_datasets_carry_the_licence_and_credit():
         assert "does not endorse" in d and "suppressed" in d
     assert "Private" in bigquery.DATASET_DESCRIPTIONS["bronze"]
     assert "CC BY" not in bigquery.DATASET_DESCRIPTIONS["bronze"]
+    for layer in ("silver", "gold"):
+        assert "CHANGELOG.md" in bigquery.DATASET_DESCRIPTIONS[layer]
+    assert "CHANGELOG.md" not in bigquery.DATASET_DESCRIPTIONS["bronze"]
     assert all(len(d) <= 16384 for d in bigquery.DATASET_DESCRIPTIONS.values())
 
 

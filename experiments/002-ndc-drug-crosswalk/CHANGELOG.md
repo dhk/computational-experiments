@@ -20,6 +20,8 @@ Not in the public data yet. These notes become the next snapshot's entry.
 - **Source releases recorded:** gold `fact_source_load` gains `source_version`, the release a source file
   carries (for MED-RT, `2026.11.02`). It is in builds made since 16 Dec 2026 and reaches BigQuery with the
   next load.
+- **Where to find this changelog:** the Hugging Face card and the `ndc` and `ndc_silver` dataset
+  descriptions in BigQuery link here from the next release.
 - **In progress:** ICD-10-CM diagnosis codes for each condition, matched through the Disease Ontology and
   Mondo. Under review in [pull request 136](https://github.com/dhk/computational-experiments/pull/136);
   nothing is published until it is merged and a snapshot is loaded.

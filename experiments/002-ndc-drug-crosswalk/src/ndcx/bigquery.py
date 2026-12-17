@@ -21,6 +21,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .columns import describe
+from .release_text import CHANGELOG_URL
 from .gold import GOLD_TABLES
 from .silver import HISTORIES
 from .sources import SOURCES
@@ -44,7 +45,8 @@ CAVEATS = ("Not endorsed by FDA or CMS. An NDC listing does not denote FDA appro
            "rows are withheld. MED-RT may_treat and may_prevent links are VA reference links between ingredients "
            "and conditions, not FDA-approved indications.")
 _PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. {NLM_STATEMENT} {CAVEATS} The source "
-                "data are U.S. Government works; the licence covers this derived dataset.")
+                "data are U.S. Government works; the licence covers this derived dataset. "
+                f"What changed in each snapshot: {CHANGELOG_URL}")
 DATASET_DESCRIPTIONS = {
     "bronze": ("NDC drug crosswalk raw files, every source file and field as delivered (bronze). Private: "
                "includes CPT-coded rows from CMS ASP files, which are not published."),

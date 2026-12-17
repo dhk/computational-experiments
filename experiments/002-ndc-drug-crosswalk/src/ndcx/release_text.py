@@ -30,6 +30,8 @@ SUMMARY = (
     "per package."
 )
 PIPELINE_URL = "https://github.com/dhk/computational-experiments/tree/main/experiments/002-ndc-drug-crosswalk"
+# What changed in each published snapshot, for people who use the data.
+CHANGELOG_URL = PIPELINE_URL.replace("/tree/", "/blob/") + "/CHANGELOG.md"
 
 # Rules an agent must read before writing a query. Plain text; the card shows them too.
 RULES = (
