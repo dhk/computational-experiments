@@ -368,6 +368,108 @@ def mesh_supp() -> dict[str, str]:
     return {f"supp{MESH_SAMPLE_YEAR}.xml": xml}
 
 
+DOID_VERSIONS = {SNAPSHOTS[0]: "2026-11-01", SNAPSHOTS[1]: "2026-11-29"}
+
+
+def doid(snap: date) -> str:
+    """A made-up Human Disease Ontology OBO file: exact, range and ancestor links, an obsolete term, bad codes."""
+    second = snap == SNAPSHOTS[1]
+    pain_code = "xref: ICD10CM:G89.29\n" if second else ""  # the second release codes pain itself
+    return (f"format-version: 1.2\ndata-version: releases/{DOID_VERSIONS[snap]}/doid.obo\n"
+            "ontology: doid\n\n"
+            "[Term]\nid: DOID:9000\nname: made-up cardiovascular disease\nxref: ICD10CM:I00-I99\n\n"
+            "[Term]\nid: DOID:9001\nname: hypertension\ndef: \"A made-up definition! {not a qualifier}\" []\n"
+            "xref: ICD10CM:I10\nxref: MESH:D900001\nis_a: DOID:9000 ! made-up cardiovascular disease\n\n"
+            f"[Term]\nid: DOID:9002\nname: pain\n{pain_code}xref: MESH:D900002\n"
+            "is_a: DOID:9003 ! made-up symptom\n\n"
+            "[Term]\nid: DOID:9003\nname: made-up symptom\nxref: ICD10CM:R52\n\n"
+            "[Term]\nid: DOID:9004\nname: stroke\nxref: ICD10CM:I63.9\nxref: MESH:D900003\n\n"
+            "[Term]\nid: DOID:9005\nname: diabetes mellitus\nxref: ICD10CM:E11\nxref: ICD10CM:E11.9.9\n"
+            "xref: ICD10CM:Z99.99\nxref: MESH:D900004\n\n"
+            "[Term]\nid: DOID:9006\nname: obsolete made-up disease\nis_obsolete: true\n"
+            "xref: ICD10CM:E88.9\nxref: MESH:D900006\n\n"
+            "[Typedef]\nid: has_symptom\nname: has_symptom\nxref: RO:0002452\n")
+
+
+def mondo() -> str:
+    """A made-up Mondo OBO file: equivalence marks in the qualifier blocks, a range and a broad match."""
+    eq = '{source="MONDO:equivalentTo"}'
+    return ("format-version: 1.2\ndata-version: releases/2026-11-15/mondo.owl\nontology: mondo\n\n"
+            f"[Term]\nid: MONDO:0000001\nname: hypertensive disorder\nxref: ICD10CM:I10 {eq}\n"
+            f"xref: MESH:D900001 {eq}\n\n"
+            f"[Term]\nid: MONDO:0000002\nname: diabetes mellitus\nxref: ICD10CM:E08-E13 "
+            '{source="MONDO:relatedTo"}\n'
+            f"xref: ICD10CM:E11.9 {eq}\nxref: MESH:D900004 {eq}\n\n"
+            "[Term]\nid: MONDO:0000003\nname: made-up syndrome\n"
+            'xref: ICD10CM:E88.9 {source="ORCID:0000-0000-0000-0000", source="DOID:9006"}\n'
+            f"xref: MESH:C900002 {eq}\n\n"
+            f"[Term]\nid: MONDO:0000004\nname: stroke disorder\nxref: ICD10CM:I63.9 {eq}\n"
+            'xref: MESH:D900003 {source="MONDO:obsoleteEquivalent"}\n\n'
+            f"[Term]\nid: MONDO:0000005\nname: pain disorder\nxref: ICD10CM:G89 "
+            '{source="MONDO:broadMatch"}\n'
+            f"xref: ICD10CM:G89.29 {eq}\nxref: MESH:D900002 {eq}\nis_a: MONDO:0000006 {{source=\"made-up\"}}\n\n"
+            "[Term]\nid: MONDO:0000006\nname: made-up disease or disorder\n\n")
+
+
+ICD10CM_YEARS = {SNAPSHOTS[0]: 2026, SNAPSHOTS[1]: 2027}
+
+
+def icd10cm_order(snap: date) -> dict[str, str]:
+    """A made-up slice of the NCHS order file, fixed width, with a bad code and a bad flag."""
+    second = snap == SNAPSHOTS[1]
+    codes = [("E11", "0", "Type 2 diabetes mellitus", "Type 2 diabetes mellitus"),
+             ("E119", "1", "Type 2 diabetes mellitus without complications",
+              "Type 2 diabetes mellitus without complications"),
+             ("E1165", "1", "Type 2 diabetes mellitus with hyperglycemia", "Type 2 diabetes mellitus with hyperglycemia"),
+             ("E116", "0", "Type 2 diabetes mellitus w oth complications",
+              "Type 2 diabetes mellitus with other specified complications"),
+             ("E88", "0", "Other and unsp metabolic disorders", "Other and unspecified metabolic disorders"),
+             ("E889", "1", "Metabolic disorder, unspecified", "Metabolic disorder, unspecified"),
+             ("G89", "0", "Pain, not elsewhere classified", "Pain, not elsewhere classified"),
+             ("G892", "0", "Chronic pain, not elsewhere classified", "Chronic pain, not elsewhere classified"),
+             ("G8929", "1", "Other chronic pain", "Other chronic pain"),
+             ("I10", "1", "Essential (primary) hypertension", "Essential (primary) hypertension"),
+             ("I63", "0", "Cerebral infarction", "Cerebral infarction"),
+             ("I639", "1", "Cerebral infarction, unspecified", "Cerebral infarction, unspecified"),
+             ("R52", "1", "Pain, unspecified", "Pain, unspecified"),
+             ("E1!", "1", "Bad code", "Bad code"),  # rejected: icd10cm_code_malformed
+             ("E118", "X", "Bad flag", "Bad flag")]  # rejected: icd10cm_flag_malformed
+    if second:  # the next fiscal year adds a code
+        codes.insert(3, ("E11A", "1", "Type 2 diabetes mellitus without complications in remission",
+                         "Type 2 diabetes mellitus without complications in remission"))
+    lines = [f"{i:05d} {c:<7} {flag} {short:<60} {long_}" for i, (c, flag, short, long_) in enumerate(codes, 1)]
+    year = ICD10CM_YEARS[snap]
+    return {f"Code Descriptions/icd10cm-order-{year}.txt": "\n".join(lines) + "\n"}
+
+
+def icd10cm_tabular(snap: date) -> dict[str, str]:
+    """A made-up slice of the NCHS tabular list: chapters, sections (blocks) and categories."""
+    def chapter(num, desc, sections):
+        body = "".join(f'  <section id="{sid}">\n   <desc>{sdesc}</desc>\n'
+                       + "".join(f"   <diag>\n    <name>{c}</name>\n    <desc>{t}</desc>\n"
+                                 f"    <diag><name>{c}.9</name><desc>{t}, unspecified</desc></diag>\n   </diag>\n"
+                                 for c, t in cats)
+                       + "  </section>\n" for sid, sdesc, cats in sections)
+        return f" <chapter>\n  <name>{num}</name>\n  <desc>{desc}</desc>\n{body} </chapter>\n"
+    year = ICD10CM_YEARS[snap]
+    xml = ('<?xml version="1.0" encoding="utf-8"?>\n<ICD10CM.tabular>\n'
+           f" <version>{year}</version>\n"
+           + chapter("4", "Endocrine, nutritional and metabolic diseases (E00-E89)",
+                     [("E08-E13", "Diabetes mellitus (E08-E13)", [("E11", "Type 2 diabetes mellitus")]),
+                      ("E70-E88", "Metabolic disorders (E70-E88)", [("E88", "Other and unspecified metabolic disorders")])])
+           + chapter("6", "Diseases of the nervous system (G00-G99)",
+                     [("G89-G99", "Other disorders of the nervous system (G89-G99)",
+                       [("G89", "Pain, not elsewhere classified")])])
+           + chapter("9", "Diseases of the circulatory system (I00-I99)",
+                     [("I10-I1A", "Hypertensive diseases (I10-I1A)", [("I10", "Essential (primary) hypertension")]),
+                      ("I60-I69", "Cerebrovascular diseases (I60-I69)", [("I63", "Cerebral infarction")])])
+           + chapter("18", "Symptoms, signs and abnormal clinical and laboratory findings, not elsewhere "
+                           "classified (R00-R99)",
+                     [("R50-R69", "General symptoms and signs (R50-R69)", [("R52", "Pain, unspecified")])])
+           + "</ICD10CM.tabular>\n")
+    return {f"Table and Index/icd10cm-tabular-{year}.xml": xml}
+
+
 def _zip(path: Path, members: dict[str, str]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, text in members.items():
@@ -387,7 +489,12 @@ def write_sample(raw_root: Path) -> list[Path]:
         _zip(d / "Core_MEDRT_XML.zip", medrt(snap))
         _zip(d / f"desc{MESH_SAMPLE_YEAR}.zip", mesh_desc())
         (d / f"nadac_{snap.year}.csv").write_text(nadac(snap), newline="")
+        (d / "doid.obo").write_text(doid(snap))
+        year = ICD10CM_YEARS[snap]
+        _zip(d / f"icd10cm-CodesDescriptions-{year}.zip", icd10cm_order(snap))
         if snap == SNAPSHOTS[0]:
+            (d / "mondo.obo").write_text(mondo())  # the second snapshot reuses this one
+            _zip(d / f"icd10cm-Table-and-Index-{year}.zip", icd10cm_tabular(snap))
             (d / "nsde.csv").write_text(nsde(), newline="")
             (d / "asp_payment_limit_2026q4.csv").write_text(asp_payment_limit(), newline="")
             (d / "asp_ndc_hcpcs_2026q4.csv").write_text(asp_ndc_hcpcs(), newline="")

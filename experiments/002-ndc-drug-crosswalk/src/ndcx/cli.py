@@ -53,7 +53,11 @@ def main(argv=None) -> None:
     b.add_argument("--workers", type=int, help="sources parsed at once in bronze (default: CPU count; 1 = one at a time)")
     b.add_argument("--full-report", action="store_true",
                    help="print the whole JSON report (it is always written to reports/<date>.json)")
-    sub.add_parser("rebuild", help="rebuild every layer from all raw snapshots, oldest first")
+    b.add_argument("--allow-coverage-drop", metavar="REASON",
+                   help="build gold even if the ICD-10-CM mapping lost coverage; the report keeps REASON")
+    rb = sub.add_parser("rebuild", help="rebuild every layer from all raw snapshots, oldest first")
+    rb.add_argument("--allow-coverage-drop", metavar="REASON",
+                    help="build gold even if the ICD-10-CM mapping lost coverage; the report keeps REASON")
     sub.add_parser("sample", help="write the made-up sample snapshots into raw/ (trial folders only)")
 
     dr = sub.add_parser("data-root", help="mark --data as the shared data folder or a trial one "
@@ -181,13 +185,14 @@ def _run(args) -> None:
         print(json.dumps(m, indent=2))
     elif args.cmd == "build":
         try:
-            report = pipeline.build_snapshot(args.data, args.snapshot_date, workers=args.workers)
+            report = pipeline.build_snapshot(args.data, args.snapshot_date, workers=args.workers,
+                                             allow_coverage_drop=args.allow_coverage_drop)
         except pipeline.MissingSourceError as e:
             sys.exit(str(e))
         print(json.dumps(report if args.full_report else pipeline.summary(report), indent=2, default=str))
     elif args.cmd == "rebuild":
         try:
-            reports = pipeline.rebuild(args.data)
+            reports = pipeline.rebuild(args.data, allow_coverage_drop=args.allow_coverage_drop)
         except pipeline.MissingSourceError as e:
             sys.exit(str(e))
         print(json.dumps(reports, indent=2, default=str))

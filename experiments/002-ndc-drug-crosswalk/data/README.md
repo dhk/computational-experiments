@@ -14,7 +14,7 @@ data/
 
 ## Getting a snapshot's files
 
-`uv run ndcx acquire` downloads the six files that have stable addresses into `raw/<today>/` and records each one's URL, retrieval time, HTTP Last-Modified, size and SHA-256 in `manifest.json`:
+`uv run ndcx acquire` downloads the files that have stable addresses into `raw/<today>/` and records each one's URL, retrieval time, HTTP Last-Modified, size and SHA-256 in `manifest.json`:
 
 | File | Source |
 |---|---|
@@ -23,6 +23,8 @@ data/
 | `RxNorm_full_prescribe_*.zip` | NLM RxNorm Current Prescribable Content (no UMLS licence needed) |
 | `Core_MEDRT_XML.zip` | VA MED-RT Core release, XML, from NCI EVS (public domain) |
 | `desc<year>.zip`, `supp<year>.zip` | NLM MeSH descriptor and supplementary concept records, XML, for the year in `sources.MESH_YEAR` ([NLM terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html): free, credit NLM, name the MeSH year) |
+| `doid.obo` | Human Disease Ontology, OBO, from its OBO PURL (CC0) |
+| `mondo.obo` | Mondo Disease Ontology, OBO, from its OBO PURL (CC BY 4.0, credit the Monarch Initiative) |
 
 Only the licence-free part of RxNorm is used. `register` and `build` refuse any other RxNorm or UMLS file (the full RxNorm release, or a zip holding UMLS `MR*.RRF` files), and silver and gold keep only RxNorm's own rows (`SAB = 'RXNORM'`), not names or NDCs that other sources assert.
 
@@ -38,6 +40,10 @@ The weekly refresh (`docs/weekly-refresh.md`) also downloads NSDE from FDA's fix
 | `asp_ndc_hcpcs` | CMS ASP NDC–HCPCS crosswalk | As above |
 | `mdrp_product` | CMS Medicaid Drug Rebate Program product file | CSV |
 | `sdud` | CMS Medicaid State Drug Utilization Data | CSV; several files (one per year) are allowed |
+| `icd10cm*descriptions*.zip` (any case) | CDC NCHS ICD-10-CM code descriptions zip, as downloaded (for example `icd10cm-CodesDescriptions-2027.zip`) | Read: the `icd10cm-order-<year>.txt` member. The fiscal year comes from the member's name. Public domain; credit NCHS |
+| `icd10cm*table*index*.zip` (any case) | CDC NCHS ICD-10-CM table and index zip, as downloaded | Read: the `icd10cm-tabular-<year>.xml` member, for chapters and blocks. Optional: without it codes have no block |
+
+The ICD-10-CM files come from CDC's NCHS ICD-10-CM page, one release per fiscal year (from 1 October), so they change once a year; place both zips in the first snapshot after a release.
 
 Every file is optional. A layer is rebuilt only from the sources present in that snapshot, and a missing source never closes a history.
 

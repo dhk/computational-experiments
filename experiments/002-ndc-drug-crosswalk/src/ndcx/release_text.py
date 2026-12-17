@@ -25,7 +25,8 @@ SUMMARY = (
     "Every U.S. drug package and product known to FDA's NDC Directory and NSDE, joined by National Drug "
     "Code to RxNorm concepts (NLM), Medicaid acquisition costs (NADAC), Medicare Part B payment limits and "
     "HCPCS codes (ASP), Medicaid rebate status and Medicaid State Drug Utilization Data (CMS), and the "
-    "conditions VA MED-RT says each ingredient may treat or prevent, keyed to MeSH descriptors (NLM). A star schema "
+    "conditions VA MED-RT says each ingredient may treat or prevent, keyed to MeSH descriptors (NLM) and to "
+    "ICD-10-CM codes (CDC NCHS) through the DOID and Mondo disease ontologies. A star schema "
     "with Type 2 history, rebuilt from the government files each week; ndc_wide gives one flat current row "
     "per package."
 )
@@ -59,6 +60,10 @@ RULES = (
     "are not published. To reach a package, join bridge_ndc_ingredient on ingredient_rxcui = rxcui. To join "
     "conditions to PubMed, ClinicalTrials.gov or Wikidata, use mesh_descriptor_id (D...), not mesh_id (a MeSH "
     "concept, M...); it is null where a condition rolls up to several descriptors, which bridge_condition_descriptor lists.",
+    "bridge_condition_icd10cm links a MED-RT condition to ICD-10-CM through DOID's and Mondo's cross-references; "
+    "neither MED-RT nor CMS makes these links, and they are not billing guidance. Keep match_type in view: exact "
+    "is the ontology's own link, ancestor borrows a broader term's code. Both ontologies' rows are kept; agreement "
+    "says whether they match. Join condition_id to dim_condition.mesh_id and icd10cm_code to dim_icd10cm.",
     "Pin the release tag when reading the files, so a result can be reproduced.",
 )
 
@@ -166,6 +171,25 @@ TABLES: dict[str, dict] = {
                   "a row per heading NLM indexes it under. is_primary marks the one dim_condition uses.",
                   "Current state only: the mapping is from the latest MeSH files the pipeline read (mesh_year)."),
     },
+    "dim_icd10cm": {
+        "grain": "One row per ICD-10-CM chapter, block, category, subcategory and code (CDC NCHS).",
+        "primary_key": ("icd10cm_code",),
+        "joins": ("icd10cm_code to bridge_condition_icd10cm; parent_code to icd10cm_code for the next level up.",),
+        "notes": ("Codes are dotted as NCHS prints them (E11.9); blocks and chapters are code ranges (E08-E13).",
+                  "is_billable is NCHS's flag for the fiscal year; first_fiscal_year and last_fiscal_year span the "
+                  "releases the pipeline read, not the code's whole life.",
+                  "ICD-10-CM is NCHS's U.S. clinical modification of the World Health Organization's ICD-10."),
+    },
+    "bridge_condition_icd10cm": {
+        "grain": "One row per MED-RT condition, ontology term, ICD-10-CM code, match type and version.",
+        "primary_key": ("condition_id", "source", "source_term_id", "icd10cm_code", "match_type", "valid_from"),
+        "joins": ("condition_id to dim_condition.mesh_id; icd10cm_code to dim_icd10cm.",),
+        "notes": ("source is doid (Human Disease Ontology, CC0) or mondo (Mondo, CC BY 4.0). Where the two give "
+                  "different codes both rows are kept; agreement says agree, nested, disagree or single_source (null on ancestor rows).",
+                  "is_equivalent is true where Mondo marks the link an equivalence, false where it does not, and "
+                  "null for DOID. ancestor rows have path_length above 0 and via_term_id the ancestor.",
+                  "These links come from the ontologies, not from MED-RT, CMS or a coding authority."),
+    },
     "bridge_ingredient_condition": {
         "grain": "One row per RxNorm ingredient, MED-RT relation, MeSH condition and version.",
         "primary_key": ("rxcui", "relation", "mesh_id", "valid_from"),
@@ -258,7 +282,11 @@ SECTIONS = (
         "- **CMS Medicaid Drug Rebate Program product file** and **State Drug Utilization Data.**\n"
         "- **VA MED-RT:** may_treat and may_prevent links from RxNorm ingredients to MeSH conditions.\n"
         "- **NLM MeSH:** each condition's MeSH concept rolled up to its descriptor (main heading); the MeSH year is "
-        "in mesh_year.")),
+        "in mesh_year.\n"
+        "- **CDC NCHS ICD-10-CM:** codes, titles and billable flags (order file) and blocks and chapters (tabular "
+        "list) of the fiscal year's release; a U.S. modification of the WHO's ICD-10.\n"
+        "- **Human Disease Ontology (DOID, CC0)** and **Mondo Disease Ontology (CC BY 4.0, Monarch Initiative):** "
+        "the MeSH and ICD-10-CM cross-references that link MED-RT conditions to ICD-10-CM.")),
     ("withheld", "What is withheld", (
         "- **CPT codes** (AMA licence) never reach silver or gold. The stager refuses a file that holds a "
         "CPT-shaped code.\n"
@@ -272,7 +300,10 @@ SECTIONS = (
         "package missing from one of them is out of that program's scope, not necessarily unpriced or unused.\n"
         "- RxNorm and HCPCS mappings are as the sources publish them; this pipeline adds none.\n"
         "- Package to ingredient rows are derived by walking RxNorm's own relationships; MED-RT conditions "
-        "are reference links, not FDA-approved indications, and contraindications are not published.")),
+        "are reference links, not FDA-approved indications, and contraindications are not published.\n"
+        "- Condition to ICD-10-CM links are as DOID and Mondo publish them; the pipeline adds only the ancestor "
+        "rows, where a term has no code and its nearest coded is_a ancestor does. Many MED-RT conditions reach "
+        "no ICD-10-CM code; the build report counts how many do.")),
 )
 
 # Worked questions: run on the staged files when staging, results published with the engine and release.

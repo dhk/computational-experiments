@@ -4,7 +4,8 @@ Dimensions carry SCD2 validity from the silver histories; bridges link
 products and packages to substances, classes, RxNorm concepts and HCPCS codes
 with their own validity, RxNorm ingredients to MeSH conditions (VA MED-RT) and
 those conditions to MeSH descriptors (NLM MeSH, current state only), and
-packages to their RxNorm ingredients (current state only); facts are per package per snapshot, per change, per
+packages to their RxNorm ingredients (current state only), and conditions to ICD-10-CM codes (CDC NCHS) through
+the DOID and Mondo disease ontologies; facts are per package per snapshot, per change, per
 price and per state-quarter of Medicaid use. ``ndc_wide`` flattens the current
 state for dashboard tools that do not join well.
 
@@ -33,6 +34,7 @@ GOLD_TABLES = (
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
     "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient", "bridge_condition_descriptor",
+    "dim_icd10cm", "bridge_condition_icd10cm",
     "dim_snapshot", "fact_source_load", "fact_medicaid_load",
 )
 
@@ -131,6 +133,14 @@ def build_gold(silver_root: Path, gold_root: Path, ledger_root: Path | None = No
         else:
             con.sql(f"create view s_{table} as select null::varchar as ndc11, null::date as snapshot_date where false")
 
+    # Every ICD-10-CM release read, for each code's first and last fiscal year.
+    icd = sorted((silver_root / "icd10cm_code").glob("*/data.parquet")) \
+        if (silver_root / "icd10cm_code").exists() else []
+    con.sql("create view s_icd10cm_code_all as "
+            + (f"select * from read_parquet({[str(f) for f in icd]!r}, union_by_name = true)" if icd
+               else "select null::varchar as icd10cm_code, null::integer as fiscal_year, "
+                    "null::date as snapshot_date where false"))
+
     rel = _latest(silver_root, "rxnorm_relationship")  # RxNorm is skipped in weeks it did not change
     con.sql("create view s_rxnorm_relationship as "
             + (f"select * from read_parquet('{rel}')" if rel else _EMPTY_RELATIONSHIP))
@@ -223,6 +233,29 @@ def build_gold(silver_root: Path, gold_root: Path, ledger_root: Path | None = No
                    coalesce(d.n, 0) as mesh_descriptor_count
             from c left join d on d.mesh_id = c.mesh_id left join p on p.mesh_id = c.mesh_id
             order by c.mesh_id""",
+        # ICD-10-CM chapters, blocks, categories, subcategories and codes: each code's latest version,
+        # with the first and last fiscal year whose release listed it. is_current: in the newest release read.
+        "dim_icd10cm": """
+            with yrs as (select icd10cm_code, min(fiscal_year) as first_fiscal_year,
+                                max(fiscal_year) as last_fiscal_year
+                         from s_icd10cm_code_all group by icd10cm_code),
+            newest as (select max(fiscal_year) as fy from s_icd10cm_code_all)
+            select h.icd10cm_code, h.code_compact, h.description, h.short_description, h.level, h.is_billable,
+                   h.parent_code, h.chapter_code, h.chapter_title, h.block_code, h.block_title, h.category_code,
+                   y.first_fiscal_year, y.last_fiscal_year,
+                   h.is_current and y.last_fiscal_year is not distinct from (select fy from newest) as in_newest_release
+            from h_icd10cm_code h left join yrs y on y.icd10cm_code = h.icd10cm_code
+            qualify row_number() over (partition by h.icd10cm_code order by h.valid_from desc) = 1
+            order by h.icd10cm_code""",
+        # MED-RT condition to ICD-10-CM through DOID and Mondo, every row each ontology gives, SCD Type 2.
+        # condition_id is dim_condition's key (the MeSH ID MED-RT gives); row_hash is the history's hash of
+        # the tracked attributes.
+        "bridge_condition_icd10cm": """
+            select mesh_id as condition_id, source, source_term_id, source_term_name, source_version,
+                   matched_mesh_id, icd10cm_code, match_type, path_length, via_term_id, is_equivalent, agreement,
+                   valid_from, valid_to, is_current, attr_hash as row_hash
+            from h_condition_icd10cm
+            order by condition_id, source, source_term_id, icd10cm_code, match_type, valid_from""",
         "bridge_ingredient_condition": """
             select i.rxcui, i.ingredient_name, i.relation, i.mesh_id, i.condition_name, i.medrt_version,
                    i.valid_from, i.valid_to, i.is_current, p.descriptor_id as mesh_descriptor_id

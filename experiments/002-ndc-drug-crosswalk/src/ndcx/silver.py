@@ -48,6 +48,12 @@ create or replace macro pbool(s) as case
     when upper(trim(s)) in ('Y', 'YES', 'TRUE', 'T', '1', 'X') then true
     when upper(trim(s)) in ('N', 'NO', 'FALSE', 'F', '0') then false end;
 create or replace macro bad(raw, parsed) as nullif(trim(raw), '') is not null and parsed is null;
+create or replace macro icd_lo(c) as case when c like '%-%' then split_part(c, '-', 1) else replace(c, '.', '') end;
+create or replace macro icd_hi(c) as case when c like '%-%' then split_part(c, '-', 2) else replace(c, '.', '') end;
+create or replace macro icd_nested(a, b) as case
+    when a like '%-%' or b like '%-%'
+        then left(icd_lo(a), 3) <= left(icd_hi(b), 3) and left(icd_lo(b), 3) <= left(icd_hi(a), 3)
+    else starts_with(replace(a, '.', ''), replace(b, '.', '')) or starts_with(replace(b, '.', ''), replace(a, '.', '')) end;
 """
 
 # name -> (spec, silver input table, required bronze source or sources, any one of which will do)
@@ -97,7 +103,28 @@ HISTORIES = {
         tracked=("descriptor_name", "record_type", "record_ui", "is_major_heading"),
         carried=("record_name", "record_class", "concept_name", "is_preferred_concept", "mesh_year")),
         "mesh_concept_descriptor", ("mesh_descriptor_concept", "mesh_scr_concept")),
+    "icd10cm_code": (scd2.SCD2Spec(
+        "icd10cm_code", ("icd10cm_code",),
+        tracked=("description", "short_description", "level", "is_billable", "parent_code", "chapter_code",
+                 "block_code"),
+        carried=("code_compact", "chapter_title", "block_title", "category_code", "fiscal_year")),
+        "icd10cm_code", ("icd10cm_order", "icd10cm_tabular")),
+    "condition_icd10cm": (scd2.SCD2Spec(
+        "condition_icd10cm", ("mesh_id", "source", "source_term_id", "icd10cm_code", "match_type"),
+        tracked=("path_length", "via_term_id", "matched_mesh_id", "is_equivalent", "agreement"),
+        carried=("source_term_name", "source_version")),
+        "condition_icd10cm", ("medrt_association", "mesh_descriptor_concept", "mesh_scr_concept", "doid_term",
+                              "mondo_term", "icd10cm_order", "icd10cm_tabular")),
 }
+
+# Disease ontologies read for the condition to ICD-10-CM mapping (docs/design/005-icd10cm-mapping.md):
+# source name in silver and gold -> bronze table.
+ONTOLOGIES = {"doid": "doid_term", "mondo": "mondo_term"}
+# How far up an ontology's is_a links the mapping looks for a term that has ICD-10-CM codes.
+ANCESTOR_MAX_HOPS = 12
+ICD10CM_CODE = r"[A-Z][0-9][0-9A-Z](\.[0-9A-Z]{1,4})?"   # dotted, as NCHS prints it
+ICD10CM_COMPACT = r"[A-Z][0-9][0-9A-Z][0-9A-Z]{0,4}"     # without the dot, as in the order file
+ICD10CM_RANGE = r"[A-Z][0-9][0-9A-Z]-[A-Z][0-9][0-9A-Z]"  # a block or chapter, for example E08-E13
 
 # MED-RT relations published: an ingredient's reference indications. CI_with (contraindications),
 # may_diagnose and the class relations stay in bronze (docs/design/003-medrt-indications.md).
@@ -200,6 +227,20 @@ class Silver:
     def reject_dates(self, table: str, cols: list[str]) -> None:
         for c in cols:
             self.reject(table, c, c, "'bad_date'", f"bad({c}, pdate({c}))")
+
+    def latest_silver(self, table: str) -> str | None:
+        """A view of silver ``table``: this run's partition, or else the latest one at or before the snapshot."""
+        if table in self.report["tables"]:
+            return f"s_{table}"
+        d = self.silver_root / table
+        dates = sorted(p.name for p in d.iterdir()
+                       if p.name <= self.snap.isoformat() and (p / "data.parquet").exists()) if d.exists() else []
+        if not dates:
+            return None
+        self.con.sql(f"create or replace temp view l_{table} as "
+                     f"select * from read_parquet('{d / dates[-1] / 'data.parquet'}')")
+        self.report["inputs"][f"silver/{table}"] = dates[-1]
+        return f"l_{table}"
 
     def write(self, name: str, sql: str) -> pa.Table:
         t = self.con.sql(sql).to_arrow_table()
@@ -625,6 +666,367 @@ class Silver:
                                   and h.mesh_reason is null)""").fetchone()[0]
         self.report["mesh"] = report
 
+    # -- Disease ontologies (DOID, Mondo) -----------------------------------------
+    def ontology(self) -> None:
+        """MeSH and ICD-10-CM cross-references, and is_a links, from the DOID and Mondo OBO files.
+
+        Bronze holds one row per tag line. ``disease_xref`` keeps each term's MESH and ICD10CM
+        cross-references with the term's name, whether it is obsolete, the release, and Mondo's
+        qualifier block; ``is_equivalent`` is true where Mondo marks the link
+        ``source="MONDO:equivalentTo"``, false where it does not, and null for DOID, which has no
+        such mark. ICD-10-CM codes are written dotted (E11.9) or, for a block, as a range
+        (E08-E13). The two ontologies arrive on their own schedules, so a snapshot holding either
+        one is merged with the latest partition of the other.
+        """
+        if not any(self.present.get(t) for t in ONTOLOGIES.values()):
+            return
+        parts = [f"select '{src}' as source, * from {table}" for src, table in ONTOLOGIES.items()
+                 if self.bronze(table, latest=True)]
+        if not parts:
+            return
+        self.con.sql("create or replace temp view onto_tags as " + " union all ".join(parts))
+        self.con.sql("""
+            create or replace temp table onto_terms as
+            select source, term_id, any_value(ontology_version) as ontology_version,
+                   arg_min(pstr(value), _line_number) filter (where tag = 'name') as term_name,
+                   coalesce(bool_or(tag = 'is_obsolete' and lower(pstr(value)) = 'true'), false) as is_obsolete
+            from onto_tags where term_id is not null group by source, term_id""")
+        self.con.sql(f"""
+            create or replace temp view onto_xref_typed as
+            select t.source, t.term_id, t._line_number, pstr(t.value) as value, t.qualifiers,
+                   upper(split_part(pstr(t.value), ':', 1)) as xref_system,
+                   upper(regexp_extract(pstr(t.value), '^[^:]+:(\\S+)', 1)) as code_raw
+            from onto_tags t
+            where t.tag = 'xref' and upper(split_part(pstr(t.value), ':', 1)) in ('MESH', 'ICD10CM')""")
+        self.con.sql(f"""
+            create or replace temp view onto_xref_checked as
+            select *,
+                   case when xref_system = 'MESH' and regexp_full_match(code_raw, '[CD][0-9]{{6}}([0-9]{{3}})?')
+                            then code_raw
+                        when xref_system = 'ICD10CM' and regexp_full_match(code_raw, '{ICD10CM_RANGE}')
+                            then code_raw
+                        when xref_system = 'ICD10CM' and regexp_full_match(code_raw, '{ICD10CM_CODE}')
+                            then code_raw
+                        when xref_system = 'ICD10CM' and regexp_full_match(code_raw, '{ICD10CM_COMPACT}')
+                            then left(code_raw, 3) || case when length(code_raw) > 3
+                                                          then '.' || substr(code_raw, 4) else '' end
+                   end as xref_code
+            from onto_xref_typed""")
+        for src, table in ONTOLOGIES.items():
+            if self.present.get(table):
+                self.reject(table, "value", "value", "'ontology_xref_malformed'",
+                            f"source = '{src}' and xref_code is null", "onto_xref_checked")
+        version = ("coalesce(nullif(regexp_extract(o.ontology_version, '([0-9]{4}-[0-9]{2}-[0-9]{2})', 1), ''), "
+                   "o.ontology_version)")
+        snap = f"date '{self.snap.isoformat()}'"
+        self.write("disease_xref", f"""
+            select x.source, {version} as source_version, x.term_id, o.term_name, o.is_obsolete,
+                   x.xref_system, x.xref_code, x.qualifiers as xref_qualifier,
+                   case when x.source = 'mondo'
+                        then coalesce(x.qualifiers, '') like '%MONDO:equivalentTo%' end as is_equivalent,
+                   x._line_number as line_number, {snap} as snapshot_date
+            from onto_xref_checked x join onto_terms o on o.source = x.source and o.term_id = x.term_id
+            where x.xref_code is not null
+            qualify row_number() over (partition by x.source, x.term_id, x.xref_system, x.xref_code
+                                       order by is_equivalent desc nulls last, x._line_number) = 1
+            order by x.source, x.term_id, x.xref_system, x.xref_code""")
+        self.write("disease_isa", f"""
+            select distinct source, term_id as child_id, regexp_extract(pstr(value), '^(\\S+)', 1) as parent_id,
+                   {snap} as snapshot_date
+            from onto_tags where tag = 'is_a' and term_id is not null and pstr(value) is not null
+            order by source, child_id, parent_id""")
+        report = {}
+        for src in ONTOLOGIES:
+            r = self.con.sql(f"""
+                select count(*) filter (where not o.is_obsolete),
+                       count(*) filter (where o.is_obsolete),
+                       count(*) filter (where not o.is_obsolete and exists (
+                           select 1 from s_disease_xref x where x.source = o.source and x.term_id = o.term_id
+                             and x.xref_system = 'ICD10CM')),
+                       count(*) filter (where not o.is_obsolete and exists (
+                           select 1 from s_disease_xref x where x.source = o.source and x.term_id = o.term_id
+                             and x.xref_system = 'MESH')),
+                       any_value({version})
+                from onto_terms o where o.source = '{src}'""").fetchone()
+            if r[0] or r[1]:
+                report[src] = {"terms": r[0], "obsolete_terms": r[1], "terms_with_icd10cm": r[2],
+                               "terms_with_mesh": r[3], "version": r[4]}
+        self.report["ontology"] = report
+
+    # -- CDC NCHS ICD-10-CM --------------------------------------------------------
+    def icd10cm(self) -> None:
+        """ICD-10-CM codes from the NCHS order file, with their block and chapter from the tabular list.
+
+        One row per chapter, block, three-character category, subcategory and billable code. The
+        order file lists every category, subcategory and code with its titles and a billable flag;
+        the tabular list says which block (section) and chapter each category sits in. A code's
+        parent is the longest shorter code in the file that it starts with; a category's is its
+        block, a block's its chapter. The fiscal year is the last four-digit year in the order
+        file's name (NCHS names them icd10cm-order-2027.txt and the like). The two files come in
+        separate zips, so a snapshot holding either one is merged with the latest of the other.
+        """
+        if not (self.present.get("icd10cm_order") or self.present.get("icd10cm_tabular")):
+            return
+        if not self.bronze("icd10cm_order", latest=True):
+            self.report["icd10cm"] = {"skipped": "no ICD-10-CM order file loaded yet"}
+            return
+        has_tab = self.bronze("icd10cm_tabular", latest=True)
+        self.con.sql(f"""
+            create or replace temp view icd_order_typed as
+            select *, upper(replace(pstr(code), '.', '')) as compact,
+                   try_cast(nullif(regexp_extract(_source_member, '([0-9]{{4}})[^0-9]*$', 1), '') as integer)
+                       as fiscal_year,
+                   case when not regexp_full_match(coalesce(upper(replace(pstr(code), '.', '')), ''),
+                                                   '{ICD10CM_COMPACT}') then 'icd10cm_code_malformed'
+                        when coalesce(pstr(header_flag), '') not in ('0', '1') then 'icd10cm_flag_malformed'
+                   end as icd_reason
+            from icd10cm_order""")
+        if self.present.get("icd10cm_order"):
+            self.reject("icd10cm_order", "code", "code", "icd_reason",
+                        "icd_reason = 'icd10cm_code_malformed'", "icd_order_typed")
+            self.reject("icd10cm_order", "header_flag", "header_flag", "icd_reason",
+                        "icd_reason = 'icd10cm_flag_malformed'", "icd_order_typed")
+        self.con.sql("""
+            create or replace temp table icd_o as
+            select compact, left(compact, 3) || case when length(compact) > 3 then '.' || substr(compact, 4)
+                                                     else '' end as dotted,
+                   pstr(long_description) as description, pstr(short_description) as short_description,
+                   pstr(header_flag) = '1' as is_billable, fiscal_year
+            from icd_order_typed where icd_reason is null
+            qualify row_number() over (partition by compact order by _line_number) = 1""")
+        range_re = ICD10CM_RANGE
+        if has_tab:
+            self.con.sql(f"""
+                create or replace temp table icd_tab as
+                with t as (
+                    select upper(pstr(category_code)) as category_code, upper(pstr(section_id)) as block_code,
+                           pstr(section_title) as block_title, pstr(chapter_number) as chapter_number,
+                           nullif(regexp_extract(pstr(chapter_title), '\\(({range_re})\\)\\s*$', 1), '') as ch_range,
+                           trim(regexp_replace(pstr(chapter_title), '\\s*\\({range_re}\\)\\s*$', '')) as chapter_title
+                    from icd10cm_tabular
+                )
+                select category_code, block_code, block_title, chapter_title,
+                       coalesce(ch_range, left(min(block_code) over (partition by chapter_number), 3) || '-'
+                                || right(max(block_code) over (partition by chapter_number), 3)) as chapter_code
+                from t
+                qualify row_number() over (partition by category_code order by block_code) = 1""")
+        else:
+            self.con.sql("""create or replace temp table icd_tab as
+                select null::varchar as category_code, null::varchar as block_code, null::varchar as block_title,
+                       null::varchar as chapter_title, null::varchar as chapter_code where false""")
+        snap = f"date '{self.snap.isoformat()}'"
+        t = self.write("icd10cm_code", f"""
+            with fy as (select max(fiscal_year) as fiscal_year from icd_o),
+            parent as (
+                select c.compact, arg_max(p.dotted, length(p.compact)) as parent_code
+                from icd_o c join icd_o p on left(p.compact, 3) = left(c.compact, 3)
+                     and length(p.compact) < length(c.compact) and starts_with(c.compact, p.compact)
+                group by c.compact
+            ),
+            codes as (
+                select o.dotted as icd10cm_code, o.compact as code_compact, o.description, o.short_description,
+                       case when length(o.compact) = 3 then 'category' when o.is_billable then 'code'
+                            else 'subcategory' end as level,
+                       o.is_billable,
+                       case when length(o.compact) = 3 then t.block_code else p.parent_code end as parent_code,
+                       t.chapter_code, t.chapter_title, t.block_code, t.block_title,
+                       left(o.compact, 3) as category_code, o.fiscal_year, 3 as rank
+                from icd_o o left join parent p on p.compact = o.compact
+                left join icd_tab t on t.category_code = left(o.compact, 3)
+            ),
+            blocks as (
+                select block_code as icd10cm_code, block_code as code_compact, any_value(block_title) as description,
+                       null::varchar as short_description, 'block' as level, false as is_billable,
+                       any_value(chapter_code) as parent_code, any_value(chapter_code) as chapter_code,
+                       any_value(chapter_title) as chapter_title, block_code, any_value(block_title) as block_title,
+                       null::varchar as category_code, (select fiscal_year from fy) as fiscal_year, 2 as rank
+                from icd_tab where block_code is not null group by block_code
+            ),
+            chapters as (
+                select chapter_code as icd10cm_code, chapter_code as code_compact,
+                       any_value(chapter_title) as description, null::varchar as short_description,
+                       'chapter' as level, false as is_billable, null::varchar as parent_code, chapter_code,
+                       any_value(chapter_title) as chapter_title, null::varchar as block_code,
+                       null::varchar as block_title, null::varchar as category_code,
+                       (select fiscal_year from fy) as fiscal_year, 1 as rank
+                from icd_tab where chapter_code is not null group by chapter_code
+            )
+            select * exclude (rank), {snap} as snapshot_date
+            from (select * from chapters union all select * from blocks union all select * from codes)
+            qualify row_number() over (partition by icd10cm_code order by rank) = 1
+            order by icd10cm_code""")
+        r = self.con.sql("""
+            select count(*) filter (where level not in ('chapter', 'block')), count(*) filter (where is_billable),
+                   count(*) filter (where level = 'category'), count(*) filter (where level = 'block'),
+                   count(*) filter (where level = 'chapter'),
+                   count(*) filter (where level = 'category' and block_code is null)
+            from s_icd10cm_code""").fetchone()
+        self.report["icd10cm"] = {
+            "codes": r[0], "billable": r[1], "categories": r[2], "blocks": r[3], "chapters": r[4],
+            "categories_without_block": r[5], "tabular_list": has_tab,
+            "fiscal_years": sorted({y for y in t.column("fiscal_year").to_pylist() if y is not None})}
+
+    # -- MED-RT condition to ICD-10-CM ---------------------------------------------
+    def icd10cm_map(self) -> None:
+        """MED-RT conditions (MeSH) to ICD-10-CM, through DOID and Mondo (docs/design/005-icd10cm-mapping.md).
+
+        A condition's MeSH ID, and the descriptor and record IDs it rolls up to in the latest MeSH,
+        are looked up in each ontology's MESH cross-references (Mondo's links marked obsolete are
+        not used, nor are obsolete terms). A matched term's own ICD10CM cross-references are
+        ``exact`` (``range`` for a block, ``broader`` or ``narrower`` where Mondo's qualifier says
+        so); a term with none takes the codes of its nearest is_a ancestors that have some
+        (``ancestor``, with ``path_length`` the number of hops). Codes not in the ICD-10-CM release
+        are left out and counted. Both ontologies' rows are kept, and ``agreement`` compares each
+        row with the other ontology's own (non-ancestor) codes for the condition. Rebuilt whole
+        whenever any input is in the snapshot, from the latest partition of each.
+        """
+        inputs = HISTORIES["condition_icd10cm"][2]
+        if not any(self.present.get(t) for t in inputs):
+            return
+        views = {t: self.latest_silver(t) for t in
+                 ("medrt_indication", "mesh_concept_descriptor", "disease_xref", "disease_isa", "icd10cm_code")}
+        missing = sorted(t for t, v in views.items() if v is None)
+        if missing:
+            self.report["icd10cm_map"] = {"skipped": f"no silver {', '.join(missing)} yet"}
+            return
+        med, mcd, xref, isa, icd = (views[t] for t in
+                                    ("medrt_indication", "mesh_concept_descriptor", "disease_xref", "disease_isa",
+                                     "icd10cm_code"))
+        con = self.con
+        con.sql(f"create or replace temp table map_cond as select distinct mesh_id from {med}")
+        con.sql(f"""
+            create or replace temp table map_keys as
+            select mesh_id, mesh_id as mesh_key from map_cond
+            union select c.mesh_id, m.descriptor_id from map_cond c join {mcd} m on m.mesh_id = c.mesh_id
+            union select c.mesh_id, m.record_ui from map_cond c join {mcd} m on m.mesh_id = c.mesh_id
+                  where m.record_ui is not null""")
+        con.sql(f"""
+            create or replace temp table map_hit as
+            select k.mesh_id, x.source, x.term_id as source_term_id, any_value(x.term_name) as source_term_name,
+                   min(k.mesh_key) as matched_mesh_id
+            from map_keys k join {xref} x on x.xref_system = 'MESH' and x.xref_code = k.mesh_key
+            where not x.is_obsolete and coalesce(x.xref_qualifier, '') not ilike '%obsolete%'
+            group by k.mesh_id, x.source, x.term_id""")
+        con.sql(f"""
+            create or replace temp table map_icd as
+            select x.source, x.term_id, x.xref_code as code, x.xref_qualifier, x.is_equivalent
+            from {xref} x
+            where x.xref_system = 'ICD10CM' and not x.is_obsolete
+              and x.xref_code in (select icd10cm_code from {icd})""")
+        con.sql(f"""
+            create or replace temp table map_walk as
+            with recursive walk(source, start_id, term_id, depth) as (
+                select distinct source, source_term_id, source_term_id, 0 from map_hit
+                union
+                select w.source, w.start_id, i.parent_id, w.depth + 1
+                from walk w join {isa} i on i.source = w.source and i.child_id = w.term_id
+                where w.depth < {ANCESTOR_MAX_HOPS}
+            )
+            select source, start_id, term_id, min(depth) as depth from walk
+            where not exists (select 1 from {xref} x where x.source = walk.source and x.term_id = walk.term_id
+                              and x.is_obsolete)
+            group by source, start_id, term_id""")
+        snap = f"date '{self.snap.isoformat()}'"
+        con.sql(f"""
+            create or replace temp table map_rows as
+            with direct as (
+                select h.mesh_id, h.source, h.source_term_id, h.source_term_name, h.matched_mesh_id,
+                       c.code as icd10cm_code,
+                       case when c.code like '%-%' then 'range'
+                            when lower(coalesce(c.xref_qualifier, '')) like '%broad%' then 'broader'
+                            when lower(coalesce(c.xref_qualifier, '')) like '%narrow%' then 'narrower'
+                            else 'exact' end as match_type,
+                       0 as path_length, h.source_term_id as via_term_id, c.is_equivalent
+                from map_hit h join map_icd c on c.source = h.source and c.term_id = h.source_term_id
+            ),
+            anc as (
+                select w.source, w.start_id, w.term_id, w.depth from map_walk w
+                where w.depth > 0
+                  and exists (select 1 from map_icd c where c.source = w.source and c.term_id = w.term_id)
+                  and not exists (select 1 from map_icd c where c.source = w.source and c.term_id = w.start_id)
+                qualify w.depth = min(w.depth) over (partition by w.source, w.start_id)
+            ),
+            ancestor as (
+                select h.mesh_id, h.source, h.source_term_id, h.source_term_name, h.matched_mesh_id,
+                       c.code as icd10cm_code, 'ancestor' as match_type, a.depth as path_length,
+                       a.term_id as via_term_id, c.is_equivalent
+                from map_hit h join anc a on a.source = h.source and a.start_id = h.source_term_id
+                join map_icd c on c.source = a.source and c.term_id = a.term_id
+            )
+            select mesh_id, source, source_term_id, any_value(source_term_name) as source_term_name,
+                   min(matched_mesh_id) as matched_mesh_id, icd10cm_code, match_type,
+                   min(path_length) as path_length, min(via_term_id) as via_term_id,
+                   bool_or(is_equivalent) as is_equivalent
+            from (select * from direct union all select * from ancestor)
+            group by mesh_id, source, source_term_id, icd10cm_code, match_type""")
+        t = self.write("condition_icd10cm", f"""
+            with own as (select distinct mesh_id, source, icd10cm_code from map_rows where match_type <> 'ancestor'),
+            ver as (select source, max(source_version) as source_version from {xref} group by source)
+            select r.mesh_id, r.source, r.source_term_id, r.source_term_name, v.source_version, r.matched_mesh_id,
+                   r.icd10cm_code, r.match_type, r.path_length, r.via_term_id, r.is_equivalent,
+                   case when r.match_type = 'ancestor' then null
+                        when not exists (select 1 from own o where o.mesh_id = r.mesh_id and o.source <> r.source)
+                            then 'single_source'
+                        when exists (select 1 from own o where o.mesh_id = r.mesh_id and o.source <> r.source
+                                     and o.icd10cm_code = r.icd10cm_code) then 'agree'
+                        when exists (select 1 from own o where o.mesh_id = r.mesh_id and o.source <> r.source
+                                     and icd_nested(o.icd10cm_code, r.icd10cm_code)) then 'nested'
+                        else 'disagree' end as agreement,
+                   {snap} as snapshot_date
+            from map_rows r left join ver v on v.source = r.source
+            order by r.mesh_id, r.source, r.source_term_id, r.icd10cm_code, r.match_type""")
+        con.sql(f"""
+            create or replace temp view map_unknown as
+            select x.source, x.line_number as _line_number, x.xref_code
+            from {xref} x
+            where x.xref_system = 'ICD10CM' and not x.is_obsolete
+              and x.xref_code not in (select icd10cm_code from {icd})""")
+        if any(self.present.get(t) for t in (*ONTOLOGIES.values(), "icd10cm_order", "icd10cm_tabular")):
+            for src, table in ONTOLOGIES.items():
+                self.reject(table, "value", "xref_code", "'icd10cm_code_unknown'", f"source = '{src}'", "map_unknown")
+        self.report["icd10cm_map"] = self._map_coverage(t)
+
+    def _map_coverage(self, t: pa.Table) -> dict:
+        """Coverage of the condition to ICD-10-CM mapping, the figures the pipeline's guard compares."""
+        con = self.con
+        own = "match_type <> 'ancestor'"
+        cov = {"conditions": con.sql("select count(*) from map_cond").fetchone()[0], "rows": t.num_rows,
+               "sources": {}}
+        for src in ONTOLOGIES:
+            r = con.sql(f"""
+                select (select count(distinct mesh_id) from map_hit where source = '{src}'),
+                       count(distinct mesh_id) filter (where {own}),
+                       count(distinct icd10cm_code) filter (where {own}),
+                       count(distinct mesh_id) filter (where match_type = 'ancestor'),
+                       count(distinct mesh_id) filter (where {own} and is_equivalent),
+                       (select count(*) from map_unknown where source = '{src}')
+                from s_condition_icd10cm where source = '{src}'""").fetchone()
+            cov["sources"][src] = {"conditions_matched": r[0], "conditions_with_own_codes": r[1], "own_codes": r[2],
+                                   "conditions_ancestor_only": r[3], "conditions_with_equivalent_codes": r[4],
+                                   "codes_not_in_icd10cm": r[5]}
+        r = con.sql(f"""
+            with c as (
+                select mesh_id,
+                       bool_or({own}) as any_own,
+                       bool_or({own} and (source = 'doid' or is_equivalent)) as any_own_equivalent,
+                       count(distinct source) filter (where {own}) as own_sources,
+                       bool_or({own} and agreement = 'agree') as agree,
+                       bool_or({own} and agreement = 'nested') as nested
+                from s_condition_icd10cm group by mesh_id
+            )
+            select count(*), count(*) filter (where any_own), count(*) filter (where any_own_equivalent),
+                   count(*) filter (where own_sources = 2),
+                   count(*) filter (where own_sources = 2 and agree),
+                   count(*) filter (where own_sources = 2 and not agree and nested),
+                   count(*) filter (where own_sources = 2 and not agree and not nested)
+            from c""").fetchone()
+        cov |= {"conditions_with_any_code": r[0], "conditions_with_own_codes": r[1],
+                "conditions_with_own_codes_equivalent_only": r[2], "conditions_coded_by_both": r[3],
+                "both_agree": r[4], "both_nested": r[5], "both_disagree": r[6]}
+        cov["terms_with_icd10cm"] = {src: v.get("terms_with_icd10cm")
+                                     for src, v in (self.report.get("ontology") or {}).items()}
+        return cov
+
     # -- CMS -------------------------------------------------------------------
     def nadac(self) -> None:
         if not self.bronze("cms_nadac"):
@@ -820,8 +1222,8 @@ class Silver:
 
 def build_silver(bronze_root: Path, silver_root: Path, snapshot_date: date, present: dict[str, bool]) -> dict:
     s = Silver(bronze_root, silver_root, snapshot_date, present)
-    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.medrt, s.mesh, s.nadac, s.asp, s.mdrp, s.sdud,
-                 s.write_rejects, s.merge_histories):
+    for step in (s.fda, s.nsde, s.package_status, s.rxnorm, s.medrt, s.mesh, s.ontology, s.icd10cm,
+                 s.icd10cm_map, s.nadac, s.asp, s.mdrp, s.sdud, s.write_rejects, s.merge_histories):
         t0 = time.monotonic()
         log.info("silver %s: starting", step.__name__)
         step()
