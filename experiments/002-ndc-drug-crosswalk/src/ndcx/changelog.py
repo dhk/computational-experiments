@@ -158,7 +158,8 @@ def render_block(snapshot: date, previous: date | None, counts: dict | None, bas
     if moved:
         lines += ["", "**Gold tables whose row count changed since the build before** (history tables count "
                   "every version of a row):", "", "| Table | Before | After |", "|---|---:|---:|"]
-        lines += [f"| `{t}` | {_n(c['before']) if c.get('before') is not None else 'new'} | {_n(c['after'])} |"
+        lines += [f"| `{t}` | {_n(c['before']) if c.get('before') is not None else 'new'} | "
+                  f"{_n(c['after']) if c.get('after') is not None else 'removed'} |"
                   for t, c in sorted(moved.items())]
     lines.append("")
     if "first_release" in delta:
@@ -178,17 +179,22 @@ def render_block(snapshot: date, previous: date | None, counts: dict | None, bas
 
 def block_for(data_root: Path, snapshot: date, since: str | None) -> str:
     """Build the block for one snapshot from the data folder (read only) and the table definitions."""
+    from .site import title_for
     gold = data_root / "gold"
-    con, _ = changes._con(gold)
-    snaps = changes.snapshots(con, upto=snapshot)
-    con.close()
-    if snapshot not in snaps:
-        raise ChangelogError(f"{snapshot} is not a snapshot in {gold}; it has {[s.isoformat() for s in snaps]}")
-    previous = snaps[-2] if len(snaps) > 1 else None
-    counts = baseline = None
-    if previous is not None:
-        w = changes.summary(gold, week_ending=snapshot)
-        counts, baseline = w["counts"], w["baseline"]
+    con, have = changes._con(gold)
+    try:
+        snaps = changes.snapshots(con, upto=snapshot)
+        if snapshot not in snaps:
+            raise ChangelogError(f"{snapshot} is not a snapshot in {gold}; it has {[s.isoformat() for s in snaps]}")
+        previous = snaps[-2] if len(snaps) > 1 else None
+        counts = baseline = None
+        if previous is not None:
+            # Not changes.summary: it stops at the newest snapshot with FDA package files (the site's
+            # cut-off), and a snapshot that only brought Medicaid or MED-RT files needs its entry too.
+            w = changes.week(con, have, changes._Lookup(con, set(), title_for), snaps[0], previous, snapshot)
+            counts, baseline = w["counts"], w["baseline"]
+    finally:
+        con.close()
     report_path = data_root / "reports" / f"{snapshot.isoformat()}.json"
     report = json.loads(report_path.read_text()) if report_path.exists() else {}
     after = definitions_at(None)

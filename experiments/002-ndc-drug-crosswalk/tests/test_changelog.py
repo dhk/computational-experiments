@@ -1,10 +1,13 @@
 """CHANGELOG.md and the generated part of each entry (changelog.py, `ndcx release-notes`, `ndcx changelog-check`)."""
 
+import shutil
 from datetime import date
 
 import pytest
 
-from ndcx import changelog, changes, cli
+from ndcx import changelog, changes, cli, pipeline
+
+from test_snapshot_ledger import BASE, PRE, REFRESH, _raw
 
 from test_site import data  # noqa: F401  (module fixture: gold with Medicaid rows)
 
@@ -33,7 +36,8 @@ def test_delta_names_new_and_breaking_changes():
 
 def test_block_counts_only_what_changed_in_the_right_number():
     b = changelog.render_block(D14, D13, counts(new_packages=319, class_changes=1), {"condition_links": 18132},
-                               {"dim_condition": 0, "dim_product": 5}, {"dim_condition": {"before": None, "after": 0}},
+                               {"dim_condition": 0, "dim_product": 5},
+                               {"dim_condition": {"before": None, "after": 0}, "dim_old": {"before": 7, "after": None}},
                                changelog.definition_delta(DEFS, DEFS), "abc1234")
     assert b.startswith("<!-- generated:begin snapshot=2026-12-14 -->") and b.endswith("<!-- generated:end -->")
     assert "- 319 new packages" in b and "- 1 pharmacologic class link added or removed" in b
@@ -41,6 +45,7 @@ def test_block_counts_only_what_changed_in_the_right_number():
     assert "- 18,132 ingredient and condition links" in b
     assert "**Empty gold tables:** `dim_condition`" in b
     assert "| `dim_condition` | new | 0 |" in b
+    assert "| `dim_old` | 7 | removed |" in b
     assert "**Table definitions since `abc1234`:** no change." in b
 
 
@@ -149,3 +154,17 @@ def test_cli_prints_the_block_and_checks(built, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["-q", "changelog-check", "--snapshot", "2026-12-21"])
     assert e.value.code == 1
+
+
+def test_a_snapshot_with_only_medicaid_files_gets_its_block(tmp_path):
+    """The change report waits for FDA package files; the changelog entry for such a snapshot cannot."""
+    full = tmp_path / "full"
+    _raw(full)
+    root = tmp_path / "data"
+    for when in (PRE, BASE, REFRESH):
+        (root / "raw").mkdir(parents=True, exist_ok=True)
+        shutil.copytree(full / "raw" / when.isoformat(), root / "raw" / when.isoformat())
+        pipeline.build_snapshot(root, when, gold=when >= BASE)
+    b = changelog.block_for(root, REFRESH, None)
+    assert f"**Data compared with {BASE.isoformat()}:**" in b
+    assert "- 1 Medicaid utilization quarter loaded" in b
