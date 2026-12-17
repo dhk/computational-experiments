@@ -52,11 +52,12 @@ of their own (`raw/<date>/`, then `register`, then `build`) between two weekly r
    - a gold table that lost more than 10% of its rows or went to zero;
    - over 500 rejects for a reason the last build didn't have;
    - a source that failed to download.
-7. Without `--publish`, it stops at `built-waiting-for-load`. Gate C in `runbook.md` then
-   loads it.
+7. Without `--publish`, it stops at `built-waiting-for-load`. The changelog entry
+   (`runbook.md`, "Changelog") and gate C then load it.
 8. With `--publish`, and only after a clean step 6, it runs `bq-sync` as a dry run. If that
    shows any difference, it stops (gate B). Otherwise it runs `bq-load <date> --execute`,
    then `bq-check <date>`.
+   It does not write or check the changelog entry, so with `--publish` the entry follows the load.
 
 | Exit | Meaning |
 |---|---|

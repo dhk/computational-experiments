@@ -4,6 +4,8 @@ An integrated, public view of U.S. drugs keyed on the National Drug Code (NDC): 
 
 **To use the data, [start here](docs/start-here.md).**
 
+**What changed in each snapshot: [`CHANGELOG.md`](CHANGELOG.md).**
+
 ## Status
 
 Silver and gold are public in BigQuery (`computational-experiments.ndc` and `ndc_silver`), first released 2026-12-08. Release decisions are in [`docs/design/002-release-decisions.md`](docs/design/002-release-decisions.md); the plan is issue #96.
