@@ -61,6 +61,7 @@ def test_card_is_filled_and_ndc_wide_is_the_default(staged):
     # Column text comes from columns.py, the same as BigQuery's.
     assert "Medicaid utilisation cells under 11" in card or "suppresses counts under 11" in card
     assert "HCPCS Level II code. CPT codes are withheld" in card
+    assert f"[changelog]({release_text.CHANGELOG_URL})" in card
 
 
 def test_agent_files_pin_the_tag_and_every_question_ran(staged):

@@ -30,6 +30,7 @@ configs:
 - **Release:** `{{tag}}`, snapshot {{snapshot}} ({{packages}} packages; {{snapshots}} weekly snapshots of history since {{first_snapshot}})
 - **BigQuery:** `{{bq_dataset}}` (same tables and descriptions, plus `*_current` views)
 - **Code and full pipeline:** [github.com/dhk/computational-experiments]({{pipeline}}), Experiment 002
+- **What changed:** [changelog]({{changelog}}), one entry per published snapshot, breaking changes marked
 - **For AI agents:** [`llms.txt`](llms.txt) and [`agents/CONTEXT.md`](agents/CONTEXT.md) (rules, joins, worked queries with results on this release), [`agents/semantics.json`](agents/semantics.json) (the same as data)
 - **Release manifest:** [`release-manifest.json`](release-manifest.json) (file hashes and row counts)
 
