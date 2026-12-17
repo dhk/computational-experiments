@@ -886,6 +886,34 @@ One row per licensed antenna per snapshot: pointing, gain, heights, frequency ra
 | `max_erp_w` | NUMERIC | Highest effective radiated power filed for the antenna or its frequencies, in watts. |
 | `max_eirp_dbm` | NUMERIC | Highest EIRP filed for the antenna's frequencies |
 
+### uls_fact_change
+
+The weekly delta for licences: each licence, location, antenna, frequency or microwave path record added, removed or edited between consecutive snapshots, with the fields that changed. Empty until two comparable snapshots have been built. Grain: one row per record (entity and its key) per change between consecutive snapshots. Primary key: change_date, entity, unique_system_identifier, location_number, antenna_number, frequency_assigned, freq_seq_id, path_number. Join: version_sk_before and version_sk_after to uls_dim_licence.licence_sk (licence rows), uls_fact_antenna_snapshot.antenna_sk (antenna rows) or uls_fact_microwave_path.path_sk (path rows); location and frequency versions are in the silver history tables. Join: unique_system_identifier to every other ULS table. Note: A change is between two snapshots the pipeline downloaded, not the FCC's own action date: a licence edited twice in one week shows once. Note: delete means the record was not in the later file. Whether the FCC's complete files keep cancelled and expired licences has not been checked; read license_status_after on licence updates for cancellations that stay in the file. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.
+
+| Column | Type | Description |
+|---|---|---|
+| `change_date` | DATE | Snapshot date in which the change was seen. The table is partitioned on it. |
+| `change_date_key` | INT64 | change_date as an integer YYYYMMDD, to join dim_date. |
+| `previous_snapshot_date` | DATE | The snapshot compared against, the one before change_date. |
+| `entity` | STRING | Which record changed: licence (uls_hd), location (uls_lo), antenna (uls_an), frequency (uls_fr) or path (uls_pa). The key columns that apply to it are filled; the others are null. |
+| `change_type` | STRING | insert (the record is new in this snapshot), delete (it was in the previous snapshot and is not in this one) or update (it is in both and at least one tracked field changed; see changed_fields). |
+| `unique_system_identifier` | INT64 | ULS's own number for the licence the record belongs to. |
+| `location_number` | INT64 | Location number, for location, antenna and frequency rows. |
+| `antenna_number` | INT64 | Antenna number within its location, for antenna and frequency rows. |
+| `frequency_assigned` | NUMERIC | Assigned frequency in MHz, for frequency rows. |
+| `freq_seq_id` | INT64 | Sequence number that tells apart repeated records of one frequency on one antenna, for frequency rows; can be null. |
+| `path_number` | INT64 | Microwave path number within the licence, for path rows. |
+| `call_sign` | STRING | Call sign of the licence, after the change (before it, for a delete). |
+| `changed_fields` | STRING | For an update, the tracked fields whose value differs, comma-separated, in the order the history tracks them (for example license_status,cancellation_date). Null for an insert or delete. Fields the history only carries, such as last_action_date, never count as a change. |
+| `version_sk_before` | STRING | Surrogate key of the version in force in the previous snapshot. Null for an insert. |
+| `version_sk_after` | STRING | Surrogate key of the version in force in this snapshot. Null for a delete. |
+| `license_status_before` | STRING | Licence status code in the previous snapshot, for licence rows. A is active. |
+| `license_status_after` | STRING | Licence status code in this snapshot, for licence rows. A is active. |
+| `latitude_before` | FLOAT64 | Signed decimal latitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location, as in uls_bridge_structure_location. |
+| `longitude_before` | FLOAT64 | Signed decimal longitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location. |
+| `latitude_after` | FLOAT64 | Signed decimal latitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location. |
+| `longitude_after` | FLOAT64 | Signed decimal longitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location. |
+
 ### uls_fact_microwave_path
 
 One row per microwave path per snapshot, with both ends, their structures, length and bearing. Grain: one row per licence path per snapshot. Primary key: snapshot_date, unique_system_identifier, path_number. Join: transmit_structure_sk and receiver_structure_sk to dim_structure (left joins). Join: licence_sk to uls_dim_licence. Note: Holds every snapshot. Filter to one snapshot_date before counting. Note: length_km (great-circle) and bearing_deg (initial bearing) are computed from the two filed endpoints; they are not measured link data.

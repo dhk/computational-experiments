@@ -512,7 +512,8 @@ columns:
   change_type:
     description: >-
       insert (new registration), delete (registration gone), relocate (point moved
-      more than about 1 cm), status_change or owner_change. One change per row, so
+      more than about 1 cm), status_change, owner_change or height_change (overall
+      height above ground or above mean sea level edited). One change per row, so
       a registration can have several rows on one date.
   lat_before:
     description: Latitude in the previous snapshot, decimal degrees NAD83. Null for an insert.
@@ -532,6 +533,14 @@ columns:
     description: Ownership version (dim_owner.owner_sk) in the previous snapshot.
   owner_sk_after:
     description: Ownership version (dim_owner.owner_sk) in this snapshot.
+  height_agl_before:
+    description: Overall height above ground in the previous snapshot, in metres, as filed. Null for an insert.
+  height_agl_after:
+    description: Overall height above ground in this snapshot, in metres, as filed. Null for a delete.
+  height_amsl_before:
+    description: Overall height above mean sea level in the previous snapshot, in metres, as filed. Null for an insert.
+  height_amsl_after:
+    description: Overall height above mean sea level in this snapshot, in metres, as filed. Null for a delete.
 
 record_types:
   AT:

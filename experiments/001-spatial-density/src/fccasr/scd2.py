@@ -56,6 +56,15 @@ def merged_snapshots(history: pa.Table | None) -> list[str]:
     return json.loads(history.schema.metadata[META_KEY])
 
 
+def merged_snapshots_of(path) -> list[str]:
+    """The snapshot dates merged into the history file at ``path``, oldest first; [] if it is missing."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    meta = pq.read_schema(path).metadata or {}
+    return sorted(json.loads(meta.get(META_KEY, b"[]")))
+
+
 def _with_meta(table: pa.Table, snapshots: list[str]) -> pa.Table:
     meta = dict(table.schema.metadata or {})
     meta[META_KEY] = json.dumps(sorted(snapshots)).encode()

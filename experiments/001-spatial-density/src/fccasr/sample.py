@@ -6,8 +6,8 @@ All names, numbers and addresses are invented. Layouts follow
 Snapshot 2026-11-22: registrations 1000001 (corporation, constructed),
 1000002 (individual, granted, two array positions), 1000003 (constructed).
 Snapshot 2026-11-29: 1000001 moves about 30 m and its owner's phone changes
-(contact details only, so no new owner version), 1000002 becomes constructed
-and its owner moves town, 1000003 disappears, 1000004 appears with a
+(contact details only, so no new owner version), 1000002 becomes constructed,
+15 m taller, and its owner moves town, 1000003 disappears, 1000004 appears with a
 representative record whose name holds a stray ``|`` (too many fields).
 The applications file carries two earlier owners of 1000001 for backfill.
 """
@@ -64,6 +64,9 @@ def registrations(snapshot: date) -> dict[str, list[str]]:
         _ra("1000001", 101, "C", date_constructed="06/01/2010", date_action="06/02/2010"),
         _ra("1000002", 102, "G" if first else "C", date_action="03/03/2020",
             date_constructed="" if first else "11/25/2026",
+            # built taller than filed: a height_change in the weekly delta
+            overall_height_above_ground="61.0" if first else "76.0",
+            overall_height_amsl="361.0" if first else "376.0",
             date_issued="02/30/2020"),  # impossible date, lands in rejects
     ]
     co = [

@@ -14,6 +14,10 @@ the ASR gold tables (``<data>/gold``) when they exist:
   gain, height, and its frequency range and power from the frequency records.
 * ``uls_fact_microwave_path``: one row per path per snapshot with both
   endpoints, their structure keys, length and bearing.
+* ``uls_fact_change``: the weekly delta. One row per licence, location,
+  antenna, frequency or path record added, removed or edited between two
+  consecutive snapshots, read from the SCD2 histories, with the tracked
+  fields that changed (:func:`change_sql`).
 
 Filed values stay as filed, with two exceptions and some flags. A coordinate
 outside -90/90 or -180/180, or not finite, is nulled with everything computed from
@@ -29,13 +33,30 @@ signal reaches.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 
-from .. import duck
-from .silver import ANTENNA, LICENCE, LOCATION, PATH, coordinate_status_sql, history_path
+from .. import duck, scd2
+from .silver import (
+    ANTENNA,
+    FREQUENCY,
+    LICENCE,
+    LOCATION,
+    PATH,
+    SPECS,
+    coordinate_status_sql,
+    history_path,
+)
 
 GOLD_TABLES = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
-               "uls_fact_microwave_path")
+               "uls_fact_microwave_path", "uls_fact_change")
+# The weekly delta: which record each history describes, in uls_fact_change.entity.
+CHANGE_ENTITIES = {LICENCE.name: "licence", LOCATION.name: "location", ANTENNA.name: "antenna",
+                   FREQUENCY.name: "frequency", PATH.name: "path"}
+CHANGE_TYPES = ("insert", "delete", "update")
+# Key columns of uls_fact_change, in order; each entity fills the ones its key has.
+CHANGE_KEYS = ("unique_system_identifier", "location_number", "antenna_number", "frequency_assigned",
+               "freq_seq_id", "path_number")
 # Which family a licence came from is the one service grouping the FCC files give
 # directly: each complete zip holds a defined set of radio services.
 SERVICE_GROUPS = {"micro": "Microwave", "cell": "Cellular (site-based)", "lmpriv": "Private land mobile",
@@ -149,6 +170,85 @@ def _as_of(alias: str, key_on: str, snap: str = "s.snapshot_date") -> str:
 def _then(con, base: str, other: str, cols: str, on: str) -> None:
     """Left-join ``other`` onto every row of temp table ``base`` (aliased ``s``), adding ``cols``."""
     con.sql(f"create or replace temp table {base} as select s.*, {cols} from {base} s left join {other} on {on}")
+
+
+def snapshot_pairs(snapshots) -> list[tuple[str, str]]:
+    """(previous, current) for each pair of consecutive snapshot dates, oldest first."""
+    snaps = sorted(set(snapshots))
+    return list(pairwise(snaps))
+
+
+def change_sql(spec: scd2.SCD2Spec, history: str, pairs: list[tuple[str, str]]) -> str:
+    """The weekly delta for one SCD2 history: a select with uls_fact_change's columns.
+
+    Between each pair of consecutive merged snapshots, a key whose observed
+    version closed on the later date and that opened a new one on it was
+    edited (``update``, with the tracked fields that differ); one that only
+    closed was removed (``delete``); one that only opened was added
+    (``insert``). Versions reconstructed from dated events (not ``observed``)
+    are left out: they are history before the first snapshot, not a change
+    between two of them. Empty when fewer than two snapshots are merged.
+    """
+    cols = ["change_date", "change_date_key", "previous_snapshot_date", "entity", "change_type",
+            *CHANGE_KEYS, "call_sign", "changed_fields", "version_sk_before", "version_sk_after",
+            "license_status_before", "license_status_after",
+            "latitude_before", "longitude_before", "latitude_after", "longitude_after"]
+    types = {"change_date": "date", "change_date_key": "integer", "previous_snapshot_date": "date",
+             "entity": "varchar", "change_type": "varchar", "unique_system_identifier": "bigint",
+             "location_number": "integer", "antenna_number": "integer",
+             "frequency_assigned": "decimal(16,8)", "freq_seq_id": "integer", "path_number": "integer",
+             "call_sign": "varchar", "changed_fields": "varchar", "version_sk_before": "varchar",
+             "version_sk_after": "varchar", "license_status_before": "varchar",
+             "license_status_after": "varchar", "latitude_before": "double", "longitude_before": "double",
+             "latitude_after": "double", "longitude_after": "double"}
+    if not pairs:
+        return "select " + ", ".join(f"null::{types[c]} as {c}" for c in cols) + " where false"
+    values = ", ".join(f"(date '{prev}', date '{cur}')" for prev, cur in pairs)
+    on = " and ".join(f"c.{k} is not distinct from o.{k}" for k in spec.key)
+    call = "callsign" if "callsign" in spec.carried else "call_sign"
+    changed = ", ".join(f"case when c.{t} is distinct from o.{t} then '{t}' end" for t in spec.tracked)
+
+    def both(col: str) -> str:
+        return f"coalesce(o.{col}, c.{col})"
+
+    def valid(prefix: str, col: str) -> str:
+        # Same rule as every other ULS gold coordinate (issue #61): a filed value that is not a
+        # location is null here and stays as filed in silver.
+        status = coordinate_status_sql(f"{prefix}.latitude", f"{prefix}.longitude")
+        return f"case when {status} = 'valid' then cast({prefix}.{col} as double) end"
+
+    picked = {
+        "change_date": "coalesce(o.cur, c.cur)",
+        "change_date_key": "cast(strftime(coalesce(o.cur, c.cur), '%Y%m%d') as integer)",
+        "previous_snapshot_date": "coalesce(o.prev, c.prev)", "entity": f"'{CHANGE_ENTITIES[spec.name]}'",
+        "change_type": ("case when c.attr_hash is null then 'insert' when o.attr_hash is null then 'delete' "
+                        "else 'update' end"),
+        "call_sign": both(call),
+        "changed_fields": f"case when c.attr_hash is not null and o.attr_hash is not null "
+                          f"then concat_ws(',', {changed}) end",
+        "version_sk_before": f"c.{spec.sk}", "version_sk_after": f"o.{spec.sk}",
+    }
+    for k in CHANGE_KEYS:
+        picked[k] = both(k) if k in spec.key else "null"
+    if "license_status" in spec.tracked:
+        picked |= {"license_status_before": "c.license_status", "license_status_after": "o.license_status"}
+    if "latitude" in spec.tracked:
+        picked |= {"latitude_before": valid("c", "latitude"), "longitude_before": valid("c", "longitude"),
+                   "latitude_after": valid("o", "latitude"), "longitude_after": valid("o", "longitude")}
+    select = ", ".join(f"cast({picked.get(c, 'null')} as {types[c]}) as {c}" for c in cols)
+    return f"""
+        with p(prev, cur) as (values {values}),
+        closed as (
+            select h.*, p.prev, p.cur from {history} h join p on h.valid_to = p.cur
+            where h.history_source = '{scd2.OBSERVED}' and h.valid_from <= p.prev
+        ),
+        opened as (
+            select h.*, p.prev, p.cur from {history} h join p on h.valid_from = p.cur
+            where h.history_source = '{scd2.OBSERVED}'
+        )
+        select {select}
+        from closed c full outer join opened o on o.cur = c.cur and {on}
+    """
 
 
 def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = None) -> dict:
@@ -353,6 +453,16 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
         order by s.snapshot_date, s.unique_system_identifier, s.path_number
     """)
     con.sql("drop table _pa")
+    # The weekly delta, from the histories, which already compare each snapshot with the one before.
+    parts = []
+    for spec in SPECS:
+        path = history_path(silver_root, spec)
+        if path.exists():
+            con.sql(f"create or replace view {spec.name}_h as select * from read_parquet('{path}')")
+            parts.append(change_sql(spec, f"{spec.name}_h", snapshot_pairs(scd2.merged_snapshots_of(path))))
+    con.sql("create temp table uls_fact_change as select * from ("
+            + " union all ".join(f"select * from ({q})" for q in (parts or [change_sql(LICENCE, "", [])]))
+            + ") order by change_date, entity, " + ", ".join(CHANGE_KEYS) + ", change_type")
     report = {}
     for t in GOLD_TABLES:
         report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
