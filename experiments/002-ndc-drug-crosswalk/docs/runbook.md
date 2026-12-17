@@ -20,7 +20,7 @@ earlier yes for another snapshot is not that yes.
 |---|---|---|
 | A | building without a source file that is missing (phase 2) | which files are missing |
 | B | `bq-sync --execute`, if the dry run shows any difference (phase 4) | the dry-run output |
-| C | `bq-load <date> --execute` (phase 4): this publishes | the dry-run output, the build summary, and that readers see it at once |
+| C | `bq-load <date> --execute` (phase 4): this publishes | the dry-run output, the build summary, the snapshot's changelog entry, and that readers see it at once |
 | D | a new or changed public grant (phase 6) | the `bq-check` result and the grant dry run |
 
 Also stop and report, without trying a workaround, if any command fails twice, a check is not
@@ -140,6 +140,37 @@ Read the printed summary and compare it with the previous snapshot's report
   snapshot's packages each time (about 675,000 rows), so check that its latest `snapshot_date`
   matches `ndc_wide`'s row count instead.
 
+## Changelog
+
+People use this data, so every snapshot gets an entry in `CHANGELOG.md` before it is loaded. Its
+numbers are generated; its words say what a user would notice. Write it after phase 3, from a branch
+off `origin/main` in the checks worktree:
+
+```bash
+cd "$CODE"
+git fetch origin && git switch -c "docs/002-changelog-$SNAP" origin/main
+uv run ndcx --data "$D" release-notes "$SNAP"            # read only: prints the generated block
+uv run ndcx --data "$D" release-notes "$SNAP" --write    # adds the entry, recording this commit on it
+```
+
+`--write` moves the lines under `## Unreleased` into the new entry as its words; if there were none it
+writes `TODO`. Edit the words above the generated block: what was added, fixed or found wrong, and any
+change that can break a query (a removed or renamed table or column, a changed type). An entry that
+lists **Empty gold tables** must say why. Then:
+
+```bash
+uv run ndcx changelog-check --snapshot "$SNAP"   # must print "changelog-check OK"
+git add CHANGELOG.md && git commit -m "002: changelog for snapshot $SNAP"
+git push -u origin "docs/002-changelog-$SNAP"    # then open a draft pull request
+```
+
+Show DHK the entry with the gate C request. The block compares table definitions with the commit the
+previous entry recorded, so build, `release-notes` and `bq-load` from the same commit.
+
+Between releases, a pull request that changes a published table's definition (`bigquery/schemas`
+silver or gold, or `bigquery/ddl`) adds a line under `## Unreleased`; CI fails it otherwise, unless it
+carries the `no changelog` label because users will not notice.
+
 ## Phase 4: load into BigQuery (publishes)
 
 ```bash
@@ -219,7 +250,8 @@ Send DHK one short report:
 4. `retention --check` and `bq-check` results, word for word.
 5. What is public now, and what still waits for him.
 6. The run-log lines: `"$RUN" --tail 20 ndcx`.
-7. The week's change counts (read-only, reads gold only): `uv run ndcx --data "$D" changes | head -30`.
+7. The changelog pull request's address, and whether `changelog-check --snapshot "$SNAP"` passed.
+8. The week's change counts (read-only, reads gold only): `uv run ndcx --data "$D" changes | head -30`.
    This is the weekly change report the site publishes at /changes/; the counts show what moved.
    `site-export` compares each week with the previous export (`--previous`, default the newest earlier
    `$D/site/<date>`). A week that comes out different is marked revised, with its old file kept under

@@ -21,9 +21,10 @@ ROLES_FOR = {
     "build": ("shared", "trial"), "rebuild": ("shared", "trial"), "sample": ("trial",),
     "bq-load": ("shared",), "bq-public": ("shared",), "bq-check": ("shared",),
     "site-export": ("shared",), "hf-stage": ("shared",), "changes": ("shared", "trial"),
+    "release-notes": ("shared", "trial"),
 }
 # Commands that only read the data folder; every other one above holds its lock (dataroot.lock).
-READ_ONLY = {"bq-check", "changes"}
+READ_ONLY = {"bq-check", "changes", "release-notes"}  # release-notes writes CHANGELOG.md, not data
 
 
 def main(argv=None) -> None:
@@ -115,6 +116,18 @@ def main(argv=None) -> None:
 
     ch = sub.add_parser("changes", help="print each week's change counts from gold (writes nothing)")
     ch.add_argument("--week", type=date.fromisoformat, help="print this week's full report instead of the counts")
+
+    rn = sub.add_parser("release-notes", help="print a snapshot's generated changelog block (data counts, row "
+                        "counts, table definition changes); --write puts it into CHANGELOG.md")
+    rn.add_argument("snapshot_date", type=date.fromisoformat)
+    rn.add_argument("--since", metavar="REF", help="git ref whose table definitions to compare with (default: the "
+                    "commit recorded on the previous entry; none means first release)")
+    rn.add_argument("--write", action="store_true", help="write the block into CHANGELOG.md, adding the entry if "
+                    "needed (the Unreleased notes become its words) and recording this commit on it")
+    cc = sub.add_parser("changelog-check", help="fail if CHANGELOG.md is malformed, if definition files changed "
+                        "since --base without it, or if --snapshot has no finished entry (takes no data folder)")
+    cc.add_argument("--base", metavar="REF", help="compare files changed since this ref (a pull request's base)")
+    cc.add_argument("--snapshot", type=date.fromisoformat, help="the snapshot about to be released")
 
     hf = sub.add_parser("hf-stage", help="copy one snapshot's gold Parquet files and write the Hugging Face card, "
                         "agent files and release manifest into an empty folder (uploads nothing)")
@@ -255,6 +268,44 @@ def _run(args) -> None:
         except changes.ChangesError as e:
             sys.exit(f"changes: {e}")
         print(json.dumps(result, indent=2, default=site._jsonable))
+    elif args.cmd == "release-notes":
+        _release_notes(args)
+    elif args.cmd == "changelog-check":
+        _changelog_check(args)
+
+
+def _release_notes(args) -> None:
+    from . import changelog, changes
+    text = changelog.CHANGELOG.read_text()
+    since = args.since or changelog.previous_code(text, args.snapshot_date)
+    try:
+        block = changelog.block_for(args.data, args.snapshot_date, since)
+    except (changelog.ChangelogError, changes.ChangesError) as e:
+        sys.exit(f"release-notes: {e}")
+    if not args.write:
+        print(block)
+        return
+    code = changelog._git("rev-parse", "--short", "HEAD").strip()
+    if changelog._git("status", "--porcelain", "--", str(HERE / "src"), str(HERE / "bigquery")).strip():
+        code += "+dirty"
+    changelog.CHANGELOG.write_text(changelog.write_entry(text, args.snapshot_date, block, code))
+    print(f"release-notes: wrote the {args.snapshot_date} entry in {changelog.CHANGELOG}; say what changed above "
+          "its block, then commit it", file=sys.stderr)
+
+
+def _changelog_check(args) -> None:
+    from . import changelog
+    found = changelog.problems(changelog.CHANGELOG.read_text(), args.snapshot)
+    if args.base:
+        hit = changelog.missing_entry(changelog.changed_files(args.base))
+        if hit:
+            found.append("these change what a published table holds or how it is described, but CHANGELOG.md "
+                         "is unchanged; add a line under Unreleased (or label the pull request 'no changelog' "
+                         "if users will not notice): " + ", ".join(hit))
+    for p in found:
+        print(f"PROBLEM  {p}")
+    print("changelog-check OK" if not found else f"changelog-check: {len(found)} problem(s)")
+    sys.exit(1 if found else 0)
 
 
 def _hf_stage(args) -> None:

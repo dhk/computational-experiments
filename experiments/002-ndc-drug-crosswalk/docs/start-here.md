@@ -11,6 +11,8 @@ U.S. drugs keyed on the National Drug Code (NDC), joined from FDA, NLM and CMS p
 
 Anyone with a Google account can query it. Queries are billed to your own Google Cloud project. Every table and column has a description in BigQuery.
 
+What changed in each weekly snapshot, and anything that could break a query, is in [`CHANGELOG.md`](../CHANGELOG.md).
+
 ## Which table
 
 | You want | Use |

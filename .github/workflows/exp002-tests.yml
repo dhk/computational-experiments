@@ -2,6 +2,8 @@ name: Experiment 002 tests
 
 on:
   pull_request:
+    # labeled/unlabeled so that adding or removing "no changelog" runs the changelog check again
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths: ["experiments/002-ndc-drug-crosswalk/**", ".github/workflows/exp002-tests.yml"]
   push:
     branches: [main]
@@ -18,8 +20,13 @@ jobs:
         working-directory: experiments/002-ndc-drug-crosswalk
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the changelog check diffs against the pull request's base
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
       - run: uv sync --locked --extra dev
       - run: uv run pytest -q
+      - name: Changelog line for changes to published tables
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no changelog')
+        run: uv run ndcx changelog-check --base ${{ github.event.pull_request.base.sha }}
