@@ -1,0 +1,64 @@
+{
+  "synthetic": true,
+  "releases": [
+    "2026-01-04",
+    "2026-01-11"
+  ],
+  "rows": [
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": "001",
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": "002",
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": "003",
+      "status_code": "G"
+    },
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": "004",
+      "status_code": "I"
+    },
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": null,
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-04",
+      "registration_number": "001",
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-11",
+      "registration_number": "001",
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-11",
+      "registration_number": "002",
+      "status_code": "I"
+    },
+    {
+      "snapshot_date": "2026-01-11",
+      "registration_number": "003",
+      "status_code": "C"
+    },
+    {
+      "snapshot_date": "2026-01-11",
+      "registration_number": "005",
+      "status_code": "G"
+    },
+    {
+      "snapshot_date": "2026-01-11",
+      "registration_number": "006",
+      "status_code": "P"
+    }
+  ]
+}

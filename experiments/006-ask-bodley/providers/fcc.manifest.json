@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1",
+  "provider_id": "fcc-wireless",
+  "provider_version": "0.1.0",
+  "owner": "dhk",
+  "datasets": [
+    {
+      "version": "0.1.0",
+      "classification": "public",
+      "license": "CC-BY-4.0",
+      "release_resolver": "approved-release-registry",
+      "id": "fcc.asr",
+      "description": "FCC ASR registration snapshots",
+      "grain": "registration per snapshot",
+      "keys": [
+        "snapshot_date",
+        "registration_number"
+      ],
+      "units": [
+        "registrations"
+      ],
+      "temporal_semantics": "weekly source snapshot date; no implicit latest",
+      "source_uri": "https://fcc-wireless.dhk.io/",
+      "attribution": "FCC",
+      "coverage": "ASR registrations only; not every transmitting site",
+      "null_policy": "exclude null registration keys and report exclusions",
+      "join_policy": "no joins in initial method",
+      "metadata_ref": "fixtures/fcc.json",
+      "expertise_ref": "docs/design/003-contract-and-benchmark.md"
+    }
+  ],
+  "methods": [
+    {
+      "id": "fcc.count_registrations",
+      "version": "0.1.0",
+      "datasets": [
+        "fcc.asr"
+      ],
+      "description": "Count distinct non-null registrations in a pinned snapshot, optionally by status",
+      "keywords": [
+        "registration",
+        "ASR",
+        "tower",
+        "constructed",
+        "FCC"
+      ],
+      "input_schema_ref": "contracts/method-schemas.json",
+      "output_schema_ref": "contracts/method-schemas.json",
+      "implementation_id": "fcc-count-v1",
+      "knowledge_refs": [],
+      "limitations": [
+        "ASR registration counts are not coverage or antenna counts"
+      ],
+      "preconditions": [
+        "approved fixture snapshot",
+        "no geography filter without reviewed join"
+      ],
+      "aggregation": "COUNT DISTINCT registration_number excluding nulls, optionally filter status_code",
+      "evaluation_ref": "benchmarks/cases.json",
+      "read_only": true
+    }
+  ]
+}

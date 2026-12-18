@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1",
+  "provider_id": "drugs",
+  "provider_version": "0.1.0",
+  "owner": "dhk",
+  "datasets": [
+    {
+      "version": "0.1.0",
+      "classification": "public",
+      "license": "CC-BY-4.0",
+      "release_resolver": "approved-release-registry",
+      "id": "drugs.ndc",
+      "description": "NDC package snapshots and as-of dimensions",
+      "grain": "one package per weekly snapshot",
+      "keys": [
+        "snapshot_date",
+        "ndc11"
+      ],
+      "units": [
+        "packages"
+      ],
+      "temporal_semantics": "source snapshot date, not marketing start date",
+      "source_uri": "https://drugs.dhk.io/",
+      "attribution": "FDA, NLM and CMS",
+      "coverage": "listed packages in released snapshot; not clinical indications",
+      "null_policy": "reject missing lookup key or duplicate package",
+      "join_policy": "fact package_sk and product_sk join to unique as-of dimensions",
+      "metadata_ref": "fixtures/drugs.json",
+      "expertise_ref": "docs/design/003-contract-and-benchmark.md"
+    }
+  ],
+  "methods": [
+    {
+      "id": "drugs.lookup_package",
+      "version": "0.1.0",
+      "datasets": [
+        "drugs.ndc"
+      ],
+      "description": "Lookup exact eleven-digit package NDC at a pinned snapshot",
+      "keywords": [
+        "NDC",
+        "package",
+        "drug",
+        "product",
+        "lookup"
+      ],
+      "input_schema_ref": "contracts/method-schemas.json",
+      "output_schema_ref": "contracts/method-schemas.json",
+      "implementation_id": "drugs-lookup-v1",
+      "knowledge_refs": [],
+      "limitations": [
+        "No therapeutic recommendations or inferred code normalization"
+      ],
+      "preconditions": [
+        "approved fixture snapshot",
+        "exact 11 digit string"
+      ],
+      "aggregation": "exact lookup; zero or one package, no fallback to another snapshot",
+      "evaluation_ref": "benchmarks/cases.json",
+      "read_only": true
+    }
+  ]
+}
