@@ -15,13 +15,14 @@ never breaking. The block at the end of each entry (data counts and table defini
 
 ## Unreleased
 
-Not in the public data yet. These notes become the next snapshot's entry.
+## Snapshot 2026-12-22
+<!-- release: snapshot=2026-12-22 code=355648b -->
 
-- **Source releases recorded:** gold `fact_source_load` gains `source_version`, the release a source file
-  carries (for MED-RT, `2026.11.02`). It is in builds made since 16 Dec 2026 and reaches BigQuery with the
-  next load.
-- **Where to find this changelog:** the Hugging Face card and the `ndc` and `ndc_silver` dataset
-  descriptions in BigQuery link here from the next release.
+Loaded to BigQuery together with every earlier snapshot's bronze and silver partitions, all rebuilt
+from raw with the same code, so every snapshot in BigQuery comes from one build. On Hugging Face as tag
+`snapshot-2026-12-22`.
+
+**Added**
 - **ICD-10-CM diagnosis codes for each condition** ([pull request 136](https://github.com/dhk/computational-experiments/pull/136)),
   matched through the Human Disease Ontology (CC0) and Mondo (CC BY 4.0) by MeSH ID. Gold `dim_icd10cm`
   (CDC NCHS ICD-10-CM codes and titles, with chapters and blocks) and `bridge_condition_icd10cm` (SCD Type 2);
@@ -29,19 +30,54 @@ Not in the public data yet. These notes become the next snapshot's entry.
   its ontology and how it matched (exact, broader, narrower, range, or from an ancestor term), and where
   both ontologies code a condition, whether they agree; disagreements keep both rows. In a trial build of
   snapshot 2026-12-14, 723 of the 1,501 conditions had their own codes and 1,079 had a code once ancestors
-  are counted. Reaches BigQuery and Hugging Face with the first snapshot loaded after the CDC files are in
-  place.
-- **Fixed: labeler names no longer change between builds of the same files.** When a labeler code had
-  two spellings with the same product count and length (130 labelers in snapshot 2026-12-14, for example
-  `Celltrion, Inc.` and `CELLTRION, INC.`), each build picked one at random. That opened false versions in
-  silver `labeler_history` and gold `dim_labeler` and false `labeler_renamed` rows in
-  `fact_package_change`; the weekly renamed count for the same weeks came out as 47, 30 and 71 in
-  different builds. The name is now picked the same way every time, spellings that differ only in case or
-  spacing count as one name, and such a difference no longer opens a version or a `labeler_renamed` row.
-  The false versions already in BigQuery and Hugging Face go when the history is next rebuilt from raw.
-- **Earlier snapshots reloaded to match.** Silver and bronze partitions of every snapshot from
-  2026-12-05 on are reloaded from the same rebuild as the newest one, so silver `labeler` keeps the
-  same names in every snapshot and the ICD-10-CM and ontology tables have their 2026-12-14 partitions.
+  are counted.
+- **Source releases recorded:** gold `fact_source_load` gains `source_version`, the release a source file
+  carries (for MED-RT, `2026.11.02`).
+- **Where to find this changelog:** the Hugging Face card and the `ndc` and `ndc_silver` dataset
+  descriptions in BigQuery link here.
+
+**Fixed**
+- **Labeler names no longer change between builds of the same files** ([pull request 139](https://github.com/dhk/computational-experiments/pull/139)).
+  When a labeler code had two spellings with the same product count and length (130 labelers in snapshot
+  2026-12-14, for example `Celltrion, Inc.` and `CELLTRION, INC.`), each build picked one at random. That
+  opened false versions in silver `labeler_history` and gold `dim_labeler` and false `labeler_renamed`
+  rows in `fact_package_change`; the weekly renamed count for the same weeks came out as 47, 30 and 71 in
+  different builds. The name is now picked the same way every time, and spellings that differ only in case
+  or spacing count as one name. This release replaces the histories with ones rebuilt from raw, so the
+  false versions and renames that snapshot 2026-12-14 published are gone.
+- **Earlier snapshots reloaded to match** ([pull request 141](https://github.com/dhk/computational-experiments/pull/141)).
+  Silver and bronze partitions of every snapshot from 2026-12-05 on are reloaded from the same rebuild as
+  this one, so silver `labeler` has the same names in every snapshot and the ICD-10-CM and ontology tables
+  have their 2026-12-14 partitions.
+
+**Known issues**
+- ICD-10-CM and ontology data start with snapshot 2026-12-14; asking those tables about earlier
+  snapshots returns nothing.
+
+**Breaking changes:** none.
+
+<!-- generated:begin snapshot=2026-12-22 -->
+Made by `ndcx release-notes`; change the words above it, not this block.
+
+**Data compared with 2026-12-14:**
+- 290 new products
+- 649 new packages
+- 210 products no longer listed
+- 463 packages no longer listed
+- 46 products listed again
+- 144 products changed
+- 183 packages changed
+- 106 products with fields filled in
+- 190 packages with fields filled in
+- 2 labelers renamed
+- 10 pharmacologic class links added or removed
+- 3 NADAC price rises
+- 52 packages with a first NADAC price
+
+**Table definitions since `39ab31c`:**
+- New tables: `silver.condition_icd10cm`, `silver.condition_icd10cm_history`, `silver.disease_isa`, `silver.disease_xref`, `silver.icd10cm_code`, `silver.icd10cm_code_history`, `gold.bridge_condition_icd10cm`, `gold.dim_icd10cm`
+- New columns: `gold.fact_source_load.source_version (STRING)`
+<!-- generated:end -->
 
 ## Snapshot 2026-12-14
 <!-- release: snapshot=2026-12-14 code=39ab31c -->
