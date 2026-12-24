@@ -15,6 +15,9 @@ never breaking. The block at the end of each entry (data counts and table defini
 
 ## Unreleased
 
+## Snapshot 2026-12-22
+<!-- release: snapshot=2026-12-22 code=355648b -->
+
 Not in the public data yet. These notes become the next snapshot's entry.
 
 - **Source releases recorded:** gold `fact_source_load` gains `source_version`, the release a source file
@@ -42,6 +45,29 @@ Not in the public data yet. These notes become the next snapshot's entry.
 - **Earlier snapshots reloaded to match.** Silver and bronze partitions of every snapshot from
   2026-12-05 on are reloaded from the same rebuild as the newest one, so silver `labeler` keeps the
   same names in every snapshot and the ICD-10-CM and ontology tables have their 2026-12-14 partitions.
+
+<!-- generated:begin snapshot=2026-12-22 -->
+Made by `ndcx release-notes`; change the words above it, not this block.
+
+**Data compared with 2026-12-14:**
+- 290 new products
+- 649 new packages
+- 210 products no longer listed
+- 463 packages no longer listed
+- 46 products listed again
+- 144 products changed
+- 183 packages changed
+- 106 products with fields filled in
+- 190 packages with fields filled in
+- 2 labelers renamed
+- 10 pharmacologic class links added or removed
+- 3 NADAC price rises
+- 52 packages with a first NADAC price
+
+**Table definitions since `39ab31c`:**
+- New tables: `silver.condition_icd10cm`, `silver.condition_icd10cm_history`, `silver.disease_isa`, `silver.disease_xref`, `silver.icd10cm_code`, `silver.icd10cm_code_history`, `gold.bridge_condition_icd10cm`, `gold.dim_icd10cm`
+- New columns: `gold.fact_source_load.source_version (STRING)`
+<!-- generated:end -->
 
 ## Snapshot 2026-12-14
 <!-- release: snapshot=2026-12-14 code=39ab31c -->
