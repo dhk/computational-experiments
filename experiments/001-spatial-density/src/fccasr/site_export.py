@@ -226,7 +226,7 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
                 paths.setdefault(here, []).append(
                     {"call_sign": p["call_sign"], "service": _service(p), "path_number": p["path_number"],
                      "frequency_mhz": _num(p["f"], 3), "length_km": _num(p["length_km"], 2), "end": end,
-                     "other_end": {"registration_number": there if there in by_reg else None,
+                     "other_end": {"registration_number": there,
                                    "lat": _num(lat, 5), "lon": _num(lon, 5)},
                      "uls_record_url": f"{ULS_RECORD_URL}{p['usi']}" if p["usi"] is not None else None})
 

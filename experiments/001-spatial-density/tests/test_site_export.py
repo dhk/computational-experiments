@@ -137,3 +137,4 @@ def test_an_export_with_no_pages_still_has_its_folders(root, tmp_path):
     for sub in ("structures", "places", "search/reg"):
         assert (tmp_path / sub).is_dir(), sub
     assert meta["states"] == []
+

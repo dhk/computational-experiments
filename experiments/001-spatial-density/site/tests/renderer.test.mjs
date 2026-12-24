@@ -121,7 +121,11 @@ test("robots.txt and sitemaps list every HTML page", { skip }, () => {
   const urls = [...show("/sitemaps/1.xml").body.toString().matchAll(/<loc>https:\/\/fcc-wireless\.dhk\.io([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.ok(urls.includes("/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
   assert.ok(!urls.includes("/404") && !urls.some((u) => u.endsWith(".md")));
-  assert.equal(show("/sitemaps/2.xml").status, 404);
+  // Shards of 10,000 pages: every shard the index lists is served, and the one after it is not.
+  const shards = [...show("/sitemap.xml").body.toString().matchAll(/\/sitemaps\/(\d+)\.xml/g)].map((m) => Number(m[1]));
+  assert.deepEqual(shards, shards.map((_, i) => i + 1));
+  for (const n of shards) assert.equal(show(`/sitemaps/${n}.xml`).status, 200, String(n));
+  assert.equal(show(`/sitemaps/${shards.length + 1}.xml`).status, 404);
 });
 
 test("the release is a handful of files and the stylesheet is one of them", { skip }, () => {
