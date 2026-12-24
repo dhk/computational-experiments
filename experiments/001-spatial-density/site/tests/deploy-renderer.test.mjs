@@ -62,9 +62,9 @@ test("a deploy uploads, passes the trial, switches the one live link and prints 
   assert.match(r.stdout, /To switch back: .*releases\/20261215T023356Z/);
   assert.ok(fs.existsSync(path.join(t.base, "releases", "20261215T023356Z", "index.html")), "the static release is kept");
   // The live site renders through the default database link.
-  const page = spawnSync("php", ["app/check.php", "--show", "/summary/"], { cwd: path.join(t.base, "current"), encoding: "utf8" });
+  const page = spawnSync("php", ["app/check.php", "--show", "/states/"], { cwd: path.join(t.base, "current"), encoding: "utf8" });
   assert.match(page.stderr, /^200/);
-  assert.match(page.stdout, /aria-current="page">Summary</);
+  assert.match(page.stdout, /aria-current="page">States</);
   const mode = (p) => (fs.statSync(p).mode & 0o777).toString(8);
   assert.equal(mode(path.join(t.base, "releases", "r1", "index.php")), "644");
   assert.equal(mode(path.join(t.base, "releases", "r1", "app")), "755");
@@ -122,7 +122,7 @@ test("a second deploy of the same snapshot leaves the live release alone, and th
   assert.equal(spawnSync("bash", ["-c", back], { cwd: path.join(t.base, "..") }).status, 0);
   assert.equal(fs.readlinkSync(path.join(t.base, "current")), "releases/r1");
   // After the switch back the live site renders from r1's own database through the default lookup.
-  const page = spawnSync("php", ["app/check.php", "--show", "/summary/"], { cwd: path.join(t.base, "current"), encoding: "utf8", env: { ...process.env, SITE_DB: "" } });
+  const page = spawnSync("php", ["app/check.php", "--show", "/states/"], { cwd: path.join(t.base, "current"), encoding: "utf8", env: { ...process.env, SITE_DB: "" } });
   assert.match(page.stderr, /^200/);
   const where = spawnSync("php", ["-r", "require 'app/renderer.php'; echo realpath(site_db_path());"], { cwd: path.join(t.base, "current"), encoding: "utf8", env: { ...process.env, SITE_DB: "" } });
   assert.equal(path.basename(where.stdout), firstDb);
@@ -169,4 +169,15 @@ test("old renderer releases go with their databases; live, previous, static and 
     ["r3.sqlite", "r4.sqlite", "20261215T050404Z.sqlite"].sort());
   for (const r of ["r3", "r4"]) assert.ok(fs.existsSync(path.join(t.base, "releases", r, "db.sqlite")), `${r} can still be switched to`);
   assert.equal(t.run("--release", "r5", "--keep", "x").status, 2);
+});
+
+test("the first deploy to a new subdomain folder, with no live release yet, goes live and prints no way back", { skip }, () => {
+  const t = setup();
+  fs.rmSync(t.base, { recursive: true, force: true });
+  const r = t.run("--release", "first", "--execute");
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(fs.readlinkSync(path.join(t.base, "current")), "releases/first");
+  assert.doesNotMatch(r.stdout, /To switch back/);
+  const page = spawnSync("php", ["app/check.php", "--show", "/states/"], { cwd: path.join(t.base, "current"), encoding: "utf8" });
+  assert.match(page.stderr, /^200/);
 });
