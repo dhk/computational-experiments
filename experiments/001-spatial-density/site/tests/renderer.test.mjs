@@ -115,7 +115,8 @@ test("robots.txt and sitemaps list every HTML page", { skip }, () => {
   pack();
   const robots = show("/robots.txt").body.toString();
   assert.match(robots, /Sitemap: https:\/\/fcc-wireless\.dhk\.io\/sitemap\.xml/);
-  assert.match(robots, /Disallow: \//, "the sample build asks crawlers to stay away");
+  if (process.env.SITE_DATA) assert.doesNotMatch(robots, /Disallow/, "a real build lets crawlers in");
+  else assert.match(robots, /Disallow: \//, "the sample build asks crawlers to stay away");
   assert.match(show("/sitemap.xml").body.toString(), /<loc>https:\/\/fcc-wireless\.dhk\.io\/sitemaps\/1\.xml<\/loc>/);
   const urls = [...show("/sitemaps/1.xml").body.toString().matchAll(/<loc>https:\/\/fcc-wireless\.dhk\.io([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.ok(urls.includes("/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
@@ -168,4 +169,17 @@ test("the map is packed as plain files at /map/ and listed in the sitemap", { sk
   assert.match(fs.readFileSync(path.join(release, ".htaccess"), "utf8"), /RewriteRule \^map\/\$ map\/index\.html/);
   const bad = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out2"), "--map", path.join(tmp, "nothing")], { encoding: "utf8" });
   assert.notEqual(bad.status, 0);
+});
+
+test("a pack folder reused for a later snapshot keeps one database", { skip: false }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "repack-"));
+  const out = path.join(tmp, "out");
+  fs.mkdirSync(out);
+  fs.writeFileSync(path.join(out, "fcc-wireless-2000-01-01.sqlite"), "older snapshot");
+  fs.writeFileSync(path.join(out, "keep.txt"), "not a pack database");
+  const r = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", out], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const dbs = fs.readdirSync(out).filter((f) => f.endsWith(".sqlite"));
+  assert.deepEqual(dbs, [path.basename(JSON.parse(r.stdout).database)]);
+  assert.ok(fs.existsSync(path.join(out, "keep.txt")));
 });

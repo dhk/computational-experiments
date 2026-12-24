@@ -65,9 +65,10 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     db_path = os.path.join(a.out, f"fcc-wireless-{snapshot}.sqlite")
     release = os.path.join(a.out, "release")
-    for p in (db_path, db_path + ".part"):
-        if os.path.exists(p):
-            os.remove(p)
+    # One database per pack: an earlier snapshot's file left here would stop the deploy, which takes exactly one.
+    for f in os.listdir(a.out):
+        if f.startswith("fcc-wireless-") and (f.endswith(".sqlite") or f.endswith(".sqlite.part")):
+            os.remove(os.path.join(a.out, f))
     if os.path.exists(release):
         shutil.rmtree(release)
     shutil.copytree(os.path.abspath(a.server), release)
