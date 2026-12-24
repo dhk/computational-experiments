@@ -114,7 +114,11 @@ test("llms.txt, For agents and Access point at the twins, the map and the whole 
   assert.match(llms, /^# FCC towers and microwave links/);
   assert.ok(llms.includes("https://fcc-wireless.dhk.io/for-agents.md"));
   assert.ok(llms.includes("https://huggingface.co/datasets/davehk/fcc-wireless-towers-and-links"));
-  for (const reg of regs) assert.ok(llms.includes(`/structures/${reg}.md`), reg);
+  // llms.txt lists up to 200 structures and sends agents to the state hubs for the rest.
+  const listed = [...llms.matchAll(/\/structures\/(\d+)\.md\)/g)].map((m) => m[1]);
+  assert.equal(listed.length, Math.min(200, regs.length));
+  for (const reg of listed) assert.ok(regs.includes(reg), reg);
+  if (regs.length > 200) assert.match(llms, /more structure pages: list them by state at https:\/\/fcc-wireless\.dhk\.io\/states\.md/);
   for (const p of ["for-agents", "access"]) {
     const page = read(p, "index.html");
     const md = read(`${p}.md`);

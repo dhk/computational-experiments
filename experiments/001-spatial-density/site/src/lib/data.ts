@@ -135,8 +135,10 @@ export function meta(): Meta {
 }
 
 export function structureIds(): string[] {
+  const dir = path.join(DATA_DIR, "structures");
+  if (!fs.existsSync(dir)) return []; // an export where no structure passes the gate
   return fs
-    .readdirSync(path.join(DATA_DIR, "structures"))
+    .readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
     .map((f) => f.slice(0, -5))
     .sort();

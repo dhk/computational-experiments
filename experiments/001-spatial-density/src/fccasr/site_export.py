@@ -244,7 +244,8 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
         for sub in ("structures", "places", "search"):
             shutil.rmtree(out / sub, ignore_errors=True)
         (out / "meta.json").unlink(missing_ok=True)
-    out.mkdir(parents=True, exist_ok=True)
+    for sub in ("structures", "places", "search/reg"):  # present even when no structure passes the gate
+        (out / sub).mkdir(parents=True, exist_ok=True)
 
     places: dict[str, dict] = {}
     search: dict[str, list] = {}

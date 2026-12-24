@@ -120,3 +120,11 @@ def test_cli_needs_an_absolute_out(root):
     r = subprocess.run([sys.executable, "-m", "fccasr", "--data", str(root), "site-export", "--out", "relative"],
                        capture_output=True, text=True, cwd=EXP)
     assert r.returncode != 0 and "absolute" in r.stderr
+
+
+def test_an_export_with_no_pages_still_has_its_folders(root, tmp_path):
+    meta = site_export.export(root / "gold", tmp_path)  # no ULS gold: the linked gate pages nothing
+    assert meta["counts"]["structure_pages"] == 0
+    for sub in ("structures", "places", "search/reg"):
+        assert (tmp_path / sub).is_dir(), sub
+    assert meta["states"] == []
