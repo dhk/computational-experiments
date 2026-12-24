@@ -31,6 +31,14 @@ Not in the public data yet. These notes become the next snapshot's entry.
   snapshot 2026-12-14, 723 of the 1,501 conditions had their own codes and 1,079 had a code once ancestors
   are counted. Reaches BigQuery and Hugging Face with the first snapshot loaded after the CDC files are in
   place.
+- **Fixed: labeler names no longer change between builds of the same files.** When a labeler code had
+  two spellings with the same product count and length (130 labelers in snapshot 2026-12-14, for example
+  `Celltrion, Inc.` and `CELLTRION, INC.`), each build picked one at random. That opened false versions in
+  silver `labeler_history` and gold `dim_labeler` and false `labeler_renamed` rows in
+  `fact_package_change`; the weekly renamed count for the same weeks came out as 47, 30 and 71 in
+  different builds. The name is now picked the same way every time, spellings that differ only in case or
+  spacing count as one name, and such a difference no longer opens a version or a `labeler_renamed` row.
+  The false versions already in BigQuery and Hugging Face go when the history is next rebuilt from raw.
 
 ## Snapshot 2026-12-14
 <!-- release: snapshot=2026-12-14 code=39ab31c -->
