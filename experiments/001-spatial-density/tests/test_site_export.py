@@ -138,3 +138,13 @@ def test_an_export_with_no_pages_still_has_its_folders(root, tmp_path):
         assert (tmp_path / sub).is_dir(), sub
     assert meta["states"] == []
 
+
+
+def test_an_older_snapshot_shows_only_the_history_known_then(root, tmp_path):
+    from datetime import date
+    first = date(2026, 11, 22)
+    _export(root, tmp_path, snapshot_date=first, gate="current")
+    for f in (tmp_path / "structures").glob("*.json"):
+        hist = _read(f)["status_history"]
+        assert all(v["valid_from"] is None or v["valid_from"] <= first.isoformat() for v in hist), f.name
+        assert sum(v["valid_to"] is None for v in hist) <= 1, f.name

@@ -203,10 +203,13 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
     by_reg = {r["reg"]: r for r in structures}
     history: dict[str, list] = {}
     for h in rows(STATUS_HISTORY_SQL):
-        if h["reg"] in by_reg:
+        # Only what was known at the exported snapshot: a later version is left out, and the version
+        # that spans the snapshot is the current one.
+        if h["reg"] in by_reg and (h["valid_from"] is None or h["valid_from"] <= snap):
+            to = h["valid_to"] if h["valid_to"] is not None and h["valid_to"] <= snap else None
             history.setdefault(h["reg"], []).append(
                 {"status": h["status"], "status_code": h["status_code"], "valid_from": h["valid_from"],
-                 "valid_to": h["valid_to"]})
+                 "valid_to": to})
 
     antennas: dict[str, list] = {}
     paths: dict[str, list] = {}
