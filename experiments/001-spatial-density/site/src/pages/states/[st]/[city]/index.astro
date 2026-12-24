@@ -1,0 +1,37 @@
+---
+import Base from "../../../../layouts/Base.astro";
+import { meta, place, stateHref, stateSlug, structureHref } from "../../../../lib/data";
+import { formatHeight, formatInt } from "../../../../lib/view";
+
+export function getStaticPaths() {
+  return meta().states.flatMap((s) => place(s.state_code).cities.map((c) => ({
+    params: { st: stateSlug(s.state_code), city: c.city_slug }, props: { code: s.state_code, slug: c.city_slug },
+  })));
+}
+const p = place(Astro.props.code);
+const c = p.cities.find((x) => x.city_slug === Astro.props.slug)!;
+---
+<Base title={`Structures in ${c.city}, ${p.state}`} description={`${formatInt(c.structures.length)} FCC-registered structures in ${c.city}, ${p.state}.`} markdown={`/states/${stateSlug(p.state_code)}/${c.city_slug}.md`}>
+  <section aria-labelledby="title">
+    <p class="eyebrow"><a href="/states/">States</a> / <a href={stateHref(p.state_code)}>{p.state}</a></p>
+    <h1 id="title">Structures in {c.city}, {p.state}</h1>
+    <p class="lede">{formatInt(c.structures.length)} {c.structures.length === 1 ? "structure" : "structures"} in {c.city} {c.structures.length === 1 ? "has a page" : "have pages"}.</p>
+  </section>
+  <section aria-labelledby="list">
+    <h2 id="list">Structures</h2>
+    <div class="table-wrap" tabindex="0">
+      <table class="plain" data-table="structures">
+        <thead><tr><th scope="col">Structure</th><th scope="col">Type</th><th scope="col" class="num">Height above ground</th><th scope="col" class="num">Antennas</th><th scope="col" class="num">Path ends</th></tr></thead>
+        <tbody>
+          {c.structures.map((s) => (
+            <tr>
+              <td class="code"><a href={structureHref(s.registration_number)}>ASR {s.registration_number}</a></td>
+              <td>{s.structure_type_label}</td><td class="num">{formatHeight(s.height_m)}</td>
+              <td class="num">{formatInt(s.antennas)}</td><td class="num">{formatInt(s.paths)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>

@@ -75,3 +75,14 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   DHK's yes, then `rebuild` and a reload of every snapshot.
 - `density` writes `results/<snapshot>/` into the repo (committed) and grid cells to
   `$D/density/<snapshot>/`.
+
+## The site (site/, fcc-wireless.dhk.io in the drugs.dhk.io shape; not deployed yet)
+
+- `fccasr site-export --out <abs folder> [--gate linked|current]` reads gold (ASR, and ULS when built) and
+  writes the JSON the Astro site in `site/` builds from. Light: it only reads gold.
+- `fccasr render --out <folder> --canonical https://fcc-wireless.dhk.io/map/` writes the map for the site's `/map/`.
+- Build, pack and trial commands are in `site/README.md`. `site/scripts/deploy-renderer.sh --execute`
+  publishes: ask DHK first. So does any DNS change for fcc-wireless.dhk.io, which still points at GitHub
+  Pages; `fccasr publish` stays the way the live map is updated until he switches.
+- The export never carries street addresses, contact details or licensee names, and keeps withheld owner
+  names withheld. Don't add them.

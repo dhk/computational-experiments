@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import { meta } from "../lib/data";
+import { accessMd } from "../lib/statictext";
+import { answerOf, mdToHtml } from "../lib/mdhtml";
+
+const md = accessMd(meta());
+---
+<Base title="Instructions for access" description={answerOf(md)} markdown="/access.md">
+  <section aria-labelledby="title">
+    <p class="eyebrow">Instructions for access</p>
+    <h1 id="title">Instructions for access</h1>
+    <p class="lede">{answerOf(md)}</p>
+  </section>
+  <section class="prose" set:html={mdToHtml(md)} />
+</Base>

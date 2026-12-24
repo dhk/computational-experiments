@@ -1,0 +1,24 @@
+{
+  "name": "fcc-wireless-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public site for fcc-wireless.dhk.io, built from Experiment 001 (FCC ASR and ULS), in the shape of drugs.dhk.io",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "astro build && node --test tests/*.test.mjs",
+    "ds:sync": "node scripts/sync-design-system.mjs",
+    "ds:check": "node scripts/sync-design-system.mjs --check"
+  },
+  "dependencies": {
+    "astro": "4.16.19"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "0.21.5"
+  }
+}

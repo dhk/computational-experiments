@@ -1,0 +1,34 @@
+name: Experiment 001 site
+
+on:
+  pull_request:
+    paths: ["experiments/001-spatial-density/site/**", ".github/workflows/exp001-site.yml"]
+  push:
+    branches: [main]
+    paths: ["experiments/001-spatial-density/site/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/001-spatial-density/site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: experiments/001-spatial-density/site/package-lock.json
+      - uses: shivammathur/setup-php@v2   # the renderer; 7.4 is the oldest PHP it supports
+        with:
+          php-version: "7.4"
+          extensions: sqlite3, pdo_sqlite
+          coverage: none
+      - run: npm ci
+      - run: npm run ds:check
+      - run: command -v rsync   # the deploy tests use the real rsync
+      - run: npm test
