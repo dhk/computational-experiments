@@ -265,6 +265,10 @@ Send DHK one short report:
    `site-export` compares each week with the previous export (`--previous`, default the newest earlier
    `$D/site/<date>`). A week that comes out different is marked revised, with its old file kept under
    `changes/revisions/`; pass `--revision-reason "..."` when you know why (a rule fix, a source reissue).
+   The same comparison dates each drug page: a page whose data matches the previous export keeps that
+   export's `last_changed`; a changed or new page gets this snapshot's date. Pass `--previous` to the
+   export the live site was built from, or every page is dated to this snapshot. `meta.json` gives
+   `counts.product_pages_changed` and the export compared with (`page_dates.previous_export_snapshot`).
    A source's first load (MED-RT's first week, say) is reported as a baseline, not as changes.
    A snapshot without new FDA files still gets its week (Medicaid quarters and MED-RT changes land
    there), but its NADAC moves show in the next week that has FDA files, and the site shows it only

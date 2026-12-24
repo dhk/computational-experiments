@@ -16,10 +16,15 @@ Rules from the brief, section "Data rules":
 - Change from the quarter before: only when both quarters are complete.
 - Part B comparison: not exported until the unit conversion is checked on real
   rows (brief rule 4).
+- Page dates: each product page carries ``content_hash`` (its data, without the snapshot
+  date, format version, licence and credit) and ``last_changed``, the snapshot in which that
+  hash last changed. A page whose data is the same as in the previous export keeps that
+  export's date, so a weekly rebuild never makes an unchanged page look new.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -196,6 +201,41 @@ def states_block(cells: dict[str, dict[tuple[int, int], dict]] | None,
     }
 
 
+# Keys that are the same for every page or say when the page was built, not what it holds.
+_UNHASHED = ("format_version", "snapshot_date", "last_changed", "content_hash", "license", "credit")
+
+
+def content_hash(product: dict) -> str:
+    """sha256 of a product page's data, serialised as the export writes it.
+
+    Works on a product built in memory (dates, Decimals) and on one read back from a file,
+    which give the same text.
+    """
+    body = {k: v for k, v in product.items() if k not in _UNHASHED}
+    text = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=_jsonable)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def prior_page_dates(previous: Path | None, snap: date) -> dict[str, tuple[str, date]]:
+    """Each product page's (content_hash, last_changed) in an earlier export, keyed by product NDC.
+
+    An export from before page dates had no ``content_hash`` or ``last_changed``: the hash is
+    worked out from the file and the date is that export's snapshot, the earliest date known.
+    An export of a later snapshot than ``snap`` gives nothing, since dates can't be carried back.
+    """
+    if previous is None or not (Path(previous) / "meta.json").exists():
+        return {}
+    prev_snap = date.fromisoformat(json.loads((Path(previous) / "meta.json").read_text())["snapshot_date"])
+    if prev_snap > snap:
+        return {}
+    out = {}
+    for f in sorted((Path(previous) / "products").glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        when = date.fromisoformat(d.get("last_changed") or d["snapshot_date"])
+        out[d["ndc_product11"]] = (d.get("content_hash") or content_hash(d), min(when, snap))
+    return out
+
+
 def schema_document() -> dict:
     """Gold's tables, columns and views as BigQuery holds them, for the site's access page.
 
@@ -231,6 +271,12 @@ def previous_export(out: Path, snap: date) -> Path | None:
     return max(earlier)[1] if earlier else None
 
 
+def _snapshot_of_export(export: Path | None) -> str | None:
+    if export is None or not (Path(export) / "meta.json").exists():
+        return None
+    return json.loads((Path(export) / "meta.json").read_text())["snapshot_date"]
+
+
 def export_site(data_root: Path, out: Path, snapshot: date | None = None, previous: Path | None = None,
                 revision_reason: str | None = None) -> dict:
     """Write the site export for the snapshot in gold. Returns counts.
@@ -247,7 +293,10 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
     out = Path(out)
     if out.exists() and not (out / "meta.json").exists():
         raise SiteExportError(f"{out} exists and is not a site export; refusing to replace it")
-    prior = changes.load_previous(previous if previous is not None else previous_export(out, snap))
+    previous = previous if previous is not None else previous_export(out, snap)
+    prior = changes.load_previous(previous)
+    prior_dates = prior_page_dates(previous, snap)
+    previous_snapshot = _snapshot_of_export(previous)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -280,6 +329,7 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
             by_product.setdefault(p["ndc_product11"], []).append(p)
 
     name_shards: dict[str, dict] = {}
+    changed = 0
     for p11, pkgs in by_product.items():
         head = pkgs[0]
         title = title_for(head["proprietary_name"], head["nonproprietary_name"], head["dosage_form"])
@@ -333,6 +383,11 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
             "license": LICENSE,
             "credit": CREDIT,
         }
+        h = content_hash(product)
+        before = prior_dates.get(p11)
+        product["content_hash"] = h
+        product["last_changed"] = before[1] if before and before[0] == h else snap
+        changed += product["last_changed"] == snap
         _write(out / "products" / f"{p11}.json", product)
 
     for k, rows in ndc_shards.items():
@@ -345,6 +400,7 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
                                     previous=prior, revision_reason=revision_reason)
 
     counts = {"packages": len(packages), "products": len(by_product), "product_pages": len(with_pages & set(by_product)),
+              "product_pages_changed": changed,
               "ndc_shards": len(ndc_shards), "name_shards": len(name_shards), "change_weeks": len(weekly["weeks"])}
     _write(out / "schema.json", schema_document())
     _write(out / "meta.json", {
@@ -357,6 +413,9 @@ def export_site(data_root: Path, out: Path, snapshot: date | None = None, previo
                    "ndc_row": ["ndc11", "ndc_product11", "title", "labeler_name", "directory_status", "has_page"],
                    "name_shard": "first 2 letters or digits of the name, lower case",
                    "name_row": ["name", "ndc_product11", "title", "labeler_name", "has_page", "package_count"]},
+        "page_dates": {"previous_export_snapshot": previous_snapshot,
+                       "last_changed": "snapshot in which the page's data last changed, compared with the "
+                                       "previous export; content_hash is sha256 of that data"},
         "changes": {"index": "changes/index.json", "week": "changes/<snapshot_date>.json",
                     "latest": weekly["weeks"][0]["snapshot_date"] if weekly["weeks"] else None},
         "license": LICENSE,

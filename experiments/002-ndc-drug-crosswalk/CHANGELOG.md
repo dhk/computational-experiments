@@ -31,6 +31,10 @@ Not in the public data yet. These notes become the next snapshot's entry.
   snapshot 2026-12-14, 723 of the 1,501 conditions had their own codes and 1,079 had a code once ancestors
   are counted. Reaches BigQuery and Hugging Face with the first snapshot loaded after the CDC files are in
   place.
+- **Site export: a date for each drug page.** Each product file gains `content_hash` (sha256 of the page's
+  data) and `last_changed`, the snapshot in which that data last changed, compared with the previous
+  export. Pages whose data didn't change keep their earlier date. The public drug site uses it for the
+  pages' "Updated" line, `dateModified` and sitemap `lastmod`. Site export only; no table changes.
 - **Fixed: labeler names no longer change between builds of the same files.** When a labeler code had
   two spellings with the same product count and length (130 labelers in snapshot 2026-12-14, for example
   `Celltrion, Inc.` and `CELLTRION, INC.`), each build picked one at random. That opened false versions in
