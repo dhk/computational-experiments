@@ -65,6 +65,10 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
   finished build that made gold writes it last), an expected source that was never loaded, a
   missing history for one, a gold file that is missing, and any whole table whose BigQuery rows an empty local file would replace
   (`--allow-empty <dataset.table>` when that is meant).
+- After `rebuild`, `bq-load <date> --all-snapshots` also reloads every earlier snapshot's bronze and
+  silver partitions, checked against the checksums the rebuild recorded (`older_partitions` in
+  `gold/_build.json`); a single `build` records none, so the flag refuses after one.
+  `bq-check <date> --all-snapshots` compares those partitions' row counts too.
 - Retention: `retention --check` fails if anything expires; `retention` prints the
   statements that clear it and `--execute` runs them (a change: DHK's yes first).
   `bq-load --execute` runs the check after every load.

@@ -204,13 +204,36 @@ def build_artifacts(root: Path, snapshot_date: date) -> list[Path]:
     return sorted(found)
 
 
-def write_build_record(root: Path, snapshot_date: date) -> Path:
-    """``gold/_build.json``: the snapshot this gold was built for, and each loadable file's checksum."""
+def older_partitions(root: Path, snapshot_date: date) -> list[Path]:
+    """Every bronze and silver per-snapshot partition on disk for a snapshot before ``snapshot_date``."""
+    root, found = Path(root), []
+    for f in sorted(set(root.glob("bronze/*/*/data.parquet")) | set(root.glob("silver/*/*/data.parquet"))):
+        try:
+            when = date.fromisoformat(f.parent.name)
+        except ValueError:
+            continue
+        if when < snapshot_date:
+            found.append(f)
+    return found
+
+
+def write_build_record(root: Path, snapshot_date: date, older: bool = False) -> Path:
+    """``gold/_build.json``: the snapshot this gold was built for, and each loadable file's checksum.
+
+    With ``older`` (only ``rebuild``, which makes every snapshot's partitions from raw with this code),
+    it also lists each earlier snapshot's partitions under ``older_partitions``, so ``bq-load
+    --all-snapshots`` can reload them with the same checks. A single build leaves them out: it did not
+    make them, so it cannot vouch for them."""
     root = Path(root)
+
+    def sums(files):
+        return {str(f.relative_to(root)): {"bytes": f.stat().st_size, "sha256": _sha256(f)} for f in files}
+
     body = {"snapshot_date": snapshot_date.isoformat(), "complete": True, "pipeline_version": __version__,
             "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "artifacts": {str(f.relative_to(root)): {"bytes": f.stat().st_size, "sha256": _sha256(f)}
-                          for f in build_artifacts(root, snapshot_date)}}
+            "artifacts": sums(build_artifacts(root, snapshot_date))}
+    if older:
+        body["older_partitions"] = sums(older_partitions(root, snapshot_date))
     out = root / "gold" / BUILD_RECORD
     out.write_text(json.dumps(body, indent=2) + "\n")
     return out
@@ -239,6 +262,43 @@ def build_record_problems(root: Path, snapshot_date: date, layers=("bronze", "si
         if f.stat().st_size != want["bytes"] or _sha256(f) != want["sha256"]:
             problems.append(f"{name} changed since the {snapshot_date} build")
     return problems
+
+
+def older_partition_problems(root: Path, snapshot_date: date) -> list[str]:
+    """Why ``snapshot_date``'s bronze and silver partitions under ``root`` cannot be loaded as part of
+    the finished build: no record, a record that is not of a later snapshot, a record from a single
+    build (which lists no older partitions), or a partition added, missing or changed since."""
+    root = Path(root)
+    rec_path = root / "gold" / BUILD_RECORD
+    if not rec_path.exists():
+        return [f"no finished build: gold/{BUILD_RECORD} is missing; rebuild first"]
+    rec = json.loads(rec_path.read_text())
+    built = rec.get("snapshot_date")
+    if not rec.get("complete") or not built or date.fromisoformat(built) <= snapshot_date:
+        return [f"the finished build is for {built}: only earlier snapshots' partitions load with it"]
+    if "older_partitions" not in rec:
+        return [(f"the finished build of {built} was a single build, so it lists no partitions of "
+                 f"{snapshot_date}; run `ndcx rebuild` to make and record every snapshot's partitions")]
+    snap = snapshot_date.isoformat()
+    listed = {k: v for k, v in rec["older_partitions"].items() if k.split("/")[2] == snap}
+    on_disk = {str(f.relative_to(root)): f for f in older_partitions(root, date.fromisoformat(built))
+               if f.parent.name == snap}
+    problems = [f"{name} was not part of the {built} rebuild" for name in sorted(set(on_disk) - set(listed))]
+    problems += [f"{name} is gone since the {built} rebuild" for name in sorted(set(listed) - set(on_disk))]
+    for name in sorted(set(listed) & set(on_disk)):
+        f, want = on_disk[name], listed[name]
+        if f.stat().st_size != want["bytes"] or _sha256(f) != want["sha256"]:
+            problems.append(f"{name} changed since the {built} rebuild")
+    return problems
+
+
+def recorded_older_snapshots(root: Path) -> list[date]:
+    """The earlier snapshots whose partitions the finished build's record lists (empty after a single build)."""
+    rec_path = Path(root) / "gold" / BUILD_RECORD
+    if not rec_path.exists():
+        return []
+    rec = json.loads(rec_path.read_text())
+    return sorted({date.fromisoformat(k.split("/")[2]) for k in rec.get("older_partitions", {})})
 
 
 def _silver(*args):
@@ -472,6 +532,7 @@ def rebuild(data_root: Path, expected: dict[str, date] | None = None,
                    for d in snaps]
         if build_record_problems(stage, snaps[-1]):
             raise MissingSourceError(f"rebuild: nothing changed, the staged build of {snaps[-1]} did not finish")
+        write_build_record(stage, snaps[-1], older=True)  # every partition came from this rebuild
     except BaseException:
         shutil.rmtree(stage, ignore_errors=True)
         raise

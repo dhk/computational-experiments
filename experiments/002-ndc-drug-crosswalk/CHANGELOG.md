@@ -39,6 +39,9 @@ Not in the public data yet. These notes become the next snapshot's entry.
   different builds. The name is now picked the same way every time, spellings that differ only in case or
   spacing count as one name, and such a difference no longer opens a version or a `labeler_renamed` row.
   The false versions already in BigQuery and Hugging Face go when the history is next rebuilt from raw.
+- **Earlier snapshots reloaded to match.** Silver and bronze partitions of every snapshot from
+  2026-12-05 on are reloaded from the same rebuild as the newest one, so silver `labeler` keeps the
+  same names in every snapshot and the ICD-10-CM and ontology tables have their 2026-12-14 partitions.
 
 ## Snapshot 2026-12-14
 <!-- release: snapshot=2026-12-14 code=39ab31c -->

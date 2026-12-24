@@ -347,11 +347,12 @@ def write_ddl(out_dir: Path, project: str = DEFAULT_PROJECT, schema_dir: Path | 
 
 
 def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT,
-                  layers=("bronze", "silver", "gold")) -> list[list[str]]:
+                  layers=("bronze", "silver", "gold"), partitions_only: bool = False) -> list[list[str]]:
     """``bq load`` commands for one snapshot's partitions and the cumulative tables.
 
     Per-snapshot tables replace only that date's partition (``table$YYYYMMDD``),
     so reloading a snapshot is idempotent. History and gold tables are replaced whole.
+    With ``partitions_only`` (an earlier snapshot, for ``--all-snapshots``), only the partitions.
     """
     data_root = Path(data_root)
     snap, decorator = snapshot_date.isoformat(), snapshot_date.strftime("%Y%m%d")
@@ -370,9 +371,9 @@ def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
     if "silver" in layers:
         for t in SILVER_PER_SNAPSHOT:
             add("silver", t, data_root / "silver" / t / snap / "data.parquet", True)
-        for t in SILVER_CUMULATIVE:
+        for t in SILVER_CUMULATIVE if not partitions_only else ():
             add("silver", t, data_root / "silver" / f"{t}.parquet", False)
-    if "gold" in layers:
+    if "gold" in layers and not partitions_only:
         for t in GOLD_TABLES:
             add("gold", t, data_root / "gold" / f"{t}.parquet", False)
     return cmds
@@ -705,6 +706,48 @@ def load_problems(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
     return problems
 
 
+def older_snapshots(data_root: Path) -> list[date]:
+    """Earlier snapshots whose partitions the finished build vouches for (a rebuild's record lists them)."""
+    from . import pipeline
+    return pipeline.recorded_older_snapshots(Path(data_root))
+
+
+def older_load_problems(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> list[str]:
+    """Why ``bq-load SNAP --all-snapshots`` cannot also reload every earlier snapshot's partitions:
+    the record is from a single build, or a partition changed, appeared or went since the rebuild."""
+    from . import pipeline
+    older = older_snapshots(data_root)
+    if not older:
+        return [f"build: the finished build of {snapshot_date} lists no earlier snapshots' partitions "
+                f"(a single build); run `ndcx rebuild` first"]
+    skip = {"bronze", "silver"} - set(layers)  # a partition of a layer not being loaded is no problem here
+
+    def relevant(message: str) -> bool:
+        return message.split("/", 1)[0] not in skip
+
+    return [f"build {d}: {m}" for d in older for m in pipeline.older_partition_problems(data_root, d)
+            if relevant(m)]
+
+
+def older_counts_problems(data_root: Path, project: str = DEFAULT_PROJECT, *, query=bq_query_json,
+                          out=print) -> list[str]:
+    """Row counts of every earlier snapshot's per-snapshot partitions, local against BigQuery."""
+    problems, matched, total = [], 0, 0
+    for d in older_snapshots(data_root):
+        want = {n: v for n, v in local_counts(data_root, d, ("bronze", "silver")).items() if _per_snapshot(n)}
+        if not want:
+            continue
+        live = {r["table_name"]: int(r["row_count"]) for r in query(project, count_query(project, want, d))}
+        for name, n in sorted(want.items()):
+            total += 1
+            if live.get(name, 0) != n:
+                problems.append(f"row count {name} at {d}: local {n:,}, BigQuery {live.get(name, 0):,}")
+            else:
+                matched += 1
+    out(f"earlier snapshots: {matched} of {total} partitions match the local build")
+    return problems
+
+
 def _per_snapshot(name: str) -> bool:
     ds, table = name.split(".", 1)
     return ds == DATASETS["bronze"] or (ds == DATASETS["silver"] and table in SILVER_PER_SNAPSHOT)
@@ -760,8 +803,9 @@ def public_entries(access: list[dict]) -> list[dict]:
 
 def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT, *,
                  query=bq_query_json, show=_bq_show, access=_bq_dataset_access, schema_dir: Path | None = None,
-                 out=print) -> list[str]:
-    """Every reason silver and gold are not ready to be made public. Reads only; an empty list means ready."""
+                 out=print, all_snapshots: bool = False) -> list[str]:
+    """Every reason silver and gold are not ready to be made public. Reads only; an empty list means ready.
+    With ``all_snapshots``, also every earlier snapshot's partitions (after ``bq-load --all-snapshots``)."""
     schema_dir = Path(schema_dir) if schema_dir else Path(__file__).resolve().parents[2] / "bigquery" / "schemas"
     defs = load_definitions(schema_dir)
     problems: list[str] = []
@@ -784,6 +828,9 @@ def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PR
         else:
             matched += 1
     out(f"row counts: {matched} of {len(want)} tables match the local build for {snapshot_date}")
+    if all_snapshots:
+        problems += older_load_problems(data_root, snapshot_date)
+        problems += older_counts_problems(data_root, project, query=query, out=out)
 
     cpt = [r for r in query(project, cpt_query(project, defs)) if int(r["cpt_rows"])]
     problems += [f"CPT: {r['table_name']} has {int(r['cpt_rows']):,} CPT-shaped code(s)" for r in cpt]
