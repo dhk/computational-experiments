@@ -1,0 +1,25 @@
+name: Experiment 003 tests
+
+on:
+  pull_request:
+    paths: ["experiments/003-banking/**", ".github/workflows/exp003-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["experiments/003-banking/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/003-banking
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      - run: uv run pytest -q
