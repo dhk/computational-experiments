@@ -51,7 +51,7 @@ uv run ndcx bq-load 2026-12-06            # prints bq load commands
 uv run ndcx bq-load 2026-12-06 --execute
 ```
 
-Per-snapshot tables load into their own partition (`table$YYYYMMDD`) with `--replace`, so reloading a snapshot is idempotent. History and gold tables are replaced whole. Because a replacing load can reset a table's schema, `bq-load --execute` runs `bq-sync` for the loaded layers afterwards to put the descriptions back.
+Per-snapshot tables load into their own partition (`table$YYYYMMDD`) with `--replace`, so reloading a snapshot is idempotent. History and gold tables are replaced whole. After `ndcx rebuild`, `bq-load <date> --all-snapshots` also reloads every earlier snapshot's partitions, as the rebuild made and recorded them. Because a replacing load can reset a table's schema, `bq-load --execute` runs `bq-sync` for the loaded layers afterwards to put the descriptions back.
 
 Medicaid State Drug Utilization Data is the one large source: each annual file covers every state, quarter and NDC. Load one recent year first and check its size before loading the archive.
 

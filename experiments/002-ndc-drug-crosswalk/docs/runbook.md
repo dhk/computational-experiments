@@ -196,6 +196,14 @@ restore descriptions, and then runs the retention check. It fails if anything wo
 Gold and history tables are replaced one at a time, so readers can see a mix of snapshots while
 the load runs (12 minutes on 2026-12-08). If it fails partway, stop and report at once.
 
+**After a code fix and `ndcx rebuild`** (every snapshot's partitions remade from raw), add
+`--all-snapshots` to the dry run and the load. It first reloads each earlier snapshot's bronze and
+silver partitions, checked against the checksums the rebuild recorded in `gold/_build.json`, then
+loads `$SNAP` as usual, so BigQuery matches the whole local build and not only the newest snapshot.
+It refuses after a single `build` (which records only its own snapshot). It replaces partitions
+that exist locally; a partition only BigQuery has is left alone, and `bq-check --all-snapshots`
+names it. Check with `bq-check "$SNAP" --all-snapshots` in phase 5.
+
 ## Phase 5: checks (read-only)
 
 ```bash

@@ -77,6 +77,9 @@ def main(argv=None) -> None:
     l.add_argument("--layers", default="bronze,silver,gold")
     l.add_argument("--allow-empty", action="append", default=[], metavar="DATASET.TABLE",
                    help="let this table's empty local file replace rows in BigQuery (repeatable)")
+    l.add_argument("--all-snapshots", action="store_true",
+                   help="also reload every earlier snapshot's bronze and silver partitions, as the last "
+                   "`ndcx rebuild` made and recorded them, so BigQuery matches the whole local build")
     l.add_argument("--execute", action="store_true")
 
     sy = sub.add_parser("bq-sync", help="compare every BigQuery table with the repo's definitions and print "
@@ -103,6 +106,8 @@ def main(argv=None) -> None:
                         "build, no CPT codes in silver or gold, bronze private, nothing expires, definitions match")
     ck.add_argument("snapshot_date", type=date.fromisoformat)
     ck.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
+    ck.add_argument("--all-snapshots", action="store_true",
+                    help="also compare every earlier snapshot's partitions (after bq-load --all-snapshots)")
 
     rt = sub.add_parser("retention", help="list every table, partition or dataset expiration; --execute clears "
                         "them; --check only fails if any is set")
@@ -215,13 +220,18 @@ def _run(args) -> None:
         layers = tuple(args.layers.split(","))
         problems = bigquery.load_problems(args.data, args.snapshot_date, args.project, layers,
                                           allow_empty=tuple(args.allow_empty), live=args.execute)
+        if args.all_snapshots:
+            problems += bigquery.older_load_problems(args.data, args.snapshot_date, layers)
         for p in problems:
             print(f"PROBLEM  {p}")
         if problems:
             sys.exit(f"bq-load: nothing loaded; {len(problems)} problem(s) above")
         if not args.execute:
             print("# with --execute, bq-load first refuses any whole table whose rows an empty local file would replace")
-        bigquery.run(bigquery.load_commands(args.data, args.snapshot_date, args.project, layers), execute=args.execute)
+        cmds = [c for d in (bigquery.older_snapshots(args.data) if args.all_snapshots else [])
+                for c in bigquery.load_commands(args.data, d, args.project, layers, partitions_only=True)]
+        bigquery.run(cmds + bigquery.load_commands(args.data, args.snapshot_date, args.project, layers),
+                     execute=args.execute)
         if args.execute:
             # A load with --replace can reset a table's schema, so put the definitions back.
             bigquery.sync(HERE / "bigquery" / "schemas", HERE / "bigquery" / "ddl", args.project, execute=True,
@@ -243,7 +253,8 @@ def _run(args) -> None:
                 sys.exit("bq-public: not granting; fix the problems above and run it again")
         bigquery.run(bigquery.public_access_commands(args.project, revoke=args.revoke), execute=args.execute)
     elif args.cmd == "bq-check":
-        sys.exit(1 if bigquery.public_check(args.data, args.snapshot_date, args.project) else 0)
+        sys.exit(1 if bigquery.public_check(args.data, args.snapshot_date, args.project,
+                                            all_snapshots=args.all_snapshots) else 0)
     elif args.cmd == "hf-stage":
         _hf_stage(args)
     elif args.cmd == "hf-check":
