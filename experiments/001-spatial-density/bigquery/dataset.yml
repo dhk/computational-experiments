@@ -57,9 +57,11 @@ sections:
       Each release is built from one or more weekly FCC snapshots. Dimensions keep history as
       SCD Type 2: `valid_from` and `valid_to` are the snapshot dates on which a version was
       first and last observed, and `history_source` marks ownership rows backfilled from
-      applications. `fact_registration_change` lists inserts, deletes, relocations, status and
-      owner changes between consecutive snapshots, so it stays empty until two comparable
-      snapshots have been built.
+      applications. The weekly delta is two tables: `fact_registration_change` lists structure
+      inserts, deletes, relocations, status, owner and height changes, and `uls_fact_change`
+      lists licence, location, antenna, frequency and path records added, removed or edited,
+      each between consecutive snapshots. Both stay empty until two comparable snapshots have
+      been built.
 
   - key: privacy
     heading: Owner and licensee names
@@ -189,8 +191,8 @@ tables:
       - "Holds every snapshot. Filter to one `snapshot_date` before counting, or each registration counts once per snapshot."
   fact_registration_change:
     summary: >-
-      Inserts, deletes, relocations, status and owner changes between consecutive snapshots.
-      Empty until two comparable snapshots have been built.
+      The weekly delta for structures: inserts, deletes, relocations, status, owner and height
+      changes between consecutive snapshots. Empty until two comparable snapshots have been built.
     grain: one row per registration per change between consecutive snapshots.
     primary_key: [change_date, registration_number, change_type]
     joins:
@@ -242,6 +244,20 @@ tables:
     notes:
       - "Holds every snapshot. Filter to one `snapshot_date` before counting."
       - "`length_km` (great-circle) and `bearing_deg` (initial bearing) are computed from the two filed endpoints; they are not measured link data."
+  uls_fact_change:
+    summary: >-
+      The weekly delta for licences: each licence, location, antenna, frequency or microwave path
+      record added, removed or edited between consecutive snapshots, with the fields that changed.
+      Empty until two comparable snapshots have been built.
+    grain: one row per record (entity and its key) per change between consecutive snapshots.
+    primary_key: [change_date, entity, unique_system_identifier, location_number, antenna_number, frequency_assigned, freq_seq_id, path_number]
+    joins:
+      - "`version_sk_before` and `version_sk_after` to `uls_dim_licence.licence_sk` (licence rows), `uls_fact_antenna_snapshot.antenna_sk` (antenna rows) or `uls_fact_microwave_path.path_sk` (path rows); location and frequency versions are in the silver history tables."
+      - "`unique_system_identifier` to every other ULS table."
+    notes:
+      - "A change is between two snapshots the pipeline downloaded, not the FCC's own action date: a licence edited twice in one week shows once."
+      - "`delete` means the record was not in the later file. Whether the FCC's complete files keep cancelled and expired licences has not been checked; read `license_status_after` on licence updates for cancellations that stay in the file."
+      - "Empty in a release built from a single snapshot. Do not read an empty table as no changes."
 
 # The layer written for AI agents (issue: agent context). Humans read the card;
 # agents read llms.txt, agents/CONTEXT.md and agents/semantics.json, which

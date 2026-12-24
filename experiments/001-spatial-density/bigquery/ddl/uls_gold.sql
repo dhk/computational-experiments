@@ -88,6 +88,32 @@ PARTITION BY snapshot_date
 CLUSTER BY unique_system_identifier
 OPTIONS (description = "One row per licensed antenna per snapshot: pointing, gain, heights, frequency range and power, as filed. Nominal, not coverage. Grain: one row per licence location antenna per snapshot. Primary key: snapshot_date, unique_system_identifier, location_number, antenna_number. Join: licence_sk to uls_dim_licence; structure_sk to dim_structure (both left joins). Join: (snapshot_date, unique_system_identifier, location_number) to uls_bridge_structure_location (left join). Note: Holds every snapshot. Filter to one snapshot_date before counting. Note: Use azimuth_deg for direction and azimuth_code to filter; the raw azimuth keeps the FCC codes 360 and 999.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_change` (
+  `change_date` DATE OPTIONS (description = "Snapshot date in which the change was seen. The table is partitioned on it."),
+  `change_date_key` INT64 OPTIONS (description = "change_date as an integer YYYYMMDD, to join dim_date."),
+  `previous_snapshot_date` DATE OPTIONS (description = "The snapshot compared against, the one before change_date."),
+  `entity` STRING OPTIONS (description = "Which record changed: licence (uls_hd), location (uls_lo), antenna (uls_an), frequency (uls_fr) or path (uls_pa). The key columns that apply to it are filled; the others are null."),
+  `change_type` STRING OPTIONS (description = "insert (the record is new in this snapshot), delete (it was in the previous snapshot and is not in this one) or update (it is in both and at least one tracked field changed; see changed_fields)."),
+  `unique_system_identifier` INT64 OPTIONS (description = "ULS's own number for the licence the record belongs to."),
+  `location_number` INT64 OPTIONS (description = "Location number, for location, antenna and frequency rows."),
+  `antenna_number` INT64 OPTIONS (description = "Antenna number within its location, for antenna and frequency rows."),
+  `frequency_assigned` NUMERIC OPTIONS (description = "Assigned frequency in MHz, for frequency rows."),
+  `freq_seq_id` INT64 OPTIONS (description = "Sequence number that tells apart repeated records of one frequency on one antenna, for frequency rows; can be null."),
+  `path_number` INT64 OPTIONS (description = "Microwave path number within the licence, for path rows."),
+  `call_sign` STRING OPTIONS (description = "Call sign of the licence, after the change (before it, for a delete)."),
+  `changed_fields` STRING OPTIONS (description = "For an update, the tracked fields whose value differs, comma-separated, in the order the history tracks them (for example license_status,cancellation_date). Null for an insert or delete. Fields the history only carries, such as last_action_date, never count as a change."),
+  `version_sk_before` STRING OPTIONS (description = "Surrogate key of the version in force in the previous snapshot. Null for an insert."),
+  `version_sk_after` STRING OPTIONS (description = "Surrogate key of the version in force in this snapshot. Null for a delete."),
+  `license_status_before` STRING OPTIONS (description = "Licence status code in the previous snapshot, for licence rows. A is active."),
+  `license_status_after` STRING OPTIONS (description = "Licence status code in this snapshot, for licence rows. A is active."),
+  `latitude_before` FLOAT64 OPTIONS (description = "Signed decimal latitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location, as in uls_bridge_structure_location."),
+  `longitude_before` FLOAT64 OPTIONS (description = "Signed decimal longitude in the previous snapshot, for location rows. Null where the filed coordinates are not a valid location."),
+  `latitude_after` FLOAT64 OPTIONS (description = "Signed decimal latitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location."),
+  `longitude_after` FLOAT64 OPTIONS (description = "Signed decimal longitude in this snapshot, for location rows. Null where the filed coordinates are not a valid location.")
+)
+CLUSTER BY unique_system_identifier
+OPTIONS (description = "The weekly delta for licences: each licence, location, antenna, frequency or microwave path record added, removed or edited between consecutive snapshots, with the fields that changed. Empty until two comparable snapshots have been built. Grain: one row per record (entity and its key) per change between consecutive snapshots. Primary key: change_date, entity, unique_system_identifier, location_number, antenna_number, frequency_assigned, freq_seq_id, path_number. Join: version_sk_before and version_sk_after to uls_dim_licence.licence_sk (licence rows), uls_fact_antenna_snapshot.antenna_sk (antenna rows) or uls_fact_microwave_path.path_sk (path rows); location and frequency versions are in the silver history tables. Join: unique_system_identifier to every other ULS table. Note: A change is between two snapshots the pipeline downloaded, not the FCC's own action date: a licence edited twice in one week shows once. Note: delete means the record was not in the later file. Whether the FCC's complete files keep cancelled and expired licences has not been checked; read license_status_after on licence updates for cancellations that stay in the file. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.fcc_wireless.uls_fact_microwave_path` (
   `snapshot_date` DATE OPTIONS (description = "Date of the FCC weekly complete file this row came from: the file's Last-Modified date, or the date given to fccasr register for files downloaded by hand. Tables are partitioned on it."),
   `snapshot_date_key` INT64 OPTIONS (description = "snapshot_date as an integer YYYYMMDD, to join dim_date."),
