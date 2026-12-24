@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -103,6 +104,16 @@ def main(argv=None) -> None:
     rn.add_argument("--out", type=Path, help="default: <data>/site")
     rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
                     help="serve the folder over HTTP afterwards (default port 8001)")
+    rn.add_argument("--canonical", help="the page's public address, for search engines (the site's map is "
+                    "https://fcc-wireless.dhk.io/map/); omit for local use")
+
+    se = sub.add_parser("site-export", help="write the static JSON for the tower site (site/) from gold: one file "
+                        "per structure page, state and city hubs, search shards")
+    se.add_argument("--out", type=Path, required=True, help="the export folder (absolute path)")
+    se.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest ASR snapshot")
+    se.add_argument("--gate", choices=("linked", "current"), default="linked",
+                    help="which structures get a page: built or granted ones with licensed transmitters or "
+                    "microwave paths (linked, default), or every built or granted one (current)")
 
     pb = sub.add_parser("publish", help="render the map from real data and push it to GitHub Pages "
                         "(the gh-pages branch); prints the push unless --execute")
@@ -272,8 +283,8 @@ def main(argv=None) -> None:
         out = args.out or args.data / "site"
         towers, beams = _render_data(args)
         grids, grid_cells = _grids_for(args, towers)
-        for p in site.write_site(out, towers, beams, grids=grids, grid_cells=grid_cells,
-                                 version=_version_args(args)):
+        for p in site.write_site(out, towers, beams, canonical=args.canonical, grids=grids,
+                                 grid_cells=grid_cells, version=_version_args(args)):
             print(p)
         print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
               f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
@@ -283,6 +294,17 @@ def main(argv=None) -> None:
             site.serve(out, args.serve)
     elif args.cmd == "publish":
         _publish(args)
+    elif args.cmd == "site-export":
+        from . import site_export
+        if not args.out.is_absolute():
+            sys.exit("site-export: --out must be an absolute path")
+        try:
+            meta = site_export.export(args.data / "gold", args.out, uls_gold=args.data / "uls" / "gold",
+                                      snapshot_date=args.snapshot_date, gate=args.gate)
+        except site_export.SiteExportError as e:
+            sys.exit(f"site-export: {e}")
+        print(json.dumps({k: meta[k] for k in ("snapshot_date", "uls_snapshot_date", "gate", "counts")},
+                         indent=2, default=str))
     elif args.cmd == "views":
         from .render import views
         bigquery.run(views.view_commands(args.project, args.dataset, beams=args.beams), execute=args.execute)

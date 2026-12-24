@@ -1,0 +1,55 @@
+---
+import "../styles/global.css";
+import "../styles/site.css";
+import { IS_SAMPLE, meta } from "../lib/data";
+import { SITE_TITLE, SITE_URL, NOT_ENDORSED, citation, formatDate } from "../lib/view";
+
+export interface Props {
+  title?: string;
+  description?: string;
+  markdown?: string; // path of this page's Markdown twin
+  jsonLd?: object; // schema.org data for this page
+  // Structure pages carry no snapshot date, so a page changes only when its own data does.
+  undated?: boolean;
+}
+const { title, description = "Every FCC-registered antenna structure in the U.S., with the licensed antennas and microwave paths on it.", markdown, jsonLd, undated } = Astro.props;
+const m = meta();
+const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
+// The menu is not here: the build leaves <!--#site-header--> and the renderer adds the menu
+// from server/app/menu.php, its only copy, so changing the menu changes no stored page.
+const path = Astro.url.pathname;
+const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : null;
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{pageTitle}</title>
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <link rel="icon" href="https://www.dhk.io/favicon.svg" type="image/svg+xml" />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+    <link rel="describedby" href="/llms.txt" />
+    {IS_SAMPLE && <meta name="robots" content="noindex" />}
+    {ld && <script type="application/ld+json" set:html={ld} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Fragment set:html={"<!--#site-header-->"} />
+    {IS_SAMPLE && (
+      <div class="banner"><div class="container">Sample build. Structures, call signs and owners on this build are made up.</div></div>
+    )}
+    <main id="main" class="container" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="container site-footer">
+      {undated
+        ? <p>Data on this page: the FCC's weekly files, refreshed each week. The current snapshot date is in <a href="/meta.json">meta.json</a>.</p>
+        : <p>Data as of {formatDate(m.snapshot_date)} (snapshot {m.snapshot_date}).</p>}
+      <p>Source data: FCC Antenna Structure Registration and Universal Licensing System. {m.license}, Dave Holmes-Kinsella. {NOT_ENDORSED}</p>
+      <p class="cite">Cite this page: {citation(new URL(path, SITE_URL).href, undated ? undefined : m)}</p>
+      {markdown && <p><a href={markdown}>This page as Markdown</a></p>}
+    </footer>
+  </body>
+</html>

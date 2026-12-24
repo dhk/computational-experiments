@@ -1,0 +1,94 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { cityHref, stateHref, structure, structureHref, structureIds } from "../../../lib/data";
+import { SITE_URL, answer, facts, historyText, structureJsonLd, NOMINAL } from "../../../lib/view";
+import { ANTENNA_HEAD, PATH_HEAD, antennaRows, pathRows } from "../../../lib/twins";
+
+export function getStaticPaths() {
+  return structureIds().map((reg) => ({ params: { reg } }));
+}
+const s = structure(Astro.params.reg as string);
+const href = structureHref(s.registration_number);
+const twin = `/structures/${s.registration_number}.md`;
+const st = s.location.state_code;
+---
+<Base title={s.title} description={answer(s)} markdown={twin} jsonLd={structureJsonLd(s, `${SITE_URL}${href}`)} undated>
+  <section aria-labelledby="title">
+    <p class="eyebrow">
+      {st ? <><a href={stateHref(st)}>{s.location.state}</a>{s.location.city && <> / <a href={cityHref(st, s.location.city_slug)}>{s.location.city}</a></>}</> : "Place not given"}
+    </p>
+    <h1 id="title">{s.title}</h1>
+    <p class="lede" data-answer>{answer(s)}</p>
+    <p><a class="button" href={s.map_url}>See it on the map</a></p>
+  </section>
+
+  <section aria-labelledby="facts">
+    <h2 id="facts">Facts</h2>
+    <dl class="facts">
+      {facts(s).map(([k, v]) => <div><dt>{k}</dt><dd data-fact={k}>{v}</dd></div>)}
+    </dl>
+    <p class="note">Heights in meters, as filed with the FCC; feet are converted. {NOMINAL}</p>
+  </section>
+
+  <section aria-labelledby="antennas">
+    <h2 id="antennas">Licensed antennas</h2>
+    {s.antennas.length ? (
+      <div class="table-wrap" tabindex="0">
+        <table class="plain" data-table="antennas">
+          <caption>{s.antennas.length} active licensed {s.antennas.length === 1 ? "antenna" : "antennas"} on this structure</caption>
+          <thead><tr>{ANTENNA_HEAD.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {antennaRows(s).map((r, i) => (
+              <tr>
+                <td class="code">{s.antennas[i].uls_record_url ? <a href={s.antennas[i].uls_record_url}>{r[0]}</a> : r[0]}</td>
+                <td>{r[1]}</td><td class="num">{r[2]}</td><td class="num">{r[3]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : <p data-empty="antennas">No active licence in the FCC's licence files names an antenna on this structure.</p>}
+  </section>
+
+  <section aria-labelledby="paths">
+    <h2 id="paths">Microwave paths</h2>
+    {s.paths.length ? (
+      <div class="table-wrap" tabindex="0">
+        <table class="plain" data-table="paths">
+          <caption>{s.paths.length} microwave path {s.paths.length === 1 ? "end" : "ends"} on this structure</caption>
+          <thead><tr>{PATH_HEAD.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {pathRows(s).map((r, i) => {
+              const o = s.paths[i].other_end;
+              return (
+                <tr>
+                  <td class="code">{s.paths[i].uls_record_url ? <a href={s.paths[i].uls_record_url}>{r[0]}</a> : r[0]}</td>
+                  <td>{r[1]}</td>
+                  <td>{o.registration_number && o.has_page ? <a href={structureHref(o.registration_number)}>{r[2]}</a> : r[2]}</td>
+                  <td class="num">{r[3]}</td><td class="num">{r[4]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    ) : <p data-empty="paths">No active microwave path starts or ends on this structure.</p>}
+  </section>
+
+  <section aria-labelledby="history">
+    <h2 id="history">Status history</h2>
+    <ul data-list="history">
+      {s.status_history.length ? s.status_history.map((v) => <li>{historyText(v)}</li>) : <li>Not given</li>}
+    </ul>
+    <p class="note">From the FCC's weekly files since this dataset began; earlier changes are not shown.</p>
+  </section>
+
+  <section aria-labelledby="more">
+    <h2 id="more">More</h2>
+    <ul>
+      {s.asr_record_url && <li><a href={s.asr_record_url}>The FCC's record for this structure</a>, with the owner's filing</li>}
+      <li><a href={`${href}data.json`}>This structure as JSON</a> and <a href={twin}>as Markdown</a></li>
+      {st && <li><a href={cityHref(st, s.location.city_slug)}>Other structures in {s.location.city ?? "this place"}</a></li>}
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,25 @@
+---
+import Base from "../../layouts/Base.astro";
+import { meta, stateHref } from "../../lib/data";
+import { formatInt } from "../../lib/view";
+
+const m = meta();
+---
+<Base title="Structures by state" description={`${formatInt(m.counts.structure_pages)} FCC-registered structures with pages, by state and city.`} markdown="/states.md">
+  <section aria-labelledby="title">
+    <p class="eyebrow">Browse</p>
+    <h1 id="title">Structures by state</h1>
+    <p class="lede">{formatInt(m.counts.structure_pages)} structures have a page, in {formatInt(m.states.length)} states and territories. Each state lists its cities and towns, and each city lists its structures.</p>
+  </section>
+  <section aria-labelledby="list">
+    <h2 id="list">States and territories</h2>
+    <div class="table-wrap" tabindex="0">
+      <table class="plain" data-table="states">
+        <thead><tr><th scope="col">State</th><th scope="col" class="num">Structures</th></tr></thead>
+        <tbody>
+          {m.states.map((s) => <tr><td><a href={stateHref(s.state_code)}>{s.state}</a></td><td class="num">{formatInt(s.structure_pages)}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>
