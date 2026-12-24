@@ -29,6 +29,14 @@ def _export(root: Path, out: Path, **kw) -> dict:
     return site_export.export(root / "gold", out, uls_gold=root / "uls" / "gold", **kw)
 
 
+def _keys(v) -> list[str]:
+    if isinstance(v, dict):
+        return [k.lower() for k in v] + [k for x in v.values() for k in _keys(x)]
+    if isinstance(v, list):
+        return [k for x in v for k in _keys(x)]
+    return []
+
+
 def _read(p: Path):
     return json.loads(p.read_text())
 
@@ -60,11 +68,12 @@ def test_current_gate_pages_every_built_or_granted_structure(root, tmp_path):
 def test_structure_files_carry_no_snapshot_date_or_contact_details(root, tmp_path):
     _export(root, tmp_path)
     for f in (tmp_path / "structures").glob("*.json"):
-        text = f.read_text()
-        doc = json.loads(text)
+        doc = json.loads(f.read_text())
         assert "snapshot_date" not in doc, "a page changes only when its own data does"
-        for banned in ("street", "contact", "email", "phone", "attention", "licensee", "frn"):
-            assert banned not in text.lower(), (f.name, banned)
+        # Field names, not values: a business may be named "1200 SIXTH STREET LLC".
+        keys = _keys(doc)
+        for banned in ("street", "address", "contact", "email", "phone", "attention", "licensee", "frn"):
+            assert not any(banned in k for k in keys), (f.name, banned)
         assert doc["owner"]["status"] in ("named", "withheld", "not_given")
         if doc["owner"]["status"] != "named":
             assert doc["owner"]["name"] is None

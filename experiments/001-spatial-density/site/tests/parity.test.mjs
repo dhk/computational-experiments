@@ -87,8 +87,12 @@ for (const reg of regs) {
       assert.equal(data.owner.name, null);
       assert.match(htmlFacts(html)["Owner"], /^(Name withheld|Not given)/);
     }
-    for (const banned of ["street", "email", "phone", "attention", "licensee"]) {
-      assert.ok(!JSON.stringify(data).toLowerCase().includes(banned), banned);
+    // No contact field is exported. Field names, not values: a business may be named "1200 Sixth Street LLC".
+    const keys = [];
+    const walk = (v) => { if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { keys.push(k.toLowerCase()); walk(x); } };
+    walk(data);
+    for (const banned of ["street", "address", "email", "phone", "attention", "contact", "licensee", "frn"]) {
+      assert.ok(!keys.some((k) => k.includes(banned)), banned);
     }
   });
 }
