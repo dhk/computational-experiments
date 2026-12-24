@@ -23,7 +23,12 @@ function pack() {
   db = info.database;
   rel = path.join(out, "release");
 }
-const php = (args, input) => spawnSync("php", [path.join(rel, "app", "check.php"), "--db", db, ...args], { input });
+// A real export has hundreds of thousands of addresses: one hash line each is far over Node's 1 MiB default.
+const php = (args, input) => {
+  const r = spawnSync("php", [path.join(rel, "app", "check.php"), "--db", db, ...args], { input, maxBuffer: 1024 * 1024 * 1024 });
+  if (r.error) throw r.error;
+  return r;
+};
 function show(p, ...more) {
   const r = php(["--show", p, ...more]);
   const [status, ...hdr] = r.stderr.toString().trim().split("\n");
