@@ -180,3 +180,87 @@ def test_schema_document(export):
     assert doc["datasets"] == {"gold": "ndc", "silver": "ndc_silver"}
     assert "ndc_bronze" not in json.dumps(doc)
     assert any(v["name"] == "dim_package_current" for v in doc["views"])
+
+
+# Page dates: a page keeps its date while its data stays the same (audit item 4).
+
+def _products(out: Path) -> dict[str, dict]:
+    return {f.stem: load(f) for f in sorted((out / "products").glob("*.json"))}
+
+
+def _as_older_export(src: Path, dst: Path, snapshot: str, last_changed: str | None, old_format=False) -> None:
+    """Copy an export and make it look like an earlier week's."""
+    shutil.copytree(src, dst)
+    meta = load(dst / "meta.json")
+    meta["snapshot_date"] = snapshot
+    (dst / "meta.json").write_text(json.dumps(meta))
+    for f in (dst / "products").glob("*.json"):
+        d = load(f)
+        d["snapshot_date"] = snapshot
+        if old_format:
+            d.pop("content_hash"), d.pop("last_changed")
+        else:
+            d["last_changed"] = last_changed
+        f.write_text(json.dumps(d))
+
+
+def test_first_export_dates_every_page_to_its_snapshot(export):
+    for p in _products(export).values():
+        assert p["last_changed"] == "2026-11-29"
+        assert len(p["content_hash"]) == 64
+        assert p["content_hash"] == site.content_hash(p)
+    m = load(export / "meta.json")
+    assert m["counts"]["product_pages_changed"] == m["counts"]["product_pages"]
+    assert m["page_dates"]["previous_export_snapshot"] is None
+
+
+def test_unchanged_page_keeps_its_date_and_a_changed_one_gets_the_snapshot(data, export, tmp_path):
+    prev = tmp_path / "prev"
+    _as_older_export(export, prev, "2026-11-22", "2026-11-08")
+    edited = min((prev / "products").glob("*.json"))
+    d = load(edited)
+    d["title"] = "A title from an earlier week"
+    d.pop("content_hash")  # worked out from the file when missing
+    edited.write_text(json.dumps(d))
+
+    out = tmp_path / "out"
+    site.export_site(data, out, previous=prev)
+    got = _products(out)
+    assert got[edited.stem]["last_changed"] == "2026-11-29"
+    others = [p for k, p in got.items() if k != edited.stem]
+    assert others and all(p["last_changed"] == "2026-11-08" for p in others)
+    m = load(out / "meta.json")
+    assert m["counts"]["product_pages_changed"] == 1
+    assert m["page_dates"]["previous_export_snapshot"] == "2026-11-22"
+
+
+def test_export_from_before_page_dates_counts_as_last_seen_on_its_snapshot(data, export, tmp_path):
+    prev = tmp_path / "prev"
+    _as_older_export(export, prev, "2026-11-22", None, old_format=True)
+    out = tmp_path / "out"
+    site.export_site(data, out, previous=prev)
+    assert {p["last_changed"] for p in _products(out).values()} == {"2026-11-22"}
+
+
+def test_rebuilding_a_snapshot_keeps_its_dates(data, export, tmp_path):
+    prev = tmp_path / "prev"
+    _as_older_export(export, prev, "2026-11-22", "2026-11-15")
+    out = tmp_path / "out"
+    site.export_site(data, out, previous=prev)
+    site.export_site(data, out)  # default previous: out itself
+    assert {p["last_changed"] for p in _products(out).values()} == {"2026-11-15"}
+
+
+def test_a_later_export_carries_no_dates_back(data, export, tmp_path):
+    prev = tmp_path / "prev"
+    _as_older_export(export, prev, "2026-12-06", "2026-12-06")
+    out = tmp_path / "out"
+    site.export_site(data, out, previous=prev)
+    assert {p["last_changed"] for p in _products(out).values()} == {"2026-11-29"}
+
+
+def test_page_dates_ignore_the_snapshot_licence_and_format(export):
+    p = next(iter(_products(export).values()))
+    same = {**p, "snapshot_date": "2030-01-01", "license": "x", "credit": "y", "format_version": 9}
+    assert site.content_hash(same) == p["content_hash"]
+    assert site.content_hash({**p, "title": "different"}) != p["content_hash"]

@@ -119,7 +119,8 @@ def main(argv=None) -> None:
     se = sub.add_parser("site-export", help="write the static JSON for the public drug site (brief 003) from gold")
     se.add_argument("--snapshot", type=date.fromisoformat, help="refuse unless gold holds this snapshot")
     se.add_argument("--out", type=Path, help="output folder (default: <data>/site/<snapshot>)")
-    se.add_argument("--previous", type=Path, help="earlier export to compare the change report with "
+    se.add_argument("--previous", type=Path, help="earlier export to compare the change report and each page's "
+                    "data with, so unchanged pages keep their last_changed date "
                     "(default: --out if it is an export, else the newest earlier <data>/site/<date>)")
     se.add_argument("--revision-reason", help="why a rebuilt week changed, recorded on each revised week")
 
