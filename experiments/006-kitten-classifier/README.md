@@ -2,7 +2,7 @@
 
 Cheapest-possible local models for picking postable kitten images from a
 photo archive. Design and results: `classifier-experiment.md`,
-`results-rung1-2.md`.
+`results-rung1-2.md`, `results-rung3.md`.
 
 ## Reproduce
 
@@ -18,6 +18,10 @@ Download models (not in the repo):
   `tokenizer.json`, `onnx/vision_model_quantized.onnx`,
   `onnx/text_model_quantized.onnx` into `models/clip-vit-base-patch32/`
   (keep the `onnx/` subfolder).
+- SigLIP base patch16-224 quantized ONNX from
+  https://huggingface.co/Xenova/siglip-base-patch16-224 —
+  `tokenizer.json`, `onnx/vision_model_quantized.onnx`,
+  `onnx/text_model_quantized.onnx` into `models/siglip-base-patch16-224/`.
 - MobileNetV2 / EfficientNet-Lite4 from the ONNX model zoo
   (https://github.com/onnx/models,
   `validated/vision/classification/mobilenet/model/mobilenetv2-7.onnx`,
@@ -41,6 +45,13 @@ Run (images are `<post_id>.jpg`; `--labels` takes a JSON list of
     --model models/imagenet/efficientnet-lite4-11.onnx \
     --classes models/imagenet/imagenet_classes.txt --nhwc \
     --out results-efficientnetlite4-cropped.json
+```
+
+Rung 3 (SigLIP, same prompts; sigmoid + softmax-normalized scores):
+
+```sh
+.venv/bin/python run_siglip.py --images cropped --labels verified.json \
+    --out results-siglip-cropped.json
 ```
 
 `crop_reddit.py` removes the Reddit screenshot footer ("Posted in
