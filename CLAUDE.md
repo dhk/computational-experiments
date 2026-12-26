@@ -21,6 +21,7 @@ project with its own CLI, tests and CI workflow.
 | 003 | `experiments/003-banking` (PR 13) | `bankdata` | FFIEC NIC bank structure |
 | 004 | not started | | FCC broadband map |
 | 005 | `experiments/005-multi-tenant-mcp` | TBD | Synthetic MCP authorization fixtures |
+| 007 | `experiments/007-cherny-enlightenment-curve` | none | No dataset; instrument canonical in dhk/ai-applied |
 
 ## Folders on lobster
 
@@ -32,6 +33,7 @@ project with its own CLI, tests and CI workflow.
 | 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
 | 005 | `/home/dhk/src/ce-mcp` (proposed) | synthetic fixtures only |
+| 007 | none yet | none; method experiment, no data folder |
 
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
