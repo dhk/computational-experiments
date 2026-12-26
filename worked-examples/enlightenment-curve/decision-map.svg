@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 310" role="img" aria-labelledby="t d" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title id="t">Decision map sketch</title>
+<desc id="d">A Getting started line and a Transcripts line meet where Setup page connects to Connect Wispr, marked You are here.</desc>
+<rect width="900" height="310" fill="#ffffff"/>
+<text x="24" y="34" font-size="19" fill="#1a1816" text-anchor="start" font-weight="700">You are here: a decision map drawn with product concepts</text>
+<line x1="110" y1="130" x2="790" y2="130" stroke="#1a1816" stroke-width="8"/>
+<line x1="110" y1="250" x2="790" y2="250" stroke="#8a8580" stroke-width="8"/>
+<line x1="560" y1="130" x2="560" y2="250" stroke="#c8371e" stroke-width="8"/>
+<circle cx="110" cy="130" r="11" fill="#ffffff" stroke="#1a1816" stroke-width="3"/>
+<text x="110" y="106" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="400">Invite</text>
+<circle cx="330" cy="130" r="11" fill="#ffffff" stroke="#1a1816" stroke-width="3"/>
+<text x="330" y="106" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="400">Sign in</text>
+<circle cx="560" cy="130" r="11" fill="#c8371e" stroke="#1a1816" stroke-width="3"/>
+<text x="560" y="106" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="700">Setup page</text>
+<circle cx="790" cy="130" r="11" fill="#ffffff" stroke="#1a1816" stroke-width="3"/>
+<text x="790" y="106" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="400">First run</text>
+<circle cx="110" cy="250" r="11" fill="#ffffff" stroke="#1a1816" stroke-width="3"/>
+<text x="110" y="286" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="400">Choose source</text>
+<circle cx="560" cy="250" r="11" fill="#c8371e" stroke="#1a1816" stroke-width="3"/>
+<text x="560" y="286" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="700">Connect Wispr</text>
+<circle cx="790" cy="250" r="11" fill="#ffffff" stroke="#1a1816" stroke-width="3"/>
+<text x="790" y="286" font-size="15" fill="#1a1816" text-anchor="middle" font-weight="400">Take in recording</text>
+<text x="540" y="195" font-size="16" fill="#c8371e" text-anchor="end" font-weight="700">You are here</text>
+<text x="44" y="72" font-size="12" fill="#5a554f" text-anchor="start" font-weight="700">GETTING STARTED LINE</text>
+<text x="44" y="226" font-size="12" fill="#5a554f" text-anchor="start" font-weight="700">TRANSCRIPTS LINE</text>
+</svg>

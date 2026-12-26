@@ -15,6 +15,10 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 
 Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
 
+## Worked examples
+
+- [The Cherny Enlightenment Curve](worked-examples/enlightenment-curve/README.md): an interview and evidence-based assessment of how the owner's use of AI changed from 2024 to 2026. It is a case study, not one of the numbered experiments.
+
 ## Research principles
 
 - State the research question, hypothesis, comparators and evaluation criteria before running experiments.
