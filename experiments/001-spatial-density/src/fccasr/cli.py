@@ -47,6 +47,10 @@ def main(argv=None) -> None:
         b.add_argument("--no-backfill", action="store_true", help="skip ownership backfill from applications")
 
     sub.add_parser("sample", help="write the synthetic sample snapshots into raw/")
+    dl = sub.add_parser("delta", help="count what changed between two consecutive snapshots, from the gold "
+                        "change facts (read-only; default: the latest week)")
+    dl.add_argument("change_date", nargs="?", type=date.fromisoformat,
+                    help="the later snapshot of the pair (default: the latest change date)")
 
     d = sub.add_parser("ddl", help="regenerate bigquery/ddl/*.sql, bigquery/schema/ and "
                        "docs/data-dictionary.md from the pipeline and bigquery/columns.yml")
@@ -243,6 +247,12 @@ def main(argv=None) -> None:
         else:
             out = pipeline.rebuild(args.data, **opts)
         print(json.dumps(out, indent=2, default=str))
+    elif args.cmd == "delta":
+        from . import delta
+        out = delta.summary(args.data, args.change_date)
+        print(json.dumps(out, indent=2))
+        if out["missing"] or out["change_date"] is None:
+            raise SystemExit(2)
     elif args.cmd == "sample":
         for p in sample.write_sample(args.data / "raw"):
             print(p)

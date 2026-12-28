@@ -1258,7 +1258,7 @@ Current attributes of each registered antenna structure (SCD Type 1). Grain: one
 
 ### fact_registration_change
 
-Inserts, deletes, relocations, status and owner changes between consecutive snapshots. Empty until two comparable snapshots have been built. Grain: one row per registration per change between consecutive snapshots. Primary key: change_date, registration_number, change_type. Join: registration_number to dim_structure; owner_sk_before and owner_sk_after to dim_owner. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.
+The weekly delta for structures: inserts, deletes, relocations, status, owner and height changes between consecutive snapshots. Empty until two comparable snapshots have been built. Grain: one row per registration per change between consecutive snapshots. Primary key: change_date, registration_number, change_type. Join: registration_number to dim_structure; owner_sk_before and owner_sk_after to dim_owner. Note: Empty in a release built from a single snapshot. Do not read an empty table as no changes.
 
 | Column | Type | Description |
 |---|---|---|
@@ -1266,7 +1266,7 @@ Inserts, deletes, relocations, status and owner changes between consecutive snap
 | `change_date_key` | INT64 | change_date as an integer YYYYMMDD, to join dim_date. |
 | `previous_snapshot_date` | DATE | The snapshot compared against, the one before change_date. |
 | `registration_number` | STRING | Antenna Structure Registration number, the public identifier of a structure. Joins registration records to each other and to their applications. |
-| `change_type` | STRING | insert (new registration), delete (registration gone), relocate (point moved more than about 1 cm), status_change or owner_change. One change per row, so a registration can have several rows on one date. |
+| `change_type` | STRING | insert (new registration), delete (registration gone), relocate (point moved more than about 1 cm), status_change, owner_change or height_change (overall height above ground or above mean sea level edited). One change per row, so a registration can have several rows on one date. |
 | `lat_before` | FLOAT64 | Latitude in the previous snapshot, decimal degrees NAD83. Null for an insert. |
 | `lon_before` | FLOAT64 | Longitude in the previous snapshot, decimal degrees NAD83. Null for an insert. |
 | `lat_after` | FLOAT64 | Latitude in this snapshot, decimal degrees NAD83. Null for a delete. |
@@ -1275,6 +1275,10 @@ Inserts, deletes, relocations, status and owner changes between consecutive snap
 | `status_after` | STRING | status_code in this snapshot. Codes: A Canceled; C Constructed; D Dismissed; G Granted; I Dismantled; N Inactive; O Owner removed; P Pending; R Returned; T Terminated; W Withdrawn. |
 | `owner_sk_before` | STRING | Ownership version (dim_owner.owner_sk) in the previous snapshot. |
 | `owner_sk_after` | STRING | Ownership version (dim_owner.owner_sk) in this snapshot. |
+| `height_agl_before` | NUMERIC | Overall height above ground in the previous snapshot, in metres, as filed. Null for an insert. |
+| `height_agl_after` | NUMERIC | Overall height above ground in this snapshot, in metres, as filed. Null for a delete. |
+| `height_amsl_before` | NUMERIC | Overall height above mean sea level in the previous snapshot, in metres, as filed. Null for an insert. |
+| `height_amsl_after` | NUMERIC | Overall height above mean sea level in this snapshot, in metres, as filed. Null for a delete. |
 
 ### fact_registration_snapshot
 

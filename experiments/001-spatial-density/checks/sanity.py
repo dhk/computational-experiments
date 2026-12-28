@@ -31,7 +31,7 @@ from fccasr import contact
 ASR_GOLD = ("dim_date", "dim_structure", "dim_owner", "dim_status",
             "fact_registration_snapshot", "fact_registration_change")
 ULS_GOLD = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
-            "uls_fact_microwave_path")
+            "uls_fact_microwave_path", "uls_fact_change")
 
 
 def main() -> int:

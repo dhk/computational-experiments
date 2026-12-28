@@ -10,7 +10,7 @@ Medallion layers with a star schema in gold, built locally in DuckDB and loaded 
 
 - **Bronze:** all 12 FCC record types across the registrations, applications and determinations files, every field kept as text, with lineage (source SHA-256, line number, fields beyond the published layout).
 - **Silver:** typed tables, a rejects table for values that fail to parse, one current `registration` per registration number with its point, and SCD Type 2 histories of ownership and status. Contact details and the names of people (contacts, signers, people in FAA determinations) are withheld here and stay only in bronze, as is an entity name whose entity type is Individual or not given.
-- **Gold:** `fact_registration_snapshot` (the point corpus at every snapshot date), `fact_registration_change` (inserts, deletes, relocations, status and owner changes), and denormalised dimensions `dim_structure`, `dim_owner` (SCD2), `dim_status` (SCD2) and `dim_date`.
+- **Gold:** `fact_registration_snapshot` (the point corpus at every snapshot date), `fact_registration_change` (the weekly delta: inserts, deletes, relocations, status, owner and height changes), and denormalised dimensions `dim_structure`, `dim_owner` (SCD2), `dim_status` (SCD2) and `dim_date`.
 
 Record layouts come from the FCC's published table definitions; see `src/fccasr/schema.py` for sources.
 
@@ -87,7 +87,7 @@ The FCC's Universal Licensing System says what transmits from each structure: it
 
 - **Bronze:** record types HD, EN, LO, AN, FR, PA and EM from the micro, cell, private and commercial land mobile and paging complete files, every field as text with lineage. Layouts are generated from the FCC's own table definitions (edition 2026-07-07), cited in `src/fccasr/uls/layouts.py`.
 - **Silver:** typed tables, rejects, and SCD Type 2 histories of licences, locations, antennas, frequencies and paths. Licensee names where the applicant type is Individual or not given, every contact detail, and the HD demographic and qualification answers, stay only in bronze.
-- **Gold:** `uls_dim_licence`, `uls_bridge_structure_location` (with match quality and distance), `uls_fact_antenna_snapshot` and `uls_fact_microwave_path`.
+- **Gold:** `uls_dim_licence`, `uls_bridge_structure_location` (with match quality and distance), `uls_fact_antenna_snapshot`, `uls_fact_microwave_path` and `uls_fact_change` (the weekly delta: licence, location, antenna, frequency and path records added, removed or edited).
 
 Build ASR first, because the licence gold reads ASR gold:
 

@@ -40,6 +40,16 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   these when a build is slow or runs out of memory (src/fccasr/memtrace.py). `FCCASR_MEMTRACE=off`
   turns it off; `FCCASR_DUCKDB_MEMORY_LIMIT=2GB` caps every DuckDB connection for a test run.
 
+## Weekly delta
+
+- `build` and `uls-build` write the week-over-week changes into gold: `fact_registration_change`
+  (structures: insert, delete, relocate, status, owner and height changes) and `uls_fact_change`
+  (licence, location, antenna, frequency and path records: insert, delete, update with
+  `changed_fields`). Both compare consecutive snapshots in the SCD2 histories, so they are empty
+  until two snapshots are built in order.
+- `uv run fccasr --data "$D" delta [<date>]` counts one week's changes from those files (default:
+  the latest). Read-only and light.
+
 ## Publishing and BigQuery
 
 - `uls-ddl --apply`, `bq-load`, `uls-bq-load`, `describe`, `uls-describe`, `views`,

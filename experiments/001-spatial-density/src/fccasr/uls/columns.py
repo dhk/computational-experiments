@@ -18,7 +18,7 @@ _TABLE_RT = {table_name(rt): rt for rt in RECORDS} | {
     "uls_frequency_history_scd2": "FR", "uls_path_history_scd2": "PA", "uls_fact_microwave_path": "PA",
 }
 _GOLD = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
-         "uls_fact_microwave_path")
+         "uls_fact_microwave_path", "uls_fact_change")
 # Shared lineage, SCD2 and rejects columns: same meaning as in the ASR tables.
 _SHARED = ("snapshot_date", "_source_family", "_source_member", "_source_sha256", "_line_number",
            "_source_field_count", "_extra_fields", "attr_hash", "valid_from", "valid_to", "is_current",
