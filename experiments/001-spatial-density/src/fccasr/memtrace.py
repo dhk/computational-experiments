@@ -62,9 +62,10 @@ def _rss_mb() -> float:
                     return int(line.split()[1]) / 1024
     except OSError:
         pass
-    try:  # not Linux: peak so far, the best there is
+    try:  # not Linux: peak so far, the best there is; macOS reports bytes, others KiB
         import resource
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak / 2**20 if sys.platform == "darwin" else peak / 1024
     except (ImportError, AttributeError):
         return 0.0
 

@@ -71,3 +71,20 @@ def test_every_build_writes_its_memory_trace(built):
         assert set(memory["peak_rss_mb_by_step"]) >= {"asr-bronze", "asr-silver"}
         assert (built / "reports" / f"{date}.memory.tsv").exists()
         assert (built / "reports" / f"{date}.memory-steps.tsv").exists()
+
+
+def test_rss_fallback_units(monkeypatch):
+    """Without /proc, ru_maxrss is bytes on macOS and KiB elsewhere."""
+    import builtins
+    import resource
+    import sys
+
+    def no_proc(path, *a, **k):
+        raise OSError("no /proc")
+
+    monkeypatch.setattr(builtins, "open", no_proc)
+    monkeypatch.setattr(resource, "getrusage", lambda who: type("R", (), {"ru_maxrss": 512 * 2**20})())
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert memtrace._rss_mb() == 512
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert memtrace._rss_mb() == 512 * 1024
