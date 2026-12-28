@@ -131,29 +131,35 @@ asp as (
          unit_type
   from dim_medicaid_rebate where is_current
 )
-select b.ndc11, w.ndc11_hyphenated, w.proprietary_name, w.nonproprietary_name, b.hcpcs_code,
-       b.hcpcs_dosage, b.bill_units_per_pkg, asp.effective_quarter, asp.payment_limit,
-       nadac.nadac_per_unit, nadac.pricing_unit, nadac.effective_date as nadac_effective_date,
-       r.units_per_pkg_size, r.unit_type as rebate_unit_type,
-       asp.payment_limit / nullif(nadac.nadac_per_unit, 0) as naive_ratio,
-       asp.payment_limit * b.bill_units_per_pkg as partb_per_package,
-       case when r.nadac_unit = nadac.pricing_unit then nadac.nadac_per_unit * r.units_per_pkg_size end
-         as nadac_per_package,
-       case when r.nadac_unit = nadac.pricing_unit
-            then (asp.payment_limit * b.bill_units_per_pkg) / nullif(nadac.nadac_per_unit * r.units_per_pkg_size, 0)
-       end as converted_ratio,
-       case when r.ndc11 is null then 'no Medicaid rebate row'
-            when r.nadac_unit is null then 'rebate unit ' || r.unit_type || ' has no NADAC equivalent'
-            when r.nadac_unit <> nadac.pricing_unit then 'units differ: rebate ' || r.unit_type || ', NADAC ' || nadac.pricing_unit
-            when b.bill_units_per_pkg is null then 'no billing units per package'
-            else 'converted' end as conversion
-from bridge_ndc_hcpcs b
-join asp on asp.hcpcs_code = b.hcpcs_code
-join nadac on nadac.ndc11 = b.ndc11
-left join rebate r on r.ndc11 = b.ndc11
-left join ndc_wide w on w.ndc11 = b.ndc11
-where b.is_current
-order by b.hcpcs_code, b.ndc11""",
+-- A row is converted only when every number the conversion needs is there and positive;
+-- otherwise it says why, and its converted figures stay null.
+, joined as (
+  select b.ndc11, w.ndc11_hyphenated, w.proprietary_name, w.nonproprietary_name, b.hcpcs_code,
+         b.hcpcs_dosage, b.bill_units_per_pkg, asp.effective_quarter, asp.payment_limit,
+         nadac.nadac_per_unit, nadac.pricing_unit, nadac.effective_date as nadac_effective_date,
+         r.units_per_pkg_size, r.unit_type as rebate_unit_type,
+         case when r.ndc11 is null then 'no Medicaid rebate row'
+              when r.nadac_unit is null then 'rebate unit ' || r.unit_type || ' has no NADAC equivalent'
+              when r.nadac_unit <> nadac.pricing_unit then 'units differ: rebate ' || r.unit_type || ', NADAC ' || nadac.pricing_unit
+              when coalesce(r.units_per_pkg_size, 0) <= 0 then 'no usable package size'
+              when coalesce(b.bill_units_per_pkg, 0) <= 0 then 'no billing units per package'
+              when coalesce(nadac.nadac_per_unit, 0) <= 0 then 'no positive NADAC rate'
+              else 'converted' end as conversion
+  from bridge_ndc_hcpcs b
+  join asp on asp.hcpcs_code = b.hcpcs_code
+  join nadac on nadac.ndc11 = b.ndc11
+  left join rebate r on r.ndc11 = b.ndc11
+  left join ndc_wide w on w.ndc11 = b.ndc11
+  where b.is_current
+)
+select *,
+       payment_limit / nullif(nadac_per_unit, 0) as naive_ratio,
+       case when conversion = 'converted' then payment_limit * bill_units_per_pkg end as partb_per_package,
+       case when conversion = 'converted' then nadac_per_unit * units_per_pkg_size end as nadac_per_package,
+       case when conversion = 'converted'
+            then (payment_limit * bill_units_per_pkg) / (nadac_per_unit * units_per_pkg_size) end as converted_ratio
+from joined
+order by hcpcs_code, ndc11""",
     # Case 4: change events per snapshot, by type and marketing category.
     "churn_event": """
 select c.change_date, c.change_type,

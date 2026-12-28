@@ -97,6 +97,20 @@ def test_part_b_converts_only_when_units_match(gold, tmp_path):
     assert conv.startswith("units differ") and converted is None
 
 
+def test_part_b_needs_a_usable_package_size(gold, tmp_path):
+    _append(gold, "fact_nadac_price",
+            "select '54321001201', date '2026-10-08', 2.0, 'ML', 'N', 'N', null, 'B', date '2026-10-08', 'A'")
+    con = duckdb.connect()
+    path = gold / "dim_medicaid_rebate.parquet"
+    con.sql(f"copy (select * replace (case when ndc11 = '54321001201' then 0 else units_per_pkg_size end "
+            f"as units_per_pkg_size) from read_parquet('{path}')) to '{path}.tmp' (format parquet)")
+    path.with_suffix(".parquet.tmp").replace(path)
+    out = tmp_path / "out"
+    dashboards.prep(str(gold), out, ("partb_vs_nadac",))
+    assert _rows(out, "partb_vs_nadac", "select conversion, converted_ratio from t where ndc11 = '54321001201'") \
+        == [("no usable package size", None)]
+
+
 def test_price_steps_are_marked(gold, tmp_path):
     _append(gold, "fact_nadac_price",
             "select '00999010130', date '2026-12-03', 0.30, 'EA', 'N', 'N', null, 'G', date '2026-12-03', 'X'")
