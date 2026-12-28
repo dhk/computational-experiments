@@ -7,8 +7,9 @@
 # Publishing (BigQuery loads, describe, the map, Hugging Face) then runs from the code that
 # built the data, never from whatever the worktree had checked out. It
 #   1. reads the commit from both build reports, $DATA/reports/<date>.json (ASR) and
-#      $DATA/uls/reports/<date>.json (ULS), and refuses if they differ or either was built
-#      from uncommitted changes;
+#      $DATA/uls/reports/<date>.json (ULS), and refuses if they differ, either was built
+#      from uncommitted changes, or a later week has been built since (gold holds only the
+#      newest build, so an older week can't be released from it);
 #   2. fetches tags and, if tag snapshot-<date> exists, refuses unless it points at that commit;
 #   3. refuses a checkout with uncommitted changes to tracked files, or one on a branch;
 #   4. detaches at that commit and runs `uv sync --locked`.
@@ -47,6 +48,10 @@ for name, report in (("ASR", data / "reports" / f"{date}.json"), ("ULS", data / 
     code = json.loads(report.read_text()).get("code") or {}
     if not code.get("commit"):
         sys.exit(f"release-checkout: {report} records no commit")
+    later = sorted(p.stem for p in report.parent.glob("????-??-??.json") if p.stem > date)
+    if later:
+        sys.exit(f"release-checkout: {name} has been built for {later[-1]} since {date}; gold now holds "
+                 f"{later[-1]}, so release that week (or rebuild {date})")
     if code.get("dirty"):
         sys.exit(f"release-checkout: {report} was built from uncommitted changes; rebuild it with build-snapshot.sh")
     commits[name] = code["commit"]

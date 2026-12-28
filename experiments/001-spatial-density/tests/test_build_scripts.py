@@ -121,6 +121,7 @@ def test_release_checks_out_the_commit_that_built_the_snapshot(repos):
     ("dirty", "uncommitted changes; rebuild"),
     ("tag", "tag snapshot-2026-12-27 is at"),
     ("missing", "no build report"),
+    ("later", "has been built for 2027-01-03 since 2026-12-27"),
 ])
 def test_release_refuses(repos, case, message):
     built = git(repos["work"], "rev-parse", "HEAD")
@@ -130,6 +131,10 @@ def test_release_refuses(repos, case, message):
         write_reports(repos, built, other)
     elif case == "dirty":
         write_reports(repos, built, dirty=True)
+    elif case == "later":
+        write_reports(repos, built)
+        (repos["data"] / "uls" / "reports" / "2027-01-03.json").write_text(
+            json.dumps({"code": {"commit": other, "dirty": False}}))
     elif case == "tag":
         write_reports(repos, built)
         git(repos["dev"], "tag", "snapshot-2026-12-27", other)

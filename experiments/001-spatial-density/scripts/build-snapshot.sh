@@ -23,7 +23,7 @@ main() {
     for arg in "$@"; do
         case "$arg" in
             --dry-run) dry=1 ;;
-            -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; return 0 ;;
+            -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; return 0 ;;
             -*) echo "build-snapshot: unknown option $arg" >&2; return 2 ;;
             *) date="$arg" ;;
         esac
