@@ -152,6 +152,12 @@ def main(argv=None) -> None:
     hc.add_argument("stage", type=Path, help="the folder hf-stage wrote")
     hc.add_argument("--revision", default="main", help="branch or tag (default: %(default)s)")
 
+    dp = sub.add_parser("dashboards-prep", help="write the small Parquet files the six dashboard demos read, from "
+                        "published gold (a Hugging Face revision by default, or a local gold folder)")
+    dp.add_argument("--source", help="folder or https base URL holding <gold table>.parquet "
+                    "(default: the pinned Hugging Face release)")
+    dp.add_argument("--out", type=Path, required=True, help="folder for the dashboard Parquet files")
+
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=LOG_FORMAT,
                         stream=sys.stderr)
@@ -258,6 +264,9 @@ def _run(args) -> None:
                                             all_snapshots=args.all_snapshots) else 0)
     elif args.cmd == "hf-stage":
         _hf_stage(args)
+    elif args.cmd == "dashboards-prep":
+        from . import dashboards
+        print(json.dumps(dashboards.prep(args.source or dashboards.HF_BASE, args.out), indent=2))
     elif args.cmd == "hf-check":
         from . import huggingface
         problems = huggingface.hub_problems(args.stage, revision=args.revision)

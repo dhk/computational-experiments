@@ -1,0 +1,37 @@
+{
+  "name": "ndc-dashboards",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Six dashboard test cases for the NDC drug crosswalk (Experiment 002), built with Evidence",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "sources": "SEND_ANONYMOUS_USAGE_STATS=no evidence sources --strict",
+    "build": "SEND_ANONYMOUS_USAGE_STATS=no evidence build:strict",
+    "dev": "SEND_ANONYMOUS_USAGE_STATS=no evidence dev",
+    "preview": "SEND_ANONYMOUS_USAGE_STATS=no evidence preview"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@evidence-dev/core-components": "5.4.2",
+    "@evidence-dev/duckdb": "2.0.1",
+    "@evidence-dev/evidence": "40.1.8"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "3.1.2",
+    "autoprefixer": "^10.4.7",
+    "debounce": "^1.2.1",
+    "git-remote-origin-url": "4.0.0",
+    "postcss": "^8.4.14",
+    "postcss-load-config": "^4.0.1",
+    "svelte": "4.2.19",
+    "svelte-preprocess": "5.1.3",
+    "svelte2tsx": "0.7.4",
+    "tailwindcss": "3.4.18",
+    "typescript": "5.4.2",
+    "unist-util-visit": "4.1.2",
+    "vite": "5.4.21"
+  }
+}

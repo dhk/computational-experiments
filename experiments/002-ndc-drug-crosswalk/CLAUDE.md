@@ -93,3 +93,11 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
   XML, which outside data keys on (docs/design/004-mesh-descriptors.md). `MESH_YEAR` in
   `sources.py` names the production year acquire fetches (2026); bump it once NLM's next-year
   files download as real zips, usually in January.
+
+## Dashboards
+
+- `dashboards/`: the six test-case dashboards (design note 001, section 9). `ndcx dashboards-prep --out
+  dashboards/evidence/sources/ndc/data` writes their small Parquet files from the pinned Hugging Face
+  release (`--source <gold folder>` for a local build); it takes no `--data` and writes nothing to the data
+  folder. The Evidence site builds in CI (`exp002-dashboards.yml`); see `dashboards/README.md`. Publishing it
+  is DHK's call.
