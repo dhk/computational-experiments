@@ -9,7 +9,7 @@ Every ``build`` and ``uls-build`` snapshot writes, beside its report in
   the process's memory at start and end and its peak inside the step, and, where
   the step names its DuckDB connection, what DuckDB says it holds
   (``duckdb_memory()``: in memory and spilled to temp files), that connection's
-  ``memory_limit`` and the size of its temp directory.
+  ``memory_limit`` and the size of its spill files (``duckdb_temp*``).
 
 The build's report JSON gets ``memory``: the peak, and the peak of each
 top-level step, and the same lines go to stderr so they land in the build log.
@@ -71,9 +71,10 @@ def _rss_mb() -> float:
 
 
 def _dir_mb(path: Path | None) -> float | None:
+    """Size of DuckDB's own spill files in ``path`` (``duckdb_temp*``), not anything else kept there."""
     if path is None or not Path(path).exists():
         return None
-    return sum(f.stat().st_size for f in Path(path).rglob("*") if f.is_file()) / 2**20
+    return sum(f.stat().st_size for f in Path(path).glob("duckdb_temp*") if f.is_file()) / 2**20
 
 
 class _Tracer:
@@ -91,7 +92,7 @@ class _Tracer:
         self.samples.write("seconds\trss_mb\tstep\n")
         self.steps = open(self.steps_path, "w", buffering=1)  # noqa: SIM115 - open for the whole build
         self.steps.write("step\tstart_s\tseconds\trss_start_mb\trss_peak_mb\trss_end_mb\t"
-                         "duckdb_mem_mb\tduckdb_spill_mb\tduckdb_limit\ttemp_dir_mb\n")
+                         "duckdb_mem_mb\tduckdb_spill_mb\tduckdb_limit\tspill_files_mb\n")
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()

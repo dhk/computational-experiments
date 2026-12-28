@@ -88,3 +88,23 @@ def test_rss_fallback_units(monkeypatch):
     assert memtrace._rss_mb() == 512
     monkeypatch.setattr(sys, "platform", "linux")
     assert memtrace._rss_mb() == 512 * 1024
+
+
+def test_spill_size_counts_only_duckdb_temp_files(tmp_path):
+    (tmp_path / "micro.parquet").write_bytes(b"x" * 2**20)  # a finished output beside the spill
+    assert memtrace._dir_mb(tmp_path) == 0
+    (tmp_path / "duckdb_temp_storage_S8K-0.tmp").write_bytes(b"x" * 2**20)
+    assert memtrace._dir_mb(tmp_path) == 1
+
+
+def test_history_merges_honour_the_limit_override(monkeypatch):
+    import pyarrow as pa
+
+    from fccasr import scd2
+    seen = []
+    real = memtrace.apply_limit
+    monkeypatch.setattr(memtrace, "apply_limit", lambda con: (seen.append(1), real(con)))
+    monkeypatch.setenv(memtrace.LIMIT_ENV, "1GB")
+    spec = scd2.SCD2Spec(name="o", key=("k",), tracked=("v",))
+    scd2.merge(spec, None, pa.table({"k": ["a"], "v": ["x"]}), __import__("datetime").date(2026, 1, 4))
+    assert seen
