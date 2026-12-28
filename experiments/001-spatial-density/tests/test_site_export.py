@@ -148,3 +148,46 @@ def test_an_older_snapshot_shows_only_the_history_known_then(root, tmp_path):
         hist = _read(f)["status_history"]
         assert all(v["valid_from"] is None or v["valid_from"] <= first.isoformat() for v in hist), f.name
         assert sum(v["valid_to"] is None for v in hist) <= 1, f.name
+
+
+def _altered_gold(root: Path, tmp_path: Path, owner_sql: str, structure_sql: str) -> Path:
+    """A copy of the sample gold with dim_owner and dim_structure rewritten by the given selects."""
+    import shutil
+
+    import duckdb
+
+    gold = tmp_path / "gold"
+    shutil.copytree(root / "gold", gold)
+    con = duckdb.connect()
+    for t, sql in (("dim_owner", owner_sql), ("dim_structure", structure_sql)):
+        src = root / "gold" / f"{t}.parquet"
+        con.sql(f"copy ({sql.format(src=src)}) to '{gold / f'{t}.parquet'}' (format parquet)")
+    return gold
+
+
+def test_runs_of_spaces_collapse_and_structures_with_no_state_get_a_hub(root, tmp_path):
+    first = _export(root, tmp_path / "before")
+    reg = sorted(p.stem for p in (tmp_path / "before" / "structures").glob("*.json"))[0]
+    gold = _altered_gold(
+        root, tmp_path,
+        "select * replace (case when entity_name is not null then '  ACME   TOWERS  LLC ' end as entity_name) from '{src}'",
+        "select * replace (null as structure_state_code) from '{src}'")
+    out = tmp_path / "after"
+    meta = site_export.export(gold, out, uls_gold=root / "uls" / "gold")
+    assert meta["counts"]["structure_pages"] == first["counts"]["structure_pages"]
+    doc = _read(out / "structures" / f"{reg}.json")
+    names = {_read(f)["owner"]["name"] for f in (out / "structures").glob("*.json")} - {None}
+    assert names == {"ACME TOWERS LLC"}, "the sample has a named owner on a page"
+    assert doc["location"]["state_code"] is None
+    # Every page sits under the "State not given" hub, so a crawler following hubs still reaches it.
+    assert [s["state_code"] for s in meta["states"]] == [site_export.NO_STATE]
+    assert meta["states"][0]["state"] == site_export.NO_STATE_NAME
+    hub = _read(out / "places" / f"{site_export.NO_STATE}.json")
+    linked = {s["registration_number"] for c in hub["cities"] for s in c["structures"]}
+    assert linked == {p.stem for p in (out / "structures").glob("*.json")}
+
+
+def test_clean_text():
+    assert site_export.clean_text("  A\t B  ") == "A B"
+    assert site_export.clean_text("   ") is None
+    assert site_export.clean_text(None) is None

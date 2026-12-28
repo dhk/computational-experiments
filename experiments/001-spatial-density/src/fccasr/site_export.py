@@ -46,6 +46,9 @@ CURRENT_STATUSES = ("Constructed", "Granted")  # the map's default view
 GATES = ("linked", "current")
 DEFAULT_GATE = "linked"
 MAP_ZOOM = 12
+# Structures the FCC files with no state still need a hub that links them, or crawlers never reach them.
+NO_STATE = "XX"
+NO_STATE_NAME = "State not given"
 
 STATE_NAMES = {
     "AK": "Alaska", "AL": "Alabama", "AR": "Arkansas", "AS": "American Samoa", "AZ": "Arizona",
@@ -86,6 +89,14 @@ def _write(path: Path, obj) -> None:
 
 def _num(v, nd: int = 1):
     return None if v is None else round(float(v), nd)
+
+
+def clean_text(v: str | None) -> str | None:
+    """Collapse runs of whitespace, as HTML and Markdown do, so the JSON twin says the same thing."""
+    if v is None:
+        return None
+    s = " ".join(str(v).split())
+    return s or None
 
 
 def slugify(text: str | None) -> str:
@@ -173,11 +184,12 @@ def _service(r: dict) -> str:
 
 
 def _owner(r: dict) -> dict:
-    if r["entity_name"]:
-        return {"name": r["entity_name"], "status": "named", "entity_type": r["entity_type"]}
+    name = clean_text(r["entity_name"])
+    if name:
+        return {"name": name, "status": "named", "entity_type": clean_text(r["entity_type"])}
     if r["name_withheld"]:
-        return {"name": None, "status": "withheld", "entity_type": r["entity_type"]}
-    return {"name": None, "status": "not_given", "entity_type": r["entity_type"]}
+        return {"name": None, "status": "withheld", "entity_type": clean_text(r["entity_type"])}
+    return {"name": None, "status": "not_given", "entity_type": clean_text(r["entity_type"])}
 
 
 def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: date | None = None,
@@ -280,13 +292,14 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
             "status_history": history.get(reg, []),
             "location": {"lat": round(lat, 5), "lon": round(lon, 5), "city": city, "city_slug": slugify(city),
                          "state_code": st, "state": STATE_NAMES.get(st or "", st), "county_code": r["county_code"],
-                         "zip_code": r["zip_code"], "coordinate_type": r["coordinate_type_description"]},
+                         "zip_code": r["zip_code"], "coordinate_type": clean_text(r["coordinate_type_description"])},
             "heights_m": {"overall_above_ground": _num(r["height_agl_m"]),
                           "structure": _num(r["height_structure_m"]),
                           "ground_elevation": _num(r["ground_elevation_m"]),
                           "overall_above_sea_level": _num(r["height_amsl_m"])},
             "faa": {"study_number": r["faa_study_number"], "determination_date": r["date_faa_determination_issued"],
-                    "painting_and_lighting": r["painting_and_lighting"], "mark_light_code": r["mark_light_code"]},
+                    "painting_and_lighting": clean_text(r["painting_and_lighting"]),
+                    "mark_light_code": r["mark_light_code"]},
             "owner": _owner(r),
             "antennas": antennas.get(reg, []),
             "paths": paths.get(reg, []),
@@ -296,13 +309,14 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
             "credit": CREDIT,
         }
         _write(out / "structures" / f"{reg}.json", doc)
-        if st:
-            place = places.setdefault(st, {"state_code": st, "state": STATE_NAMES.get(st, st), "cities": {}})
-            c = place["cities"].setdefault(slugify(city), {"city": city or "City not given", "city_slug": slugify(city),
-                                                           "structures": []})
-            c["structures"].append({"registration_number": reg, "title": title, "structure_type_label": label,
-                                    "height_m": _num(r["height_agl_m"]), "antennas": len(antennas.get(reg, [])),
-                                    "paths": len(paths.get(reg, []))})
+        hub = st or NO_STATE
+        place = places.setdefault(hub, {"state_code": hub, "state": NO_STATE_NAME if hub == NO_STATE
+                                        else STATE_NAMES.get(hub, hub), "cities": {}})
+        c = place["cities"].setdefault(slugify(city), {"city": city or "City not given", "city_slug": slugify(city),
+                                                       "structures": []})
+        c["structures"].append({"registration_number": reg, "title": title, "structure_type_label": label,
+                                "height_m": _num(r["height_agl_m"]), "antennas": len(antennas.get(reg, [])),
+                                "paths": len(paths.get(reg, []))})
 
     for st, place in places.items():
         cities = sorted(place["cities"].values(), key=lambda c: c["city_slug"])

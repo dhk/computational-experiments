@@ -34,7 +34,8 @@ crawlers to stay away.
 names, through a licensed antenna or a microwave path: these pages carry something the FCC's own record
 page doesn't. `--gate current` pages every built or granted structure (about 160,000 on the 2026-12-06
 snapshot). Either way every structure is in the search files and on the map. `meta.json` counts both, so
-the export itself shows what each gate would publish.
+the export itself shows what each gate would publish. A structure the FCC files with no state goes under a
+"State not given" hub (`/states/xx/`), so the hubs still reach every page.
 
 ## Crawlers
 
@@ -59,6 +60,7 @@ A real build on lobster, from `experiments/001-spatial-density` (paths from the 
 
 ```
 D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
+uv sync --extra dev --extra density        # render needs the density extra (numpy)
 uv run fccasr --data "$D" site-export --out /home/dhk/data/fcc-site/export
 uv run fccasr --data "$D" render --out /home/dhk/data/fcc-site/map --canonical https://fcc-wireless.dhk.io/map/
 cd site && npm ci && SITE_DATA=/home/dhk/data/fcc-site/export npx astro build
