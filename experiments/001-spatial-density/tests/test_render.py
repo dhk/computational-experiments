@@ -407,3 +407,25 @@ def test_about_panel_version_helpers():
     hostile = dict(out["hostile"])
     assert "<img" not in hostile["ASR towers"] and "&lt;img" in hostile["ASR towers"]
     assert "Code" not in hostile  # a commit that is not a 40-hex SHA gets no link
+
+
+def test_uls_snapshot_on_or_before_the_tower_week(built):
+    from datetime import date
+    uls_gold = built / "uls" / "gold"
+    latest = data.uls_snapshot_from_parquet(uls_gold)
+    if latest is None:
+        pytest.skip("no ULS gold in this fixture")
+    assert data.uls_snapshot_from_parquet(uls_gold, on_or_before=latest) == latest
+    assert data.uls_snapshot_from_parquet(uls_gold, on_or_before=date(2000, 1, 1)) is None
+
+
+def test_write_site_links_the_site_pages_only_when_asked(tmp_path, gold):
+    towers = data.pack_towers(data.towers_from_parquet(gold), None, "test")
+    site.write_site(tmp_path / "a", towers, data.empty_beams())
+    plain = (tmp_path / "a" / "index.html").read_text()
+    assert "<!--site-links-->" not in plain and 'href="/search/"' not in plain
+    site.write_site(tmp_path / "b", towers, data.empty_beams(), canonical="https://fcc-wireless.dhk.io/",
+                    site_links=site.SITE_LINKS)
+    page = (tmp_path / "b" / "index.html").read_text()
+    for label, href in site.SITE_LINKS:
+        assert f'<a class="toplink" href="{href}">{label}</a>' in page

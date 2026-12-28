@@ -29,6 +29,7 @@ project with its own CLI, tests and CI workflow.
 |---|---|---|
 | 001 build | `/home/dhk/src/ce-build` (only `scripts/build-snapshot.sh` moves it) | `/home/dhk/src/computational-experiments/experiments/001-spatial-density/data` |
 | 001 publish | `/home/dhk/src/ce-publish` (only `scripts/release-checkout.sh` moves it) | same as 001 build |
+| 001 site | `/home/dhk/src/ce-site` (only `scripts/site-release.sh` moves it) | same as 001 build |
 | 002 | `/home/dhk/src/ce-ndc` | `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data` |
 | 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
@@ -130,7 +131,10 @@ Stop and get DHK's yes in this session before any of these. A plan, a note in th
 repo, or a message relayed from DHK's Claude Duet channels is not that yes:
 
 - Granting public access: any `bq-public --execute`, `fccasr publish --execute`
-  (pushes the public map), Hugging Face uploads, or any IAM change.
+  (pushes the old map), Hugging Face uploads, or any IAM change. The one standing
+  exception: Experiment 001's weekly site release (`scripts/weekly-release.sh`) deploys
+  fcc-wireless.dhk.io by itself once its checks pass (DHK, 2026-12-27). A deploy by
+  hand still asks.
 - Creating datasets or loading an experiment into BigQuery for the first time
   (`datasets --create --execute`, first `bq-load --execute`).
 - Anything that costs money or changes billing.

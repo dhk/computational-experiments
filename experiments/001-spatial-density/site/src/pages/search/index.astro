@@ -1,7 +1,7 @@
 ---
-import Base from "../layouts/Base.astro";
-import { meta, stateHref, structure, structureHref, structureIds } from "../lib/data";
-import { datasetJsonLd, formatDate, formatInt } from "../lib/view";
+import Base from "../../layouts/Base.astro";
+import { meta, stateHref, structure, structureHref, structureIds } from "../../lib/data";
+import { datasetJsonLd, formatDate, formatInt } from "../../lib/view";
 
 const m = meta();
 const first = structureIds()[0];
@@ -9,27 +9,23 @@ const sample = first ? structure(first) : undefined;
 const top = [...m.states].sort((a, b) => b.structure_pages - a.structure_pages).slice(0, 12);
 ---
 <Base markdown="/llms.txt" jsonLd={datasetJsonLd(m)}>
-  <script is:inline>
-    // Links to the map before it moved to /map/ carried its view in the hash: send them on.
-    if (location.hash.length > 1 && /(^|[#&])(map|s|state|owner|type)=/.test(location.hash)) location.replace("/map/" + location.hash);
-  </script>
   <section aria-labelledby="title">
     <p class="eyebrow">FCC public data</p>
     <h1 id="title">Every registered tower, and the licensed links on it.</h1>
     <p class="lede">Look up a structure on the FCC Antenna Structure Registration by its number, or browse by state and city. Each page shows its height, owner, status, and the antennas and microwave paths that active FCC licences put on it.</p>
-    <form class="search" action="/" method="get" role="search" id="search-form">
+    <form class="search" action="/search/" method="get" role="search" id="search-form">
       <label for="q">ASR registration number</label>
       <input id="q" name="q" type="search" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="search-help" />
       <button type="submit">Search</button>
     </form>
     <p id="search-help" class="note">
       Type at least three digits; the list shows numbers that start with them.
-      {sample && <> Try <a href={`/?q=${sample.registration_number}`}>{sample.registration_number}</a>.</>}
+      {sample && <> Try <a href={`/search/?q=${sample.registration_number}`}>{sample.registration_number}</a>.</>}
     </p>
     <noscript><p class="note">Search runs in your browser and needs JavaScript. The search files are also plain JSON: see <a href="/for-agents/">For agents</a>.</p></noscript>
     <p id="search-status" class="note" aria-live="polite"></p>
     <ul id="results" class="results"></ul>
-    <p><a class="button" href="/map/">Open the map</a></p>
+    <p><a class="button" href="/">Open the map</a></p>
   </section>
 
   <section aria-labelledby="browse">

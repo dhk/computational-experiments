@@ -115,6 +115,21 @@ def run(data_root: Path, *, dry_run: bool = False, via: str = "auto",
     return results
 
 
+def check_week(data_root: Path, week: date) -> list[str]:
+    """Why ``week`` is not fit to build and release automatically: a source with no manifest, or one
+    whose files come from another FCC build (what ``run`` reports as mixed-builds). Empty when fit."""
+    problems = []
+    for source, folder in (("asr", Path(data_root) / "raw" / week.isoformat()),
+                           ("uls", uls_acquire.uls_raw_root(Path(data_root)) / week.isoformat())):
+        if not (folder / "manifest.json").exists():
+            problems.append(f"{source}: no manifest.json in {folder}")
+            continue
+        mixed = _mixed(folder, week)
+        if mixed:
+            problems.append(f"{source}: files from another FCC build: " + ", ".join(mixed))
+    return problems
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m fccasr.weekly", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -123,9 +138,16 @@ def main(argv=None) -> int:
     ap.add_argument("--via", choices=("auto", "curl", "python"), default="auto")
     ap.add_argument("--asr-families", default=",".join(ASR_DEFAULT), help="'' to skip ASR")
     ap.add_argument("--uls-families", default=",".join(ULS_FAMILIES), help="'' to skip ULS")
+    ap.add_argument("--check-week", type=date.fromisoformat, metavar="DATE",
+                    help="download nothing; exit 2 unless DATE has both manifests and no mixed FCC builds "
+                    "(scripts/weekly-release.sh runs this before an automatic build and release)")
     args = ap.parse_args(argv)
     if not args.data.is_dir():
         ap.error(f"--data {args.data} is not a folder")
+    if args.check_week:
+        problems = check_week(args.data, args.check_week)
+        print(json.dumps({"week": args.check_week.isoformat(), "fit": not problems, "problems": problems}, indent=2))
+        return 2 if problems else 0
     started = datetime.now(UTC).isoformat(timespec="seconds")
     results = run(args.data, dry_run=args.dry_run, via=args.via,
                   asr_families=tuple(f for f in args.asr_families.split(",") if f),

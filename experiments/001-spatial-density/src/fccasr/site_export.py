@@ -117,7 +117,7 @@ def title_for(type_label: str, city: str | None, state_code: str | None, reg: st
 
 
 def map_url(lat: float, lon: float, reg: str) -> str:
-    return f"/map/#map={MAP_ZOOM}/{lat:.4f}/{lon:.4f}&s={reg}"
+    return f"/#map={MAP_ZOOM}/{lat:.4f}/{lon:.4f}&s={reg}"
 
 
 def _con(gold: Path, uls_gold: Path | None) -> tuple[duckdb.DuckDBPyConnection, bool]:
@@ -193,8 +193,11 @@ def _owner(r: dict) -> dict:
 
 
 def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: date | None = None,
-           gate: str = DEFAULT_GATE, clean: bool = True) -> dict:
-    """Write the site export for one ASR snapshot into ``out``; return its meta."""
+           gate: str = DEFAULT_GATE, clean: bool = True, uls_snapshot_date: date | None = None) -> dict:
+    """Write the site export for one ASR snapshot into ``out``; return its meta.
+
+    Licences come from ``uls_snapshot_date``, by default the latest ULS snapshot on or before the ASR
+    snapshot, so an export of an older week never mixes in licences from a later one."""
     if gate not in GATES:
         raise SiteExportError(f"unknown gate {gate!r}; one of {', '.join(GATES)}")
     gold, out = Path(gold), Path(out)
@@ -202,7 +205,11 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
     snap = snapshot_date or con.sql("select max(snapshot_date) from fact_registration_snapshot").fetchone()[0]
     if snap is None:
         raise SiteExportError("gold has no snapshot")
-    uls_snap = con.sql("select max(snapshot_date) from uls_fact_antenna_snapshot").fetchone()[0] if has_uls else None
+    uls_snap = None
+    if has_uls:
+        uls_snap = uls_snapshot_date or con.execute(
+            "select max(snapshot_date) from uls_fact_antenna_snapshot where snapshot_date <= ?", [snap]).fetchone()[0]
+        has_uls = uls_snap is not None
 
     def rows(sql: str, *params) -> list[dict]:
         cur = con.execute(sql, list(params))

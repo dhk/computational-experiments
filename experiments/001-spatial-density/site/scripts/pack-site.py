@@ -13,9 +13,10 @@ carries a menu, so one copy of the menu is guaranteed.
 
   python3 scripts/pack-site.py --dist /abs/dist --out /abs/pack [--map /abs/map] [--server /abs/server] [--max-row-mb 8]
 
---map is a folder written by `fccasr render --canonical https://fcc-wireless.dhk.io/map/`: the tower map
-viewer and its data. It is copied into release/map/ as plain files (its page has its own header, not the
-site menu), listed in the sitemap as /map/, and served by the web server with gzip where it offers it.
+--map is a folder written by `fccasr render --canonical https://fcc-wireless.dhk.io/ --site-links`: the tower
+map viewer and its data. The map is the home page: its files are copied into the top of release/ as plain
+files (its page has its own header, not the site menu), its page is listed in the sitemap as /, and the web
+server serves them with gzip where it offers it. A map file may not share an address with a stored page.
 Only the Python standard library is used.
 """
 import argparse
@@ -53,14 +54,20 @@ def main():
     ap.add_argument("--server", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server"))
     ap.add_argument("--max-row-mb", type=float, default=8.0)
     ap.add_argument("--site-url", default="https://fcc-wireless.dhk.io")
-    ap.add_argument("--map", help="the rendered map folder (fccasr render --out); copied to release/map/")
+    ap.add_argument("--map", help="the rendered map folder (fccasr render --out); copied into release/ as the home page")
     a = ap.parse_args()
     for name, p in (("--dist", a.dist), ("--out", a.out), ("--map", a.map)):
         if p is not None and not os.path.isabs(p):
             sys.exit(f"{name} must be an absolute path")
     meta = json.load(open(os.path.join(a.dist, "meta.json")))
     snapshot = meta["snapshot_date"]
-    sample = b'<meta name="robots" content="noindex"' in open(os.path.join(a.dist, "index.html"), "rb").read()
+    if a.map and os.path.exists(os.path.join(a.dist, "index.html")):
+        sys.exit("dist/ has its own index.html; with --map the home page is the map, and search is at /search/")
+    # A sample build marks every page noindex; read it from the search page (the site's own front page).
+    front = os.path.join(a.dist, "search", "index.html")
+    if not os.path.exists(front):
+        front = os.path.join(a.dist, "index.html")
+    sample = b'<meta name="robots" content="noindex"' in open(front, "rb").read()
 
     os.makedirs(a.out, exist_ok=True)
     db_path = os.path.join(a.out, f"fcc-wireless-{snapshot}.sqlite")
@@ -76,14 +83,13 @@ def main():
     if a.map:
         if not os.path.isfile(os.path.join(a.map, "index.html")) or not os.path.isfile(os.path.join(a.map, "towers.json")):
             sys.exit(f"{a.map} is not a rendered map (no index.html and towers.json)")
-        if os.path.exists(os.path.join(a.dist, "map")):
-            sys.exit("dist/ already has a map/ folder; the map comes only from --map")
-        shutil.copytree(a.map, os.path.join(release, "map"))
-        with open(os.path.join(release, "map", ".htaccess"), "w") as fh:
-            fh.write("# The tower map: plain files. Compress the JSON where the server can.\n"
-                     "<IfModule mod_deflate.c>\n  AddOutputFilterByType DEFLATE application/json text/html text/markdown\n</IfModule>\n"
-                     "AddType application/json .json\n")
-        plain_pages.append("/map/")
+        for root, _, files in os.walk(a.map):
+            for f in files:
+                rel = os.path.relpath(os.path.join(root, f), a.map)
+                if rel.startswith(".") or os.path.exists(os.path.join(release, rel)) or os.path.exists(os.path.join(a.dist, rel)):
+                    sys.exit(f"map file {rel} clashes with a site or renderer file")
+        shutil.copytree(a.map, release, dirs_exist_ok=True)
+        plain_pages.append("/")
 
     con = sqlite3.connect(db_path + ".part")
     con.execute("PRAGMA page_size = 8192")

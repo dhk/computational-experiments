@@ -15,7 +15,8 @@ need one snapshot per week.
 - flags a download whose files come from different FCC builds (exit 2).
 
 It never builds, loads BigQuery, publishes the map, uploads to Hugging Face, or deletes
-anything. Building a new week stays a manual step, in the build worktree:
+anything. `scripts/weekly-release.sh` runs after it (see "The weekly site release" below); a week
+can also be built by hand, in the build worktree:
 
 ```
 DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data \
@@ -49,3 +50,38 @@ CRON_TZ=America/Los_Angeles
 
 `CRON_TZ` works in cronie; Debian and Ubuntu's cron ignore it and use the system time
 zone (`timedatectl`).
+
+## The weekly site release
+
+`scripts/weekly-release.sh` takes the newest week with both downloads and stops (exit 2) if either
+download mixes files from more than one FCC build (`python -m fccasr.weekly --check-week`), so a
+flagged week waits for a look by hand. Otherwise it builds the week with
+`build-snapshot.sh` in `ce-build` if it has no build reports, then runs `site-release.sh` in
+`ce-site`: `site-export` and `render` for that ASR week and the same ULS week, the Astro build
+with every page check (`npm test`), `pack-site.py --map` (the map is the home page), and
+`deploy-renderer.sh --execute`, whose trial check on the server must pass before the site switches.
+Then it checks that https://fcc-wireless.dhk.io/meta.json shows the week. If the site already shows
+it, the run stops at once, so the Tuesday retry costs nothing. It deploys without asking (DHK,
+2026-12-27). It never loads BigQuery, uploads to Hugging Face or touches DNS.
+
+Set up once on lobster:
+
+```
+git -C /home/dhk/src/computational-experiments fetch origin
+git -C /home/dhk/src/computational-experiments worktree add --detach /home/dhk/src/ce-site origin/main
+mkdir -p ~/.config/fcc-wireless && chmod 700 ~/.config/fcc-wireless
+# ~/.config/fcc-wireless/deploy.env, mode 600: FCC_SITE_USER=..., FCC_SITE_HOST=..., FCC_SITE_KEY=/abs/key
+DATA=... /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-release.sh --dry-run
+```
+
+The deploy key must work without a passphrase prompt, since cron has no terminal.
+
+Cron (America/Los_Angeles), after the Monday 06:00 download retry, with a Tuesday retry:
+
+```
+30 7 * * 1 DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-release.sh >/dev/null 2>&1
+30 7 * * 2 DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-release.sh >/dev/null 2>&1
+```
+
+A failed run leaves the live site as it was (the deploy switches only after its trial check) and
+writes the reason to `$DATA/logs/weekly-release.log`.

@@ -43,7 +43,7 @@ test("every built address renders as the built file, with the menu added", { ski
   const got = php([], expected.map((e) => e[2]).join("\n") + "\n").stdout.toString().trim().split("\n");
   assert.deepEqual(got, expected.map(([s, h, p]) => `${s} ${h} ${p}`));
   // And the full page: the built file with the placeholder replaced by the menu.
-  for (const [p, file] of [["/", "index.html"], ["/states/", "states/index.html"], ["/for-agents/", "for-agents/index.html"]]) {
+  for (const [p, file] of [["/search/", "search/index.html"], ["/states/", "states/index.html"], ["/for-agents/", "for-agents/index.html"]]) {
     const built = fs.readFileSync(path.join(dist, file), "utf8");
     assert.equal(show(p).body.toString(), built.replace("<!--#site-header-->", header(p)));
   }
@@ -133,7 +133,7 @@ test("robots.txt and sitemaps list every HTML page", { skip }, () => {
     assert.equal(r.status, 200, String(n));
     return [...r.body.toString().matchAll(/<loc>https:\/\/fcc-wireless\.dhk\.io([^<]+)<\/loc>/g)].map((m) => m[1]);
   });
-  assert.ok(urls.includes("/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
+  assert.ok(urls.includes("/search/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
   assert.ok(!urls.includes("/404") && !urls.some((u) => u.endsWith(".md")));
   assert.equal(show(`/sitemaps/${shards.length + 1}.xml`).status, 404);
 });
@@ -152,8 +152,9 @@ test("robots.txt on a real build welcomes search engines and AI crawlers by name
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "real-"));
   const d = path.join(tmp, "dist");
   fs.cpSync(dist, d, { recursive: true });
-  // The pack reads "sample" from the home page's noindex; take it out to stand in for a real build.
-  fs.writeFileSync(path.join(d, "index.html"), fs.readFileSync(path.join(d, "index.html"), "utf8").replace('<meta name="robots" content="noindex">', ""));
+  // The pack reads "sample" from the search page's noindex; take it out to stand in for a real build.
+  const searchPage = path.join(d, "search", "index.html");
+  fs.writeFileSync(searchPage, fs.readFileSync(searchPage, "utf8").replace('<meta name="robots" content="noindex">', ""));
   const r = spawnSync("python3", ["scripts/pack-site.py", "--dist", d, "--out", path.join(tmp, "out")], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const realDb = JSON.parse(r.stdout).database;
@@ -166,7 +167,7 @@ test("robots.txt on a real build welcomes search engines and AI crawlers by name
   assert.match(robots, /Sitemap: https:\/\/fcc-wireless\.dhk\.io\/sitemap\.xml/);
 });
 
-test("the map is packed as plain files at /map/ and listed in the sitemap", { skip }, () => {
+test("the map is the home page: packed as plain files at / and listed in the sitemap", { skip }, () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "map-"));
   const map = path.join(tmp, "map");
   fs.mkdirSync(path.join(map, "beams"), { recursive: true });
@@ -176,11 +177,18 @@ test("the map is packed as plain files at /map/ and listed in the sitemap", { sk
   const r = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out"), "--map", map], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const release = path.join(tmp, "out", "release");
-  for (const f of ["index.html", "towers.json", path.join("beams", "index.json"), ".htaccess"]) assert.ok(fs.existsSync(path.join(release, "map", f)), f);
+  for (const f of ["index.html", "towers.json", path.join("beams", "index.json")]) assert.ok(fs.existsSync(path.join(release, f)), f);
   const mapDb = JSON.parse(r.stdout).database;
   const sm = spawnSync("php", [path.join(release, "app", "check.php"), "--db", mapDb, "--show", "/sitemaps/1.xml"]).stdout.toString();
-  assert.match(sm, /<loc>https:\/\/fcc-wireless\.dhk\.io\/map\/<\/loc>/);
-  assert.match(fs.readFileSync(path.join(release, ".htaccess"), "utf8"), /RewriteRule \^map\/\$ map\/index\.html/);
+  assert.match(sm, /<loc>https:\/\/fcc-wireless\.dhk\.io\/<\/loc>/);
+  const htaccess = fs.readFileSync(path.join(release, ".htaccess"), "utf8");
+  assert.match(htaccess, /^DirectoryIndex index\.html index\.php$/m);
+  assert.match(htaccess, /^RewriteRule \^map\/\?\$ \/ \[R=301,L\]$/m);
+  // A map file that would hide a stored page stops the pack.
+  fs.writeFileSync(path.join(map, "meta.json"), "{}");
+  const clash = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out3"), "--map", map], { encoding: "utf8" });
+  assert.notEqual(clash.status, 0);
+  assert.match(clash.stderr, /meta\.json clashes/);
   const bad = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out2"), "--map", path.join(tmp, "nothing")], { encoding: "utf8" });
   assert.notEqual(bad.status, 0);
 });

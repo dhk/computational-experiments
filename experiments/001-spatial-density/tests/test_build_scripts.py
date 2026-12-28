@@ -152,3 +152,71 @@ def test_release_accepts_a_tag_on_the_build_commit(repos):
     git(repos["dev"], "push", "-q", "origin", "snapshot-2026-12-27")
     r = run(repos, "release-checkout.sh", "--dry-run", "2026-12-27")
     assert r.returncode == 0 and "would detach" in r.stdout, r.stderr
+
+
+# site-release.sh and weekly-release.sh: the weekly site release (DHK, 2026-12-27: it deploys by itself).
+
+def _site_repos(repos):
+    """Add the two weekly scripts to main and move the worktree onto it."""
+    scripts = repos["dev"] / "experiments" / "001-spatial-density" / "scripts"
+    for name in ("site-release.sh", "weekly-release.sh"):
+        shutil.copy2(EXP / "scripts" / name, scripts / name)
+    git(repos["dev"], "add", ".")
+    git(repos["dev"], "commit", "-q", "-m", "site scripts")
+    git(repos["dev"], "push", "-q", "origin", "HEAD:main")
+    git(repos["work"], "fetch", "-q", "origin")
+    git(repos["work"], "checkout", "-q", "--detach", "origin/main")
+
+
+def _built(data, week):
+    for d in (data / "reports", data / "uls" / "reports"):
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{week}.json").write_text("{}")
+
+
+def run_site(repos, script, *args):
+    path = repos["work"] / "experiments" / "001-spatial-density" / "scripts" / script
+    env = {**os.environ, "DATA": str(repos["data"]), "PATH": repos["path"],
+           "FCC_SITE_URL": "http://127.0.0.1:9", "CE_BUILD": str(repos["work"]), "CE_SITE": str(repos["work"])}
+    for k in ("CE_BUILD_SYNCED", "CE_SITE_SYNCED"):
+        env.pop(k, None)
+    return subprocess.run(["bash", str(path), *args], capture_output=True, text=True, env=env)
+
+
+def test_site_release_dry_run_takes_the_newest_built_week_and_pins_both_sources(repos):
+    _site_repos(repos)
+    _built(repos["data"], "2026-12-20")
+    _built(repos["data"], "2026-12-27")
+    (repos["data"] / "reports" / "2027-01-03.json").write_text("{}")  # ASR built, ULS not yet
+    r = run_site(repos, "site-release.sh", "--dry-run")
+    assert r.returncode == 0, r.stderr
+    assert "week 2026-12-27" in r.stdout
+    assert "site-export --snapshot-date 2026-12-27 --uls-snapshot-date 2026-12-27" in r.stdout
+    assert "render --snapshot-date 2026-12-27 --uls-snapshot-date 2026-12-27 --canonical http://127.0.0.1:9/ --site-links" in r.stdout
+    assert "pack-site.py" in r.stdout and "--map" in r.stdout
+    assert "deploy-renderer.sh" in r.stdout and "--execute" in r.stdout
+    assert "ce-run --heavy" in r.stdout
+
+
+def test_site_release_refuses_a_branch_and_an_unbuilt_week(repos):
+    _site_repos(repos)
+    r = run_site(repos, "site-release.sh", "--dry-run")
+    assert r.returncode == 1 and "no week has both" in r.stderr
+    r = run_site(repos, "site-release.sh", "2026-12-27", "--dry-run")
+    assert r.returncode == 1 and "build 2026-12-27 first" in r.stderr
+    git(repos["work"], "switch", "-q", "-c", "someones-work")
+    r = run_site(repos, "site-release.sh", "--dry-run")
+    assert r.returncode == 1 and "on branch someones-work" in r.stderr
+
+
+def test_weekly_release_builds_an_unbuilt_week_then_releases(repos):
+    _site_repos(repos)
+    r = run_site(repos, "weekly-release.sh", "--dry-run")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "newest downloaded week 2026-12-27" in r.stdout
+    assert "building 2026-12-27" in r.stdout and "build-snapshot: dry run" in r.stdout
+    _built(repos["data"], "2026-12-27")
+    r = run_site(repos, "weekly-release.sh", "--dry-run")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "2026-12-27 is already built" in r.stdout and "site-release: dry run" in r.stdout
+    assert (repos["data"] / "logs" / "weekly-release.log").read_text().count("weekly-release") >= 2

@@ -2,12 +2,12 @@
 
 The public site for Experiment 001, in the same shape as drugs.dhk.io (github.com/dhk/drugs): one page per
 structure with a Markdown twin and a data.json, hubs by state and city, `llms.txt`, For agents and Access
-pages, all served by a small PHP renderer from one SQLite file per snapshot. The interactive map moves to
-`/map/` and is served as plain files beside it.
+pages, all served by a small PHP renderer from one SQLite file per snapshot. The interactive map is the
+home page, served as plain files beside it; look-up by number is at `/search/`.
 
-**Status:** not deployed. Today fcc-wireless.dhk.io is the map alone on GitHub Pages (`gh-pages`, `fccasr
-publish`). Switching needs DHK's yes, a cPanel subdomain on the Namecheap account that serves drugs.dhk.io,
-and a DNS change from GitHub Pages to that host. Until then `fccasr publish` keeps working as it does.
+**Status:** live since 2026-12-27 on the Namecheap host that serves drugs.dhk.io. It is released each week
+by `../scripts/weekly-release.sh` (see `../docs/weekly-snapshots.md`), which deploys by itself once every
+check passes.
 
 ## How it fits together
 
@@ -21,9 +21,10 @@ and a DNS change from GitHub Pages to that host. Until then `fccasr publish` kee
    so a page changes only when its own data does.
 3. Pages, twins and JSON call the same functions in `src/lib/view.ts` and `src/lib/twins.ts`;
    `tests/parity.test.mjs` checks the built files agree, and that the hubs reach every structure page.
-4. `fccasr render --out <map folder> --canonical https://fcc-wireless.dhk.io/map/` writes the map, and
-   `scripts/pack-site.py --map <map folder>` copies it into the release as plain files at `/map/`. Old links
-   to the map (`fcc-wireless.dhk.io/#map=...`) are sent on to `/map/` by the home page.
+4. `fccasr render --out <map folder> --canonical https://fcc-wireless.dhk.io/ --site-links` writes the map,
+   and `scripts/pack-site.py --map <map folder>` copies it into the top of the release as plain files: the
+   map is the home page. Links to `/map/` from the weeks it lived there are sent on to `/` (`.htaccess`), and
+   the browser keeps their `#map=...` view.
 
 Without `SITE_DATA`, it builds from `sample-data/`, a made-up export, and every page says so and asks
 crawlers to stay away.
@@ -61,19 +62,21 @@ A real build on lobster, from `experiments/001-spatial-density` (paths from the 
 ```
 D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data
 uv sync --extra dev --extra density        # render needs the density extra (numpy)
-uv run fccasr --data "$D" site-export --out /home/dhk/data/fcc-site/export
-uv run fccasr --data "$D" render --out /home/dhk/data/fcc-site/map --canonical https://fcc-wireless.dhk.io/map/
+uv run fccasr --data "$D" site-export --snapshot-date <week> --uls-snapshot-date <week> --out /home/dhk/data/fcc-site/export
+uv run fccasr --data "$D" render --snapshot-date <week> --uls-snapshot-date <week> --out /home/dhk/data/fcc-site/map --canonical https://fcc-wireless.dhk.io/ --site-links
 cd site && npm ci && SITE_DATA=/home/dhk/data/fcc-site/export npx astro build
 python3 scripts/pack-site.py --dist "$PWD/dist" --out /home/dhk/data/fcc-site/pack --map /home/dhk/data/fcc-site/map
 cd /home/dhk/data/fcc-site/pack/release && SITE_DB=$(ls ../fcc-wireless-*.sqlite) php -S 127.0.0.1:8098 index.php
-scripts/deploy-renderer.sh --user <cpanel user> --host <host> --key /abs/key --pack /home/dhk/data/fcc-site/pack   # dry run; --execute needs DHK's yes
+scripts/deploy-renderer.sh --user <cpanel user> --host <host> --key /abs/key --pack /home/dhk/data/fcc-site/pack   # dry run; --execute by hand needs DHK's yes
 ```
+
+The weekly release (`../scripts/site-release.sh`) runs these same steps for one week, then deploys.
 
 ## The renderer and the deploy
 
 `server/`, `scripts/pack-site.py` and `scripts/deploy-renderer.sh` are drugs.dhk.io's, copied from
 dhk/drugs at 0e76d7d with the `drugs_` prefix renamed `site_`. Two additions: robots.txt names crawlers and
-carries the content signal, and the pack takes `--map` and lists `/map/` in the sitemap. See dhk/drugs'
+carries the content signal, and the pack takes `--map`, puts the map at `/` and lists it in the sitemap. See dhk/drugs'
 README for the renderer's behaviour (one menu in `server/app/menu.php`, byte-for-byte parity with the build,
 ETags, gzip, the trial check before the one-pointer switch, and what each deploy keeps). The two copies
 should become one shared package once both sites are live.
