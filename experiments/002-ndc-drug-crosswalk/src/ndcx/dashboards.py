@@ -141,6 +141,7 @@ asp as (
          case when r.ndc11 is null then 'no Medicaid rebate row'
               when r.nadac_unit is null then 'rebate unit ' || r.unit_type || ' has no NADAC equivalent'
               when r.nadac_unit <> nadac.pricing_unit then 'units differ: rebate ' || r.unit_type || ', NADAC ' || nadac.pricing_unit
+              when coalesce(asp.payment_limit, 0) <= 0 then 'no positive Part B payment limit'
               when coalesce(r.units_per_pkg_size, 0) <= 0 then 'no usable package size'
               when coalesce(b.bill_units_per_pkg, 0) <= 0 then 'no billing units per package'
               when coalesce(nadac.nadac_per_unit, 0) <= 0 then 'no positive NADAC rate'
