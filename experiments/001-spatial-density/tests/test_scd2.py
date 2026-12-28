@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pyarrow as pa
 import pytest
@@ -103,3 +104,167 @@ def test_as_of():
     assert scd2.as_of(h, D1).column("name").to_pylist() == ["x"]
     assert scd2.as_of(h, D2).column("name").to_pylist() == ["y"]
     assert scd2.as_of(h, date(2025, 1, 1)).num_rows == 0
+
+
+# merge_file: the on-disk merge must give the same rows as merge, in less memory.
+
+FSPEC = scd2.SCD2Spec(name="freq", key=("usi", "seq"), nullable_key=("seq",), tracked=("power",), carried=("call",))
+WEEKS = [  # insert, change, delete, reappear, carried-only change, null key part, null to value
+    (D1, [(1, 1, 5.0, "A"), (1, None, 6.0, "A"), (2, 1, None, "B"), (3, 1, 1.0, "C")]),
+    (D2, [(1, 1, 5.0, "A2"), (1, None, 7.0, "A"), (2, 1, 2.0, "B"), (4, 1, 1.0, "D")]),
+    (D3, [(1, 1, 5.0, "A2"), (1, None, 7.0, "A"), (3, 1, 1.0, "C"), (4, 1, 9.0, "D")]),
+]
+
+
+def _fsnap(rs):
+    return pa.table({"usi": pa.array([r[0] for r in rs], pa.int64()), "seq": pa.array([r[1] for r in rs], pa.int32()),
+                     "power": pa.array([r[2] for r in rs], pa.float64()), "call": [r[3] for r in rs]})
+
+
+def _file_history(tmp_path, weeks, con=None):
+    import duckdb
+    con = con or duckdb.connect()
+    path = tmp_path / "freq_history.parquet"
+    for d, rs in weeks:
+        con.register("s", _fsnap(rs))
+        scd2.merge_file(con, FSPEC, "s", path, d)
+    return path
+
+
+def _all(t):
+    return sorted(t.to_pylist(), key=lambda r: (r["usi"], r["seq"] if r["seq"] is not None else -1, r["valid_from"]))
+
+
+def test_merge_file_matches_merge(tmp_path):
+    import pyarrow.parquet as pq
+    h = None
+    for d, rs in WEEKS:
+        h = scd2.merge(FSPEC, h, _fsnap(rs), d)
+    on_disk = pq.read_table(_file_history(tmp_path, WEEKS))
+    assert _all(on_disk) == _all(h)
+    assert on_disk.schema.remove_metadata() == h.schema.remove_metadata()
+    assert scd2.merged_snapshots_of(tmp_path / "freq_history.parquet") == scd2.merged_snapshots(h)
+    assert not (tmp_path / "freq_history.parquet.tmp").exists()
+
+
+def test_staged_histories_swap_in_together_or_not_at_all(tmp_path):
+    import duckdb
+    import pyarrow.parquet as pq
+    con = duckdb.connect()
+    a, b = tmp_path / "a.parquet", tmp_path / "b.parquet"
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[0][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D1)
+    before = {p: pq.read_table(p) for p in (a, b)}
+
+    staged = []
+    con.register("s", _fsnap(WEEKS[1][1]))
+    scd2.merge_file(con, FSPEC, "s", a, D2, staged=staged)
+    assert pq.read_table(a).equals(before[a])  # staged, not yet swapped in
+    con.register("s", _fsnap(WEEKS[1][1] + [WEEKS[1][1][0]]))  # a duplicate key fails the second merge
+    with pytest.raises(ValueError, match="duplicate"):
+        scd2.merge_file(con, FSPEC, "s", b, D2, staged=staged)
+    scd2.discard(staged)
+    assert all(pq.read_table(p).equals(before[p]) for p in (a, b))
+    assert not list(tmp_path.glob("*.tmp"))
+
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[1][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged)
+    scd2.commit(staged)
+    assert scd2.merged_snapshots_of(a) == scd2.merged_snapshots_of(b) == [D1.isoformat(), D2.isoformat()]
+
+
+def test_merge_file_rerun_after_a_partial_build_finishes_the_rest(tmp_path):
+    """A build that stopped after some histories took a snapshot resumes: the done ones are no-ops."""
+    import duckdb
+    import pyarrow.parquet as pq
+    con = duckdb.connect()
+    path = _file_history(tmp_path, WEEKS[:2], con)
+    done = pq.read_table(path)
+    con.register("s", _fsnap(WEEKS[1][1]))
+    staged = []
+    assert scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged) == len(done)
+    assert staged == [] and pq.read_table(path).equals(done)
+
+
+def test_merge_file_runs_under_a_memory_limit(tmp_path):
+    """A guard that the weekly merge spills instead of holding the history in memory.
+
+    The evidence for the split is a synthetic copy of the ULS frequency file (PR
+    description): one statement needed about 5.5 GB for a 7.5M-row history, the
+    split one runs in 400 MB. At this test's size DuckDB's fixed overheads dominate,
+    so it only checks that 400k keys merge, nearly all changed, under 192 MB.
+    """
+    import duckdb
+    con = duckdb.connect()
+    con.execute(f"set temp_directory = '{tmp_path / 'spill'}'")
+    con.execute("set threads = 2")
+    path = tmp_path / "freq_history.parquet"
+    week = """select (g // 3)::bigint as usi, (g % 3)::int as seq,
+                     (hash(g, {w}) % {mod})::double as power, 'WQ' || (g // 3) as call
+              from range(400000) t(g)"""
+    for d in (D1, D2):
+        con.sql(f"create or replace table s as {week.format(w=1, mod=1000)}")
+        scd2.merge_file(con, FSPEC, "s", path, d)
+    con.execute("set memory_limit = '192MB'")
+    con.sql(f"create or replace table s as {week.format(w=3, mod=1000)}")  # almost every key changes
+    assert scd2.merge_file(con, FSPEC, "s", path, D3) > 790000
+
+
+def test_commit_undoes_earlier_swaps_when_a_later_one_fails(tmp_path, monkeypatch):
+    import duckdb
+    import pyarrow.parquet as pq
+    con = duckdb.connect()
+    a, b = tmp_path / "a.parquet", tmp_path / "b.parquet"
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[0][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D1)
+    before = {p: pq.read_table(p) for p in (a, b)}
+    staged = []
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[1][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged)
+
+    real_replace, calls = type(a).replace, []
+
+    def flaky(self, target):
+        calls.append(self.name)
+        if self.name == "b.parquet.tmp":
+            raise OSError("disk full")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(type(a), "replace", flaky)
+    with pytest.raises(OSError, match="disk full"):
+        scd2.commit(staged)
+    monkeypatch.undo()
+    assert "a.parquet.tmp" in calls  # a was swapped before b failed
+    assert all(pq.read_table(p).equals(before[p]) for p in (a, b))
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["a.parquet", "b.parquet"]
+
+
+def test_a_killed_swap_never_leaves_a_history_missing(tmp_path, monkeypatch):
+    """Codex review: if the old file were moved aside before the swap, a kill in between
+    would leave only ``.prev`` and a rerun would start the history again from empty.
+    The history file must exist at every step, and a ``.prev`` left by a killed run
+    must not get in the way of the next one."""
+    import duckdb
+    con = duckdb.connect()
+    path = _file_history(tmp_path, WEEKS[:1], con)
+    path.with_suffix(".parquet.prev").write_bytes(b"left by a killed run")
+    staged = []
+    con.register("s", _fsnap(WEEKS[1][1]))
+    scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged)
+
+    real_replace, seen = type(path).replace, []
+
+    def watched(self, target):
+        seen.append(Path(target).exists())  # the history is there right up to the one-step swap
+        return real_replace(self, target)
+
+    monkeypatch.setattr(type(path), "replace", watched)
+    scd2.commit(staged)
+    monkeypatch.undo()
+    assert seen == [True]
+    assert scd2.merged_snapshots_of(path) == [D1.isoformat(), D2.isoformat()]
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["freq_history.parquet"]

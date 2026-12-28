@@ -531,4 +531,6 @@ def test_uls_build_writes_its_memory_trace(root):
         steps = [r["step"] for r in csv.DictReader(fh, delimiter="\t")]
     assert any(s.startswith("total/uls-bronze/micro:uls_fr/") for s in steps)
     assert "total/uls-silver/history:uls_frequency" in steps
+    assert {"total/uls-silver/history:uls_frequency/" + s for s in ("snapshot", "changes", "write")} <= set(steps)
+    assert "total/uls-silver/history:commit" in steps
     assert any(s.startswith("total/uls-gold/write:") for s in steps)
