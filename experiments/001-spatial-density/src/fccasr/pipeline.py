@@ -7,6 +7,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+from . import memtrace
 from .acquire import read_manifest
 from .bronze import Suppressions, build_bronze
 from .gold import build_gold
@@ -26,14 +27,18 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
     manifest = read_manifest(snap_dir)
     if manifest["snapshot_date"] != snapshot_date.isoformat():
         raise ValueError(f"{snap_dir}/manifest.json is for {manifest['snapshot_date']}")
-    report = {
-        "snapshot_date": snapshot_date.isoformat(),
-        "manifest": manifest,
-        "bronze": build_bronze(snap_dir, p["bronze"], snapshot_date, manifest, Suppressions.load(suppressions)),
-        "silver": build_silver(p["bronze"], p["silver"], snapshot_date, backfill),
-    }
-    if gold:
-        report["gold"] = build_gold(p["silver"], p["gold"])
+    with memtrace.run(p["reports"] / f"{snapshot_date.isoformat()}.memory.tsv") as memory:
+        report = {"snapshot_date": snapshot_date.isoformat(), "manifest": manifest}
+        with memtrace.step("asr-bronze"):
+            report["bronze"] = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest,
+                                            Suppressions.load(suppressions))
+        with memtrace.step("asr-silver"):
+            report["silver"] = build_silver(p["bronze"], p["silver"], snapshot_date, backfill)
+        if gold:
+            with memtrace.step("asr-gold"):
+                report["gold"] = build_gold(p["silver"], p["gold"])
+    if memory:
+        report["memory"] = memory
     report["code"] = build_code()  # the transform commit, for the release manifest (#66)
     p["reports"].mkdir(parents=True, exist_ok=True)
     (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")

@@ -31,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import contact, duck, scd2, withhold
+from .. import contact, duck, memtrace, scd2, withhold
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -217,7 +217,8 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql}) t "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
         out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
-        counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
+        with memtrace.step(f"typed:{tname}", con, Path(silver_root).parent / ".duckdb_tmp"):
+            counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
         con.sql(f"create or replace view {tname} as select * from read_parquet('{out}')")
 
         usi = "try_cast(nullif(trim(unique_system_identifier), '') as bigint)"
@@ -322,5 +323,7 @@ def build_silver(bronze_root: Path, silver_root: Path, snap: date) -> dict:
                     + ", null as source_family, null as _line_number where false")
     for name, snapshot in snapshots(con, report).items():
         spec = next(s for s in SPECS if s.name == name)
-        report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot, history_path(silver_root, spec), snap)
+        with memtrace.step(f"history:{name}", con, Path(silver_root).parent / ".duckdb_tmp"):
+            report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot, history_path(silver_root, spec),
+                                                             snap)
     return report
