@@ -30,6 +30,10 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   before PR 47 they delete first and look for raw snapshots after, so a wrong
   `--data` wipes layers and builds nothing. Check `ls "$D/raw" "$D/uls/raw"` first.
 - Raw snapshots: `$D/raw/<date>/` (ASR) and `$D/uls/raw/<date>/` (ULS). Never touch them.
+- A failed `uls-build <date>` leaves the five ULS history files as they were (each new
+  file is staged and all swap in together). Rerunning it is safe: a history that already
+  has the snapshot skips it. Before the split merge (December 2026) a failure could leave
+  some histories a week ahead; rerunning the same date still finishes the rest.
 
 ## Publishing and BigQuery
 
