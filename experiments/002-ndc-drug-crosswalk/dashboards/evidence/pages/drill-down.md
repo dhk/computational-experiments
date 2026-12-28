@@ -26,30 +26,41 @@ Examples with a Part B code: <Value data={examples} column=ndc_as_delivered row=
 with i as (
   select case when trim('${inputs.ndc}') = 'undefined' then '' else trim('${inputs.ndc}') end as s
 ), p as (
-  select s, regexp_replace(s, '[^0-9]', '', 'g') as d, string_split(s, '-') as seg from i
+  select s,
+         regexp_full_match(s, '[0-9]+(-[0-9]+){0,2}') as is_ndc,
+         regexp_replace(s, '[^0-9]', '', 'g') as d,
+         string_split(s, '-') as seg
+  from i
+), l as (
+  select *,
+         case len(seg) when 3 then length(seg[1]) || '-' || length(seg[2]) || '-' || length(seg[3])
+                       when 2 then length(seg[1]) || '-' || length(seg[2]) end as w
+  from p
 )
 select sp.ndc11, sp.ndc11_hyphenated, sp.ndc_as_delivered, sp.ndc_layout,
        sp.proprietary_name, sp.nonproprietary_name, sp.labeler_name, sp.directory_status,
        sp.ndc11_hyphenated || ' · ' || coalesce(sp.proprietary_name, sp.nonproprietary_name, '') as choice,
        case
-         when len(p.seg) = 3 then 'hyphenated package NDC, padded to 5-4-2'
-         when length(p.d) = 12 then '12-digit (6-4-2) NDC'
-         when len(p.seg) = 2 then 'product NDC: every package of the product'
-         when length(p.d) = 11 then '11-digit NDC'
-         when length(p.d) = 10 then '10-digit NDC without hyphens: ambiguous, matched as FDA delivered it'
-         when p.d <> '' then 'short number, padded to 11 digits'
-         else 'name search'
+         when not l.is_ndc then 'name search'
+         when l.w = '6-4-2' or (len(l.seg) = 1 and length(l.d) = 12) then '12-digit (6-4-2) NDC'
+         when len(l.seg) = 3 then 'hyphenated package NDC, padded to 5-4-2'
+         when len(l.seg) = 2 then 'product NDC: every package of the product'
+         when length(l.d) = 11 then '11-digit NDC'
+         when length(l.d) = 10 then '10-digit NDC without hyphens: ambiguous, matched as FDA delivered it'
+         else 'short number, padded to 11 digits'
        end as matched_as
-from ndc.search_package sp, p
-where p.s <> ''
+from ndc.search_package sp, l
+where l.s <> ''
   and (
-    (len(p.seg) = 3 and sp.ndc11 = lpad(p.seg[1], 5, '0') || lpad(p.seg[2], 4, '0') || lpad(p.seg[3], 2, '0'))
-    or (length(p.d) = 12 and len(p.seg) in (1, 3) and sp.ndc12 = p.d)
-    or (len(p.seg) = 2 and sp.ndc_product11 = lpad(p.seg[1], 5, '0') || lpad(p.seg[2], 4, '0'))
-    or (len(p.seg) = 1 and length(p.d) = 11 and p.d = p.s and sp.ndc11 = p.d)
-    or (len(p.seg) = 1 and length(p.d) = 10 and p.d = p.s and sp.delivered_digits = p.d)
-    or (len(p.seg) = 1 and length(p.d) between 1 and 9 and p.d = p.s and sp.ndc11 = lpad(p.d, 11, '0'))
-    or (p.d = '' and (sp.proprietary_name ilike '%' || p.s || '%' or sp.nonproprietary_name ilike '%' || p.s || '%'))
+    (l.is_ndc and l.w in ('4-4-2', '5-3-2', '5-4-1', '5-4-2')
+       and sp.ndc11 = lpad(l.seg[1], 5, '0') || lpad(l.seg[2], 4, '0') || lpad(l.seg[3], 2, '0'))
+    or (l.is_ndc and (l.w = '6-4-2' or (len(l.seg) = 1 and length(l.d) = 12)) and sp.ndc12 = l.d)
+    or (l.is_ndc and l.w in ('4-4', '5-3', '5-4')
+       and sp.ndc_product11 = lpad(l.seg[1], 5, '0') || lpad(l.seg[2], 4, '0'))
+    or (l.is_ndc and len(l.seg) = 1 and length(l.d) = 11 and sp.ndc11 = l.d)
+    or (l.is_ndc and len(l.seg) = 1 and length(l.d) = 10 and sp.delivered_digits = l.d)
+    or (l.is_ndc and len(l.seg) = 1 and length(l.d) between 1 and 9 and sp.ndc11 = lpad(l.d, 11, '0'))
+    or (not l.is_ndc and (sp.proprietary_name ilike '%' || l.s || '%' or sp.nonproprietary_name ilike '%' || l.s || '%'))
   )
 order by sp.ndc11
 limit 200

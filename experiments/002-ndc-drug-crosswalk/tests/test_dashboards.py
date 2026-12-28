@@ -114,3 +114,36 @@ def test_orphans_list_cms_ndcs_fda_does_not_know(gold, tmp_path):
     out = tmp_path / "out"
     dashboards.prep(str(gold), out, ("orphan_ndc",))
     assert _rows(out, "orphan_ndc", "select source, ndc11, source_name from t") == [("NADAC", "99999999999", "GHOST")]
+
+
+SEARCH_ROWS = """
+ ('00002143380','00002-1433-80','0002-1433-80','0002143380','4-4-2','000021433','Trulicity','dulaglutide','000002143380'),
+ ('00000143380','00000-1433-80','00000-1433-80','0000143380','5-4-2','000001433','Ghost','ghost','000000143380'),
+ ('12345067801','12345-0678-01','12345-678-01','1234567801','5-3-2','123450678','Vitamin B12','cyanocobalamin','012345067801'),
+ ('99999000101','99999-0001-01','99999-0001-01','99999000101','5-4-2','999990001','Humulin 70/30','insulin','099999000101')"""
+
+
+@pytest.mark.parametrize("typed, want", [
+    ("0002-1433-80", ["00002143380"]),      # 4-4-2 as FDA delivers it
+    ("00002143380", ["00002143380"]),       # 11-digit billing format
+    ("000002-1433-80", ["00002143380"]),    # 12-digit 6-4-2 must not also pad into 00000143380
+    ("000002143380", ["00002143380"]),
+    ("0002143380", ["00002143380"]),        # 10 digits: matched only as FDA spelled it
+    ("0002-1433", ["00002143380"]),         # product NDC
+    ("12345-678-01", ["12345067801"]),      # 5-3-2
+    ("Vitamin B12", ["12345067801"]),       # a name with digits is still a name
+    ("Humulin 70/30", ["99999000101"]),
+    ("", []),
+])
+def test_drill_down_search_on_every_format(typed, want):
+    import re
+    from pathlib import Path
+    page = Path(__file__).parents[1] / "dashboards" / "evidence" / "pages" / "drill-down.md"
+    sql = re.search(r"```sql matches\n(.*?)```", page.read_text(), re.S).group(1)
+    con = duckdb.connect()
+    con.sql("create schema ndc")
+    con.sql(f"""create table ndc.search_package as select *, 'Labeler' as labeler_name, 'listed' as directory_status
+                from (values {SEARCH_ROWS}) t(ndc11, ndc11_hyphenated, ndc_as_delivered, delivered_digits,
+                ndc_layout, ndc_product11, proprietary_name, nonproprietary_name, ndc12)""")
+    got = [r[0] for r in con.sql(sql.replace("${inputs.ndc}", typed.replace("'", "''"))).fetchall()]
+    assert got == want

@@ -24,11 +24,13 @@ with p as (
     (select max(effective_date) from p)::date,
     interval 7 day))::date as week
 ), k as (
-  select distinct ndc11, brand_generic, pricing_unit from p
+  select distinct ndc11 from p
 ), wk as (
-  select w.week, k.ndc11, k.brand_generic, k.pricing_unit from w cross join k
+  select w.week, k.ndc11 from w cross join k
 )
-select wk.week, wk.brand_generic || ' (' || wk.pricing_unit || ')' as series,
+-- The series comes from the matched rate, so a package that changes classification or pricing
+-- unit is counted once a week, in the series its rate held that week.
+select wk.week, x.brand_generic || ' (' || x.pricing_unit || ')' as series,
        median(x.nadac_per_unit) as median_per_unit, count(*) as packages
 from wk
 asof join p x on x.ndc11 = wk.ndc11 and wk.week >= x.effective_date
