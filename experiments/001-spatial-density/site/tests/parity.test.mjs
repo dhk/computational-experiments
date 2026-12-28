@@ -47,12 +47,11 @@ test("each structure has exactly three files: page, Markdown twin and data.json"
   }
 });
 
-for (const reg of regs) {
-  const html = read("structures", reg, "index.html");
-  const md = read("structures", `${reg}.md`);
-  const data = JSON.parse(read("structures", reg, "data.json"));
-
-  test(`${reg}: page links its twins and the map, and carries no snapshot date`, () => {
+// One structure at a time: each page and its twins are read, checked and let go, so memory stays flat
+// however many pages there are (one test per structure held every page in memory and ran out of heap
+// at 160,564 pages).
+const CHECKS = {
+  "page links its twins and the map, and carries no snapshot date": (reg, html, md, data) => {
     assert.match(html, new RegExp(`<link rel="alternate" type="text/markdown" href="/structures/${reg}.md"`));
     assert.match(html, /<link rel="describedby" href="\/llms.txt"/);
     assert.match(html, /<a class="skip-link" href="#main">/);
@@ -64,9 +63,8 @@ for (const reg of regs) {
     assert.ok(!/snapshot \d{4}-\d{2}-\d{2}/.test(html + md), "a structure page is dated by its own data, not the weekly snapshot");
     assert.equal(data.snapshot_date, undefined);
     assert.match(html, /"@type":"Place"/);
-  });
-
-  test(`${reg}: page, Markdown and JSON agree`, () => {
+  },
+  "page, Markdown and JSON agree": (reg, html, md, data) => {
     assert.deepEqual(htmlFacts(html), mdFacts(md));
     const f = htmlFacts(html);
     assert.equal(f["ASR registration"], data.registration_number);
@@ -79,9 +77,8 @@ for (const reg of regs) {
     assert.deepEqual(htmlRows(html, "paths"), mdRows(md, "Microwave paths"));
     assert.equal(htmlRows(html, "antennas").length, data.antennas.length);
     assert.equal(htmlRows(html, "paths").length, data.paths.length);
-  });
-
-  test(`${reg}: missing is said in words and withheld names stay withheld`, () => {
+  },
+  "missing is said in words and withheld names stay withheld": (reg, html, md, data) => {
     assert.ok(!Object.values(htmlFacts(html)).some((v) => v === "" || v === "null" || v === "undefined"));
     if (data.owner.status !== "named") {
       assert.equal(data.owner.name, null);
@@ -94,6 +91,22 @@ for (const reg of regs) {
     for (const banned of ["street", "address", "email", "phone", "attention", "contact", "licensee", "frn"]) {
       assert.ok(!keys.some((k) => k.includes(banned)), banned);
     }
+  },
+};
+
+for (const [name, check] of Object.entries(CHECKS)) {
+  test(`every structure page: ${name}`, () => {
+    const failures = [];
+    for (const reg of regs) {
+      try {
+        check(reg, read("structures", reg, "index.html"), read("structures", `${reg}.md`),
+          JSON.parse(read("structures", reg, "data.json")));
+      } catch (e) {
+        failures.push(`${reg}: ${String(e.message).split("\n")[0]}`);
+      }
+    }
+    assert.equal(failures.length, 0,
+      `${failures.length} of ${regs.length} structures fail:\n${failures.slice(0, 20).join("\n")}`);
   });
 }
 

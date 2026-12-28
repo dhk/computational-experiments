@@ -123,13 +123,18 @@ test("robots.txt and sitemaps list every HTML page", { skip }, () => {
   if (process.env.SITE_DATA) assert.doesNotMatch(robots, /Disallow/, "a real build lets crawlers in");
   else assert.match(robots, /Disallow: \//, "the sample build asks crawlers to stay away");
   assert.match(show("/sitemap.xml").body.toString(), /<loc>https:\/\/fcc-wireless\.dhk\.io\/sitemaps\/1\.xml<\/loc>/);
-  const urls = [...show("/sitemaps/1.xml").body.toString().matchAll(/<loc>https:\/\/fcc-wireless\.dhk\.io([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.ok(urls.includes("/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
-  assert.ok(!urls.includes("/404") && !urls.some((u) => u.endsWith(".md")));
   // Shards of 10,000 pages: every shard the index lists is served, and the one after it is not.
   const shards = [...show("/sitemap.xml").body.toString().matchAll(/\/sitemaps\/(\d+)\.xml/g)].map((m) => Number(m[1]));
   assert.deepEqual(shards, shards.map((_, i) => i + 1));
-  for (const n of shards) assert.equal(show(`/sitemaps/${n}.xml`).status, 200, String(n));
+  // Addresses are listed in path order, so on real data the ~30,000 state and city hubs fill the first
+  // shards and the structure pages come later: look across every shard.
+  const urls = shards.flatMap((n) => {
+    const r = show(`/sitemaps/${n}.xml`);
+    assert.equal(r.status, 200, String(n));
+    return [...r.body.toString().matchAll(/<loc>https:\/\/fcc-wireless\.dhk\.io([^<]+)<\/loc>/g)].map((m) => m[1]);
+  });
+  assert.ok(urls.includes("/") && urls.includes("/states/") && urls.some((u) => u.startsWith("/structures/")));
+  assert.ok(!urls.includes("/404") && !urls.some((u) => u.endsWith(".md")));
   assert.equal(show(`/sitemaps/${shards.length + 1}.xml`).status, 404);
 });
 
