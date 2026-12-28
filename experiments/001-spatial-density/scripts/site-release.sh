@@ -2,9 +2,9 @@
 # site-release: build fcc-wireless.dhk.io for one built week and deploy it, in the site worktree.
 #
 #     DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data \
-#       /home/dhk/src/ce-site/experiments/001-spatial-density/scripts/site-release.sh [<date>] [--dry-run] [--force]
+#       /home/dhk/src/ce-fcc-site-release/experiments/001-spatial-density/scripts/site-release.sh [<date>] [--dry-run] [--force]
 #
-# Run it from the dedicated site worktree (/home/dhk/src/ce-site), never from a working or trial
+# Run it from the dedicated site worktree (/home/dhk/src/ce-fcc-site-release), never from a working or trial
 # checkout: it moves its own checkout. scripts/weekly-release.sh calls it each week after the build.
 # In order it
 #   1. refuses a checkout with uncommitted changes to tracked files, or one on a branch, then fetches,
@@ -60,7 +60,7 @@ main() {
         fi
         if git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
             echo "site-release: $repo is on branch $(git -C "$repo" symbolic-ref --short HEAD);" \
-                 "release only from the detached site worktree (/home/dhk/src/ce-site)" >&2
+                 "release only from the detached site worktree (/home/dhk/src/ce-fcc-site-release)" >&2
             return 1
         fi
         git -C "$repo" fetch --quiet origin
@@ -153,10 +153,22 @@ PY
 }
 
 # The live site shows the week, and its home page (the map) and a stored page answer.
+# The host's cache (LiteSpeed, max-age=3600) can serve the old meta.json for a while after the switch:
+# on 2026-12-28 it showed the old week right after the switch and the new one a minute later. So ask
+# with a query the cache has not seen, and keep asking for up to $LIVE_WAIT seconds (default 600).
 check_live() {
-    local got
-    got="$(curl -fsS --max-time 30 "$SITE_URL/meta.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["snapshot_date"])')"
-    [ "$got" = "$1" ] || { echo "site-release: live meta.json shows $got, not $1" >&2; return 1; }
+    local got="" waited=0 wait="${LIVE_WAIT:-600}"
+    while :; do
+        got="$(curl -fsS --max-time 30 "$SITE_URL/meta.json?release-check=$(date +%s)" 2>/dev/null \
+               | python3 -c 'import json,sys; print(json.load(sys.stdin)["snapshot_date"])' 2>/dev/null || true)"
+        [ "$got" = "$1" ] && break
+        if [ "$waited" -ge "$wait" ]; then
+            echo "site-release: live meta.json shows ${got:-nothing readable}, not $1, after ${waited}s" >&2
+            return 1
+        fi
+        sleep 20; waited=$((waited + 20))
+    done
+    echo "site-release: live meta.json shows $1 after ${waited}s"
     local p code
     for p in / /search/ /version.json /robots.txt /sitemap.xml; do
         code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL$p")"

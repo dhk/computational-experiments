@@ -57,7 +57,7 @@ zone (`timedatectl`).
 download mixes files from more than one FCC build (`python -m fccasr.weekly --check-week`), so a
 flagged week waits for a look by hand. Otherwise it builds the week with
 `build-snapshot.sh` in `ce-build` if it has no build reports, then runs `site-release.sh` in
-`ce-site`: `site-export` and `render` for that ASR week and the same ULS week, the Astro build
+`ce-fcc-site-release`: `site-export` and `render` for that ASR week and the same ULS week, the Astro build
 with every page check (`npm test`), `pack-site.py --map` (the map is the home page), and
 `deploy-renderer.sh --execute`, whose trial check on the server must pass before the site switches.
 Then it checks that https://fcc-wireless.dhk.io/meta.json shows the week. If the site already shows
@@ -68,7 +68,7 @@ Set up once on lobster:
 
 ```
 git -C /home/dhk/src/computational-experiments fetch origin
-git -C /home/dhk/src/computational-experiments worktree add --detach /home/dhk/src/ce-site origin/main
+git -C /home/dhk/src/computational-experiments worktree add --detach /home/dhk/src/ce-fcc-site-release origin/main
 mkdir -p ~/.config/fcc-wireless && chmod 700 ~/.config/fcc-wireless
 # ~/.config/fcc-wireless/deploy.env, mode 600: FCC_SITE_USER=..., FCC_SITE_HOST=..., FCC_SITE_KEY=/abs/key
 DATA=... /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-release.sh --dry-run
@@ -76,7 +76,10 @@ DATA=... /home/dhk/src/computational-experiments/experiments/001-spatial-density
 
 The deploy key must work without a passphrase prompt, since cron has no terminal.
 
-Cron (America/Los_Angeles), after the Monday 06:00 download retry, with a Tuesday retry:
+Cron (America/Los_Angeles), after the Monday 06:00 download retry, with a Tuesday retry. lobster's clock is
+UTC and Ubuntu's cron ignores `CRON_TZ`, so there these run at `30 15 * * 1` and `30 15 * * 2` (15:30 UTC:
+07:30 PST, 08:30 PDT, still after the download retry). The site worktree is `ce-fcc-site-release`: `ce-site`
+was already taken by another session's worktree when this was set up (2026-12-28).
 
 ```
 30 7 * * 1 DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-release.sh >/dev/null 2>&1
