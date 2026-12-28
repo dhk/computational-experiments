@@ -64,3 +64,4 @@ jobs:
           name: ndc-dashboards-site
           path: experiments/002-ndc-drug-crosswalk/dashboards/evidence/build
           retention-days: 14
+          include-hidden-files: true  # build/.htaccess turns the drug site's PHP routing off under /dashboards/
