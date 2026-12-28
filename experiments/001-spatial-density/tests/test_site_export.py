@@ -78,7 +78,7 @@ def test_structure_files_carry_no_snapshot_date_or_contact_details(root, tmp_pat
         assert doc["owner"]["status"] in ("named", "withheld", "not_given")
         if doc["owner"]["status"] != "named":
             assert doc["owner"]["name"] is None
-        assert doc["map_url"].startswith("/map/#map=12/") and doc["map_url"].endswith(f"&s={doc['registration_number']}")
+        assert doc["map_url"].startswith("/#map=12/") and doc["map_url"].endswith(f"&s={doc['registration_number']}")
 
 
 def test_withheld_owner_names_stay_withheld(root, tmp_path):
@@ -192,3 +192,20 @@ def test_clean_text():
     assert site_export.clean_text("  A\t B  ") == "A B"
     assert site_export.clean_text("   ") is None
     assert site_export.clean_text(None) is None
+
+
+def test_licences_come_from_the_same_week_as_the_towers(root, tmp_path):
+    """Gold can hold later ULS weeks than the ASR week exported (2026-12-27 ULS beside a 12-06 site):
+    the export takes the latest ULS week on or before the ASR week, or the one it is given."""
+    from datetime import date
+
+    import duckdb
+
+    ant = root / "uls" / "gold" / "uls_fact_antenna_snapshot.parquet"
+    weeks = sorted(r[0] for r in duckdb.connect().sql(f"select distinct snapshot_date from read_parquet('{ant}')").fetchall())
+    first = date(2026, 11, 22)
+    meta = _export(root, tmp_path / "a", snapshot_date=first)
+    assert meta["uls_snapshot_date"] == max(w for w in weeks if w <= first)
+    assert _export(root, tmp_path / "b")["uls_snapshot_date"] == max(weeks)
+    pinned = _export(root, tmp_path / "c", uls_snapshot_date=weeks[0])
+    assert pinned["uls_snapshot_date"] == weeks[0]

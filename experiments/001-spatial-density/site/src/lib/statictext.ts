@@ -77,7 +77,8 @@ Answer: every page on ${SITE_URL} has a Markdown twin and every structure has a 
 - \`/structures/<ASR number>/data.json\`: the same structure as JSON. Heights in meters; a missing value is \`null\`.
 - \`/states.md\`, \`/states/<state code>.md\` and \`/states/<state code>/<city>/\`: every structure page, by state and city.
 - \`/search/reg/<first 3 digits of the ASR number>.json\`: every structure in the snapshot, with or without a page, as rows of [ASR number, title, state code, city, status, has page].
-- \`/map/\`: the interactive map of every structure. \`/map/#map=<zoom>/<lat>/<lon>&s=<ASR number>\` opens it on one structure.
+- \`/\`: the home page is the interactive map of every structure. \`/#map=<zoom>/<lat>/<lon>&s=<ASR number>\` opens it on one structure.
+- \`/search/\`: look up a structure by its ASR registration number.
 - \`/meta.json\`: snapshot dates, counts and sources.
 
 A structure has a page when it is built or granted${m.gate === "linked" ? " and an active FCC licence names an antenna or microwave path on it" : ""}. Every structure is in the search files and on the map.
@@ -110,7 +111,8 @@ Every page has a Markdown twin; every structure has a data.json. Heights are in 
 - [Instructions for access](${SITE_URL}/access.md): the whole dataset as Parquet on Hugging Face or with SQL in BigQuery
 - [Parquet files on Hugging Face](${HF_URL}): every gold table, tagged by snapshot
 - [Structures by state](${SITE_URL}/states.md): every structure page, by state and city
-- [Map](${SITE_URL}/map/): every structure and microwave path, filterable
+- [Map](${SITE_URL}/): the home page; every structure and microwave path, filterable
+- [Search](${SITE_URL}/search/): look up a structure by ASR registration number
 - [Snapshot metadata](${SITE_URL}/meta.json): dates, counts, sources
 
 ## Structures

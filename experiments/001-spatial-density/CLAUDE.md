@@ -7,7 +7,7 @@ Read the root `CLAUDE.md` first. This file adds what is specific to `fccasr`.
 FCC Antenna Structure Registration (towers) and ULS licences (antennas, beams,
 microwave paths), bronze/silver/gold in DuckDB, loaded to BigQuery datasets
 `fcc_wireless_bronze` (private), `fcc_wireless_silver` and `fcc_wireless` (gold), plus the
-public tower map at fcc-wireless.dhk.io (the `gh-pages` branch). ULS tables carry a `uls_`
+public site fcc-wireless.dhk.io (site/, on the Namecheap host; the map is its home page). ULS tables carry a `uls_`
 prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or read from them.
 
 ## Where to run
@@ -24,6 +24,8 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 - Data: `D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data`.
   Pass `--data "$D"` on every command, in both worktrees. The `ce-publish` data
   folder holds only README and suppressions.
+- Site worktree: `/home/dhk/src/ce-site`, moved only by `scripts/site-release.sh` (detaches at
+  `origin/main` itself, like `build-snapshot.sh`). Nobody works in it by hand.
 - `scripts/lobster-sync.sh` (detach at `origin/main`) is for work that isn't a release, such as
   a dry run of a new command; for a release, use `release-checkout.sh`.
 - Set up: `uv sync --extra dev --extra density`. Tests: `uv run pytest -q` (synthetic, no network).
@@ -65,7 +67,8 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   expiration (`--execute`), and `bq-load --execute` / `publish-uls.sh --execute` fail if one is set.
 - `publish-uls.sh` wraps the ULS load: `DATA="$D" SNAPSHOT=<date> ./publish-uls.sh`
   (dry run), then `--execute`. It loads bronze only unless given `--include-public`.
-- `fccasr publish --execute` replaces the public map on `gh-pages`. Ask DHK first.
+- `fccasr publish --execute` replaces the old map on `gh-pages`, which nothing serves since the site moved
+  to the Namecheap host (2026-12-27). Ask DHK first; it is not part of the weekly release.
 - Release manifest (#66): after `build` and `uls-build`, `fccasr --data "$D" release <date>` writes
   `$D/release/<date>/release-manifest.json`. `bq-load` and `uls-bq-load --execute` refuse silver and gold
   loads that don't match it; `release-stage <date> <stage>` checks the Hugging Face stage and copies the
@@ -102,13 +105,23 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 - `density` writes `results/<snapshot>/` into the repo (committed) and grid cells to
   `$D/density/<snapshot>/`.
 
-## The site (site/, fcc-wireless.dhk.io in the drugs.dhk.io shape; not deployed yet)
+## The site (site/, fcc-wireless.dhk.io in the drugs.dhk.io shape; live since 2026-12-27)
 
-- `fccasr site-export --out <abs folder> [--gate linked|current]` reads gold (ASR, and ULS when built) and
-  writes the JSON the Astro site in `site/` builds from. Light: it only reads gold.
-- `fccasr render --out <folder> --canonical https://fcc-wireless.dhk.io/map/` writes the map for the site's `/map/`.
-- Build, pack and trial commands are in `site/README.md`. `site/scripts/deploy-renderer.sh --execute`
-  publishes: ask DHK first. So does any DNS change for fcc-wireless.dhk.io, which still points at GitHub
-  Pages; `fccasr publish` stays the way the live map is updated until he switches.
+- Served from the Namecheap host (A record 66.29.141.227, Let's Encrypt certificate renewed by acme.sh on
+  the host). Rollback of the move: restore the CNAME `fcc-wireless` -> `dhk.github.io`. DNS changes are DHK's.
+- `fccasr site-export --out <abs folder> [--snapshot-date D] [--uls-snapshot-date D] [--gate linked|current]`
+  reads gold and writes the JSON the Astro site in `site/` builds from. Light: it only reads gold.
+- `fccasr render --out <folder> --canonical https://fcc-wireless.dhk.io/ --site-links` writes the map, the
+  site's home page. Licences default to the latest ULS week on or before the ASR week, so a site for an older
+  week never mixes in later licences; `--uls-snapshot-date` pins it.
+- Weekly release: `scripts/weekly-release.sh` (cron, after the download) builds the newest downloaded week
+  with `build-snapshot.sh` in `ce-build` if it isn't built, then `scripts/site-release.sh` in `ce-site`
+  exports, renders, builds and checks every page, packs and deploys it. The deploy runs by itself, without
+  asking: DHK's choice on 2026-12-27, for the site only. It never loads BigQuery, uploads to Hugging Face
+  or touches DNS; those still need DHK's yes. Deploy settings: `~/.config/fcc-wireless/deploy.env` on
+  lobster (`FCC_SITE_USER`, `FCC_SITE_HOST`, `FCC_SITE_KEY`), never in the repo. Logs:
+  `$D/logs/weekly-release.log` and the `ce-run` log. Cron and set-up: `docs/weekly-snapshots.md`.
+- A deploy by hand (`site/scripts/deploy-renderer.sh --execute`, or `site-release.sh` for a week other than
+  the newest) still needs DHK's yes.
 - The export never carries street addresses, contact details or licensee names, and keeps withheld owner
   names withheld. Don't add them.

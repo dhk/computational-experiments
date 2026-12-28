@@ -1,11 +1,17 @@
-# fcc-wireless.dhk.io: files in this folder (the stylesheet, the map at /map/) are served as they are;
-# every other address goes to index.php, which renders it from the snapshot database.
+# fcc-wireless.dhk.io: files in this folder (the stylesheet, the map, which is the home page) are served
+# as they are; every other address goes to index.php, which renders it from the snapshot database.
 Options -Indexes -MultiViews
-DirectoryIndex index.php
+# The home page is the map's index.html when the pack has one (scripts/pack-site.py --map).
+DirectoryIndex index.html index.php
 RewriteEngine On
 RewriteRule ^app(/|$) - [F,L]
-# The map is a folder of plain files; its page is map/index.html.
-RewriteRule ^map$ /map/ [R=301,L]
-RewriteRule ^map/$ map/index.html [L]
+RewriteRule ^$ - [L]
+# The map lived at /map/ until 2026-12-28: send old links on (the browser keeps the #map=... view).
+RewriteRule ^map/?$ / [R=301,L]
+RewriteRule ^map/(.+)$ /$1 [R=301,L]
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/json text/html text/markdown
+</IfModule>
+AddType application/json .json
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L,QSA]

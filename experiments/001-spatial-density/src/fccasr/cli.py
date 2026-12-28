@@ -101,6 +101,8 @@ def main(argv=None) -> None:
 
     rn = sub.add_parser("render", help="write the tower map viewer and its data into a folder")
     rn.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest snapshot")
+    rn.add_argument("--uls-snapshot-date", type=date.fromisoformat,
+                    help="the licence week drawn; default: the latest on or before the ASR snapshot")
     rn.add_argument("--source", choices=("parquet", "bigquery", "demo"), default="parquet",
                     help="gold Parquet under --data (default), the BigQuery gold dataset, or synthetic data")
     rn.add_argument("--project", default=bigquery.DEFAULT_PROJECT)
@@ -108,13 +110,17 @@ def main(argv=None) -> None:
     rn.add_argument("--out", type=Path, help="default: <data>/site")
     rn.add_argument("--serve", type=int, metavar="PORT", nargs="?", const=8001,
                     help="serve the folder over HTTP afterwards (default port 8001)")
-    rn.add_argument("--canonical", help="the page's public address, for search engines (the site's map is "
-                    "https://fcc-wireless.dhk.io/map/); omit for local use")
+    rn.add_argument("--canonical", help="the page's public address, for search engines (the site's map is its "
+                    "home page, https://fcc-wireless.dhk.io/); omit for local use")
+    rn.add_argument("--site-links", action="store_true",
+                    help="link the site's other pages (Search, States, For agents, Access) from the map's top bar")
 
     se = sub.add_parser("site-export", help="write the static JSON for the tower site (site/) from gold: one file "
                         "per structure page, state and city hubs, search shards")
     se.add_argument("--out", type=Path, required=True, help="the export folder (absolute path)")
     se.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest ASR snapshot")
+    se.add_argument("--uls-snapshot-date", type=date.fromisoformat,
+                    help="the licence week; default: the latest ULS snapshot on or before the ASR snapshot")
     se.add_argument("--gate", choices=("linked", "current"), default="current",
                     help="which structures get a page: every built or granted one (current, default), or "
                     "only those with licensed transmitters or microwave paths (linked)")
@@ -294,7 +300,8 @@ def main(argv=None) -> None:
         towers, beams = _render_data(args)
         grids, grid_cells = _grids_for(args, towers)
         for p in site.write_site(out, towers, beams, canonical=args.canonical, grids=grids,
-                                 grid_cells=grid_cells, version=_version_args(args)):
+                                 grid_cells=grid_cells, version=_version_args(args, towers),
+                                 site_links=site.SITE_LINKS if args.site_links else None):
             print(p)
         print(f"{towers['meta']['count']} structures, {sum(t >= 0 for t in beams['ant']['tower'])} antennas, "
               f"{sum(t >= 0 for t in beams['path']['tower'])} microwave paths")
@@ -310,7 +317,8 @@ def main(argv=None) -> None:
             sys.exit("site-export: --out must be an absolute path")
         try:
             meta = site_export.export(args.data / "gold", args.out, uls_gold=args.data / "uls" / "gold",
-                                      snapshot_date=args.snapshot_date, gate=args.gate)
+                                      snapshot_date=args.snapshot_date, gate=args.gate,
+                                      uls_snapshot_date=args.uls_snapshot_date)
         except site_export.SiteExportError as e:
             sys.exit(f"site-export: {e}")
         print(json.dumps({k: meta[k] for k in ("snapshot_date", "uls_snapshot_date", "gate", "counts")},
@@ -496,13 +504,24 @@ def _print_left_out(beams: dict) -> None:
         print(f"not on an ASR structure, drawn as {m.get('sites', 0)} licence sites: {a} antennas, {p} microwave paths")
 
 
-def _version_args(args) -> dict:
+def _uls_snapshot(args, towers: dict):
+    """The licence week the map draws: --uls-snapshot-date, else the latest on or before its towers' week."""
+    from .render import data as rdata
+    if getattr(args, "uls_snapshot_date", None):
+        return args.uls_snapshot_date
+    if args.source != "parquet":
+        return None
+    snap = towers["meta"].get("snapshot_date")
+    return rdata.uls_snapshot_from_parquet(args.data / "uls" / "gold",
+                                           on_or_before=date.fromisoformat(snap) if snap else None)
+
+
+def _version_args(args, towers: dict) -> dict:
     """What ``version.json`` needs beyond the payloads: the data root (for the download manifests),
     the ULS snapshot drawn, and the commit the map is rendered from."""
-    from .render import data as rdata
     from .render import version
-    uls = rdata.uls_snapshot_from_parquet(args.data / "uls" / "gold") if args.source == "parquet" else None
-    return {"data_root": args.data, "uls_snapshot": uls, "code": version.code_info(HERE.parents[1], HERE)}
+    return {"data_root": args.data, "uls_snapshot": _uls_snapshot(args, towers),
+            "code": version.code_info(HERE.parents[1], HERE)}
 
 
 def _print_version(site_dir: Path) -> None:
@@ -530,12 +549,13 @@ def _render_data(args) -> tuple[dict, dict]:
     towers = rdata.pack_towers(tbl, snap, where)
     beams = rdata.empty_beams()
     uls_gold = args.data / "uls" / "gold"
-    if args.source == "parquet" and (uls_gold / "uls_fact_antenna_snapshot.parquet").exists():
-        ants, paths_ = rdata.beams_from_parquet(uls_gold)
+    uls_snap = _uls_snapshot(args, towers)
+    if args.source == "parquet" and uls_snap is not None:
+        ants, paths_ = rdata.beams_from_parquet(uls_gold, uls_snap)
         beams = rdata.pack_beams(ants, paths_, towers, "ULS gold Parquet")
     elif args.source == "bigquery":
         try:
-            ants, paths_ = rdata.beams_from_bigquery(args.project, args.dataset)
+            ants, paths_ = rdata.beams_from_bigquery(args.project, args.dataset, uls_snap)
             beams = rdata.pack_beams(ants, paths_, towers, f"BigQuery {args.project}.{args.dataset}")
         except Exception as exc:  # noqa: BLE001 - the ULS tables may not be loaded yet
             print(f"no beams from BigQuery ({exc.__class__.__name__}); drawing towers only")
@@ -552,7 +572,7 @@ def _publish(args) -> None:
     site_dir, pages_dir = args.data / "site", args.data / "pages"
     grids, grid_cells = _grids_for(args, towers)
     site.write_site(site_dir, towers, beams, canonical=canonical, grids=grids, grid_cells=grid_cells,
-                    version=_version_args(args))
+                    version=_version_args(args, towers))
     files = publish.build_pages(site_dir, pages_dir, domain)
     for name, size in files:
         print(f"{size / 1048576:10.1f} MB  {name}")

@@ -220,7 +220,7 @@ function site_crawlers()
         'PerplexityBot', 'Perplexity-User', 'CCBot'];
 }
 
-/** HTML pages the release serves as plain files, not from the database (the map at /map/). */
+/** HTML pages the release serves as plain files, not from the database (the map, at /). */
 function site_plain_pages(SiteDb $db)
 {
     $v = $db->info('plain_pages');

@@ -4,6 +4,11 @@
 // With PHP's own server for a local trial: SITE_DB=/abs/fcc-wireless.sqlite php -S 127.0.0.1:8099 index.php
 if (PHP_SAPI === 'cli-server') {
     $f = __DIR__ . parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    if (substr($f, -1) === '/' && rtrim($f, '/') === __DIR__ && is_file(__DIR__ . '/index.html')) {
+        header('Content-Type: text/html; charset=utf-8');  // the map, the home page (see .htaccess)
+        readfile(__DIR__ . '/index.html');
+        return true;
+    }
     if (is_file($f) && strpos(realpath($f), __DIR__ . '/app/') !== 0 && basename($f) !== 'index.php') {
         return false;
     }

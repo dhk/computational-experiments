@@ -6,9 +6,9 @@
 function site_menu_items()
 {
     return [
-        ['Search', '/'],
+        ['Map', '/'],
+        ['Search', '/search/'],
         ['States', '/states/'],
-        ['Map', '/map/'],
         ['For agents', '/for-agents/'],
         ['Access', '/access/'],
     ];

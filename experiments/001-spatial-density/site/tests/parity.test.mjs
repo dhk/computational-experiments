@@ -59,7 +59,7 @@ const CHECKS = {
     assert.match(html, new RegExp(`<link rel="canonical" href="https://fcc-wireless.dhk.io/structures/${reg}/"`));
     assert.ok(html.includes(`href="/structures/${reg}/data.json"`));
     assert.ok(md.includes(`/structures/${reg}/data.json`));
-    assert.match(html, new RegExp(`href="/map/#map=12/[-0-9.]+/[-0-9.]+&(#38;|amp;)?s=${reg}"`), "map link selects the structure");
+    assert.match(html, new RegExp(`href="/#map=12/[-0-9.]+/[-0-9.]+&(#38;|amp;)?s=${reg}"`), "map link selects the structure");
     assert.ok(!/snapshot \d{4}-\d{2}-\d{2}/.test(html + md), "a structure page is dated by its own data, not the weekly snapshot");
     assert.equal(data.snapshot_date, undefined);
     assert.match(html, /"@type":"Place"/);
@@ -153,15 +153,15 @@ test("every search row is a structure in the export, and has_page matches the pa
   for (const r of rows) assert.equal(r.length, 6);
 });
 
-test("the home page sends old map links on to /map/", () => {
-  const home = read("index.html");
-  assert.match(home, /location\.replace\("\/map\/" \+ location\.hash\)/);
-  assert.ok(home.includes('href="/map/"'));
+test("the map is the home page: the build has none of its own, and search links back to the map", () => {
+  assert.ok(!fs.existsSync(path.join(DIST, "index.html")), "the home page comes from the map (pack-site.py --map)");
+  const search = read("search", "index.html");
+  assert.ok(search.includes('href="/"') && search.includes('action="/search/"'));
 });
 
 test("a sample build says so and asks crawlers to stay away", () => {
   if (process.env.SITE_DATA) return;
-  for (const p of ["index.html", path.join("structures", regs[0], "index.html")]) {
+  for (const p of [path.join("search", "index.html"), path.join("structures", regs[0], "index.html")]) {
     const html = read(p);
     assert.match(html, /<meta name="robots" content="noindex"/);
     assert.match(html, /Sample build/);
