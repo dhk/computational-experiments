@@ -4,7 +4,8 @@ Dimensions carry SCD2 validity from the silver histories; bridges link
 products and packages to substances, classes, RxNorm concepts and HCPCS codes
 with their own validity, RxNorm ingredients to MeSH conditions (VA MED-RT) and
 those conditions to MeSH descriptors (NLM MeSH, current state only), and
-packages to their RxNorm ingredients (current state only); facts are per package per snapshot, per change, per
+packages to their RxNorm ingredients (current state only), and conditions to ICD-10-CM codes (CDC NCHS) through
+the DOID and Mondo disease ontologies; facts are per package per snapshot, per change, per
 price and per state-quarter of Medicaid use. ``ndc_wide`` flattens the current
 state for dashboard tools that do not join well.
 
@@ -33,7 +34,14 @@ GOLD_TABLES = (
     "fact_package_snapshot", "fact_package_change", "fact_nadac_price", "fact_asp_payment_limit",
     "fact_medicaid_utilisation", "ndc_wide",
     "dim_condition", "bridge_ingredient_condition", "bridge_ndc_ingredient", "bridge_condition_descriptor",
+    "dim_icd10cm", "bridge_condition_icd10cm",
+    "dim_snapshot", "fact_source_load", "fact_medicaid_load",
 )
+
+# The SDUD columns whose values make a quarter's content hash: a refresh is a load whose hash differs.
+SDUD_CONTENT = ("ndc11", "utilization_type", "state", "is_national_total", "suppressed", "product_name",
+                "units_reimbursed", "number_of_prescriptions", "total_amount_reimbursed",
+                "medicaid_amount_reimbursed", "non_medicaid_amount_reimbursed")
 
 # RxNorm term types ranked from pack down to ingredient. bridge_ndc_ingredient walks RxNorm
 # relationships only towards a lower rank, so a path can never climb from a component to another
@@ -86,10 +94,31 @@ def _history_sql(name: str) -> str:
     return "select " + ", ".join(typed(c) for c in cols) + " where false"
 
 
-def build_gold(silver_root: Path, gold_root: Path) -> dict:
+_EMPTY_LEDGER = ("select null::date as snapshot_date, null::varchar as family, null::varchar as file, "
+                 "null::varchar as sha256, null::bigint as bytes, null::varchar as url, "
+                 "null::varchar as retrieved_at, null::varchar as last_modified where false")
+
+
+def build_gold(silver_root: Path, gold_root: Path, ledger_root: Path | None = None) -> dict:
+    """Build every gold table. ``ledger_root`` holds one Parquet file per built snapshot (pipeline.write_ledger);
+    it defaults to ``ledger`` beside the silver folder."""
     silver_root, gold_root = Path(silver_root), Path(gold_root)
+    ledger_root = Path(ledger_root) if ledger_root else silver_root.parent / "ledger"
     gold_root.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
+    ledger = sorted(ledger_root.glob("*.parquet")) if ledger_root.exists() else []
+    con.sql("create view s_build_ledger as "
+            + (f"select * from read_parquet({[str(f) for f in ledger]!r}, union_by_name = true)" if ledger
+               else _EMPTY_LEDGER))
+
+    # The MED-RT release each snapshot read, from its own silver partition (the version is carried in the
+    # history, so an unchanged link keeps the release that opened it and can't say which release is current).
+    medrt = sorted((silver_root / "medrt_indication").glob("*/data.parquet")) \
+        if (silver_root / "medrt_indication").exists() else []
+    con.sql("create view s_medrt_release as "
+            + (f"select snapshot_date, max(medrt_version) as medrt_version "
+               f"from read_parquet({[str(f) for f in medrt]!r}, union_by_name = true) group by snapshot_date"
+               if medrt else "select null::date as snapshot_date, null::varchar as medrt_version where false"))
 
     for name in HISTORIES:
         p = history_path(silver_root, name)
@@ -103,6 +132,14 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
             con.sql(f"create view s_{table} as {_EMPTY[table]}")
         else:
             con.sql(f"create view s_{table} as select null::varchar as ndc11, null::date as snapshot_date where false")
+
+    # Every ICD-10-CM release read, for each code's first and last fiscal year.
+    icd = sorted((silver_root / "icd10cm_code").glob("*/data.parquet")) \
+        if (silver_root / "icd10cm_code").exists() else []
+    con.sql("create view s_icd10cm_code_all as "
+            + (f"select * from read_parquet({[str(f) for f in icd]!r}, union_by_name = true)" if icd
+               else "select null::varchar as icd10cm_code, null::integer as fiscal_year, "
+                    "null::date as snapshot_date where false"))
 
     rel = _latest(silver_root, "rxnorm_relationship")  # RxNorm is skipped in weeks it did not change
     con.sql("create view s_rxnorm_relationship as "
@@ -196,6 +233,29 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
                    coalesce(d.n, 0) as mesh_descriptor_count
             from c left join d on d.mesh_id = c.mesh_id left join p on p.mesh_id = c.mesh_id
             order by c.mesh_id""",
+        # ICD-10-CM chapters, blocks, categories, subcategories and codes: each code's latest version,
+        # with the first and last fiscal year whose release listed it. is_current: in the newest release read.
+        "dim_icd10cm": """
+            with yrs as (select icd10cm_code, min(fiscal_year) as first_fiscal_year,
+                                max(fiscal_year) as last_fiscal_year
+                         from s_icd10cm_code_all group by icd10cm_code),
+            newest as (select max(fiscal_year) as fy from s_icd10cm_code_all)
+            select h.icd10cm_code, h.code_compact, h.description, h.short_description, h.level, h.is_billable,
+                   h.parent_code, h.chapter_code, h.chapter_title, h.block_code, h.block_title, h.category_code,
+                   y.first_fiscal_year, y.last_fiscal_year,
+                   h.is_current and y.last_fiscal_year is not distinct from (select fy from newest) as in_newest_release
+            from h_icd10cm_code h left join yrs y on y.icd10cm_code = h.icd10cm_code
+            qualify row_number() over (partition by h.icd10cm_code order by h.valid_from desc) = 1
+            order by h.icd10cm_code""",
+        # MED-RT condition to ICD-10-CM through DOID and Mondo, every row each ontology gives, SCD Type 2.
+        # condition_id is dim_condition's key (the MeSH ID MED-RT gives); row_hash is the history's hash of
+        # the tracked attributes.
+        "bridge_condition_icd10cm": """
+            select mesh_id as condition_id, source, source_term_id, source_term_name, source_version,
+                   matched_mesh_id, icd10cm_code, match_type, path_length, via_term_id, is_equivalent, agreement,
+                   valid_from, valid_to, is_current, attr_hash as row_hash
+            from h_condition_icd10cm
+            order by condition_id, source, source_term_id, icd10cm_code, match_type, valid_from""",
         "bridge_ingredient_condition": """
             select i.rxcui, i.ingredient_name, i.relation, i.mesh_id, i.condition_name, i.medrt_version,
                    i.valid_from, i.valid_to, i.is_current, p.descriptor_id as mesh_descriptor_id
@@ -407,5 +467,77 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         left join hc on hc.ndc11 = pkg.ndc11
         left join price on price.ndc11 = pkg.ndc11
         order by pkg.ndc11""")
+    _snapshot_tables(con, materialise)
     assert set(report) == set(GOLD_TABLES), set(GOLD_TABLES) ^ set(report)
     return report
+
+
+def _snapshot_tables(con, materialise) -> None:
+    """The build ledger in gold: every snapshot built, every file it read, every Medicaid quarter it loaded.
+
+    dim_snapshot is the calendar the weekly change report runs on. A snapshot counts once it was
+    built, whether or not anything in it changed. The baseline is the first snapshot with FDA
+    package files; snapshots before it are pre_baseline and every one after it is a week.
+    """
+    materialise("fact_source_load", """
+        select l.snapshot_date, l.family, l.file, l.sha256, l.bytes, l.url,
+               try_cast(l.retrieved_at as timestamptz) as retrieved_at, l.last_modified,
+               case when l.family = 'medrt' then r.medrt_version end as source_version
+        from s_build_ledger l left join s_medrt_release r on r.snapshot_date = l.snapshot_date
+        where l.file is not null
+        order by l.snapshot_date, l.family nulls last, l.file""")
+    materialise("dim_snapshot", """
+        with built as (
+            select snapshot_date from s_build_ledger
+            union select distinct snapshot_date from s_package_status
+            union select distinct snapshot_date from s_sdud
+        ),
+        fda as (select distinct snapshot_date from s_package_status),
+        fam as (select snapshot_date, string_agg(distinct family, '; ' order by family) as families,
+                       count(*) as file_count
+                from fact_source_load group by snapshot_date),
+        d as (
+            select b.snapshot_date, f.snapshot_date is not null as has_fda_packages,
+                   coalesce(fam.families, '') as families, coalesce(fam.file_count, 0) as file_count
+            from built b left join fda f using (snapshot_date) left join fam using (snapshot_date)
+            where b.snapshot_date is not null
+        ),
+        base as (select min(snapshot_date) as baseline from d where has_fda_packages)
+        select snapshot_date,
+               lag(snapshot_date) over (order by snapshot_date) as previous_snapshot_date,
+               cast(row_number() over (order by snapshot_date) as int) as sequence,
+               has_fda_packages, families, file_count,
+               case when base.baseline is null or snapshot_date < base.baseline then 'pre_baseline'
+                    when snapshot_date = base.baseline then 'baseline' else 'week' end as role,
+               (select max(snapshot_date) from fda where fda.snapshot_date <= d.snapshot_date) as package_snapshot_date
+        from d, base
+        order by snapshot_date""")
+    cols = ", ".join(f"coalesce(cast({c} as varchar), '')" for c in SDUD_CONTENT)
+    materialise("fact_medicaid_load", f"""
+        with rows as (
+            select snapshot_date, year, quarter, md5(concat_ws('|', {cols})) as row_hash
+            from s_sdud where year is not null and quarter is not null
+        ),
+        loads as (
+            select snapshot_date, year, quarter, count(*) as row_count,
+                   md5(string_agg(row_hash, '' order by row_hash)) as content_hash
+            from rows group by snapshot_date, year, quarter
+        ),
+        files as (
+            select snapshot_date, string_agg(file, '; ' order by file) as source_files,
+                   string_agg(sha256, '; ' order by file) as source_sha256
+            from fact_source_load where family = 'cms_sdud' group by snapshot_date
+        ),
+        h as (
+            select *, lag(snapshot_date) over w as previous_load_snapshot_date,
+                   lag(content_hash) over w as previous_content_hash
+            from loads window w as (partition by year, quarter order by snapshot_date)
+        )
+        select h.snapshot_date, h.year, h.quarter, make_date(h.year, h.quarter * 3 - 2, 1) as quarter_start_date,
+               h.row_count, h.content_hash,
+               case when h.previous_load_snapshot_date is null then 'initial'
+                    when h.content_hash <> h.previous_content_hash then 'refresh' else 'unchanged' end as load_type,
+               h.previous_load_snapshot_date,
+               files.source_files, files.source_sha256
+        from h left join files using (snapshot_date)
+        order by h.year, h.quarter, h.snapshot_date""")

@@ -1,5 +1,6 @@
 from datetime import date
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ndcx import scd2
@@ -118,3 +119,27 @@ def test_mdrp_dates_with_a_time_parse(q):
              "where ndc11 = '54321001201'") == [("2015-03-04",)]
     assert q("select count(*) from '$root/silver/rejects/2026-11-22/data.parquet' "
              "where source_table = 'cms_mdrp_product' and reason = 'bad_date'") == [(0,)]
+
+
+def _pick_labelers(products, snapshot=date(2026, 12, 14)):
+    import duckdb
+
+    from ndcx.silver import labeler_sql
+    con = duckdb.connect()
+    t = pa.table({"labeler_code": [p[0] for p in products], "labeler_name": [p[1] for p in products]})
+    con.register("s_product", t)
+    return {r[0]: (r[1], r[2]) for r in con.sql(labeler_sql(snapshot)).fetchall()}
+
+
+def test_labeler_name_pick_is_the_same_whatever_the_row_order():
+    rows_ = [("32228", "Celltrion, Inc."), ("32228", "CELLTRION, INC."),
+             ("11111", "Acme Labs"), ("11111", "Zeta Labs"),        # tie on count and length
+             ("22222", "Beta Inc"), ("22222", "BETA  INC"), ("22222", "Gamma Pharma")]
+    picks = {_pick_labelers(r)["32228"] for r in (rows_, rows_[::-1])}
+    assert len(picks) == 1
+    for perm in (rows_, rows_[::-1], rows_[2:] + rows_[:2]):
+        got = _pick_labelers(perm)
+        assert got["11111"] == ("Acme Labs", 2)
+        # Beta Inc in two spellings outnumbers Gamma Pharma once case and spacing are ignored.
+        assert got["22222"][0] in ("Beta Inc", "BETA  INC") and got["22222"][1] == 3
+        assert got == _pick_labelers(rows_)

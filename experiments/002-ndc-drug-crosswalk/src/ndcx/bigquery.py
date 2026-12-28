@@ -21,6 +21,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .columns import describe
+from .release_text import CHANGELOG_URL
 from .gold import GOLD_TABLES
 from .silver import HISTORIES
 from .sources import SOURCES
@@ -35,26 +36,33 @@ PUBLIC_ROLE = "roles/bigquery.dataViewer"
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from U.S. Food and Drug "
           "Administration, National Library of Medicine, Centers for Medicare & Medicaid Services and U.S. "
-          "Department of Veterans Affairs (MED-RT) public data")
+          "Department of Veterans Affairs (MED-RT) and CDC National Center for Health Statistics (ICD-10-CM) "
+          "public data, the Human Disease Ontology (CC0) and the Mondo Disease Ontology (CC BY 4.0, Monarch "
+          "Initiative)")
 NLM_STATEMENT = ("This product uses publicly available data courtesy of the U.S. National Library of Medicine "
                  "(NLM), National Institutes of Health, Department of Health and Human Services; NLM is not "
                  "responsible for the product and does not endorse or recommend this or any other product.")
 CAVEATS = ("Not endorsed by FDA or CMS. An NDC listing does not denote FDA approval or Medicare or Medicaid "
            "coverage. Medicaid utilisation cells under 11 are suppressed by CMS and stay null. CPT-coded "
            "rows are withheld. MED-RT may_treat and may_prevent links are VA reference links between ingredients "
-           "and conditions, not FDA-approved indications.")
+           "and conditions, not FDA-approved indications. ICD-10-CM is NCHS's U.S. clinical modification of the "
+           "World Health Organization's ICD-10; condition to ICD-10-CM links come from DOID and Mondo "
+           "cross-references, not from MED-RT, CMS or a coding authority, and are not billing guidance.")
 _PUBLIC_NOTE = (f" Licensed CC BY 4.0 ({LICENCE_URL}). Credit: {CREDIT}. {NLM_STATEMENT} {CAVEATS} The source "
-                "data are U.S. Government works; the licence covers this derived dataset.")
+                "data are U.S. Government works; the licence covers this derived dataset. "
+                f"What changed in each snapshot: {CHANGELOG_URL}")
 DATASET_DESCRIPTIONS = {
     "bronze": ("NDC drug crosswalk raw files, every source file and field as delivered (bronze). Private: "
                "includes CPT-coded rows from CMS ASP files, which are not published."),
     "silver": "NDC drug crosswalk typed tables, rejects and SCD Type 2 histories (silver)." + _PUBLIC_NOTE,
     "gold": "NDC drug crosswalk star schema (gold): packages, products, labelers, substances, classes, "
-            "RxNorm, HCPCS, NADAC prices, ASP limits, Medicaid utilisation and MED-RT conditions with MeSH descriptors." + _PUBLIC_NOTE,
+            "RxNorm, HCPCS, NADAC prices, ASP limits, Medicaid utilisation and MED-RT conditions with MeSH descriptors "
+            "and ICD-10-CM codes." + _PUBLIC_NOTE,
 }
 SILVER_PER_SNAPSHOT = (
     "product", "product_substance", "product_pharm_class", "product_route", "package", "labeler", "nsde",
-    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "medrt_indication", "mesh_concept_descriptor", "nadac",
+    "package_status", "rxnorm_concept", "ndc_rxcui", "rxnorm_relationship", "medrt_indication", "mesh_concept_descriptor",
+    "disease_xref", "disease_isa", "icd10cm_code", "condition_icd10cm", "nadac",
     "asp_payment_limit", "asp_ndc_hcpcs", "mdrp_product", "sdud", "rejects",
 )
 SILVER_CUMULATIVE = tuple(f"{name}_history" for name in HISTORIES)
@@ -76,6 +84,13 @@ DESCRIPTIONS = {
     "mesh_concept_descriptor": ("NLM MeSH: each concept (M...) and the descriptor (D...) it rolls up to, from descriptor "
                                 "records and supplementary records' headings. Courtesy of the U.S. National Library of "
                                 "Medicine; MeSH year in mesh_year."),
+    "disease_xref": ("MeSH and ICD-10-CM cross-references of Human Disease Ontology (DOID, CC0) and Mondo Disease "
+                     "Ontology (CC BY 4.0) terms, with Mondo's equivalence mark; one row per term and code."),
+    "disease_isa": "is_a links between DOID and Mondo terms, child to parent, used to find a term's nearest coded ancestor.",
+    "icd10cm_code": ("CDC NCHS ICD-10-CM chapters, blocks, categories, subcategories and codes with titles and billable "
+                     "flag, from the order file and tabular list of one fiscal year's release."),
+    "condition_icd10cm": ("MED-RT condition (MeSH) to ICD-10-CM through DOID and Mondo, one row per condition, "
+                          "ontology term, code and match type, with how the two ontologies compare."),
     "nadac": "CMS National Average Drug Acquisition Cost rows as delivered in the snapshot, typed.",
     "asp_payment_limit": "CMS Medicare Part B ASP payment limits, HCPCS Level II only; CPT rows withheld.",
     "asp_ndc_hcpcs": "CMS ASP NDC-HCPCS crosswalk, HCPCS Level II only; CPT rows withheld.",
@@ -99,6 +114,12 @@ DESCRIPTIONS = {
                       "descriptor (D...) each rolls up to in the current MeSH."),
     "bridge_condition_descriptor": ("MED-RT condition (MeSH concept) to every MeSH descriptor it rolls up to in the "
                                     "current MeSH; is_primary marks the one used in dim_condition."),
+    "dim_icd10cm": ("ICD-10-CM chapters, blocks, categories, subcategories and codes (CDC NCHS), latest titles, "
+                    "with the first and last fiscal year each was listed. ICD-10-CM is NCHS's clinical modification "
+                    "of WHO's ICD-10."),
+    "bridge_condition_icd10cm": ("MED-RT condition to ICD-10-CM code through the DOID and Mondo cross-references, "
+                                 "SCD Type 2: one row per condition, ontology term, code and match type, both "
+                                 "ontologies kept, with agreement between them. Not billing guidance."),
     "bridge_ingredient_condition": ("RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), "
                                     "SCD Type 2 validity. Reference links, not FDA-approved indications."),
     "bridge_ndc_ingredient": ("Current package to its RxNorm ingredients (IN, PIN, MIN), walked down RxNorm's "
@@ -108,11 +129,16 @@ DESCRIPTIONS = {
     "fact_nadac_price": "NADAC per unit per ndc11 per effective date (latest as-of date wins).",
     "fact_asp_payment_limit": "ASP payment limit per HCPCS Level II code per quarter.",
     "fact_medicaid_utilisation": "Medicaid units, prescriptions and spend per ndc11, state, quarter and utilisation type; suppressed cells null.",
+    "dim_snapshot": ("Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the "
+                     "source families it fetched; the calendar of the weekly change report."),
+    "fact_source_load": "Every source file each snapshot read, with its SHA-256, size, URL and server dates.",
+    "fact_medicaid_load": ("Every load of a Medicaid utilisation quarter: row count, content hash and whether it was "
+                           "the first load, a refresh with changed content or unchanged."),
     "ndc_wide": "One current row per package with product, labeler, substances, classes, RxCUIs, HCPCS and NADAC flattened.",
 }
 
 # Views in gold that spare a reader the SCD Type 2 filter: view name -> (source table, WHERE).
-_SCD2_GOLD = ("bridge_ingredient_condition", "bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class",
+_SCD2_GOLD = ("bridge_condition_icd10cm", "bridge_ingredient_condition", "bridge_ndc_hcpcs", "bridge_ndc_rxcui", "bridge_product_pharm_class",
               "bridge_product_substance",
               "dim_hcpcs", "dim_labeler", "dim_medicaid_rebate", "dim_package", "dim_product", "dim_rxnorm_concept")
 CURRENT_VIEWS = {f"{t}_current": t for t in (*_SCD2_GOLD, "fact_package_snapshot")}
@@ -321,11 +347,12 @@ def write_ddl(out_dir: Path, project: str = DEFAULT_PROJECT, schema_dir: Path | 
 
 
 def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT,
-                  layers=("bronze", "silver", "gold")) -> list[list[str]]:
+                  layers=("bronze", "silver", "gold"), partitions_only: bool = False) -> list[list[str]]:
     """``bq load`` commands for one snapshot's partitions and the cumulative tables.
 
     Per-snapshot tables replace only that date's partition (``table$YYYYMMDD``),
     so reloading a snapshot is idempotent. History and gold tables are replaced whole.
+    With ``partitions_only`` (an earlier snapshot, for ``--all-snapshots``), only the partitions.
     """
     data_root = Path(data_root)
     snap, decorator = snapshot_date.isoformat(), snapshot_date.strftime("%Y%m%d")
@@ -344,9 +371,9 @@ def load_commands(data_root: Path, snapshot_date: date, project: str = DEFAULT_P
     if "silver" in layers:
         for t in SILVER_PER_SNAPSHOT:
             add("silver", t, data_root / "silver" / t / snap / "data.parquet", True)
-        for t in SILVER_CUMULATIVE:
+        for t in SILVER_CUMULATIVE if not partitions_only else ():
             add("silver", t, data_root / "silver" / f"{t}.parquet", False)
-    if "gold" in layers:
+    if "gold" in layers and not partitions_only:
         for t in GOLD_TABLES:
             add("gold", t, data_root / "gold" / f"{t}.parquet", False)
     return cmds
@@ -631,6 +658,96 @@ def local_counts(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -
     return out
 
 
+def live_rows_query(project: str, layers=tuple(DATASETS)) -> str:
+    """Rows in every table BigQuery already has, from each dataset's ``__TABLES__`` (missing tables are simply absent)."""
+    return "\nUNION ALL\n".join(
+        f"SELECT CONCAT('{DATASETS[layer]}.', table_id) AS table_name, row_count "
+        f"FROM `{project}.{DATASETS[layer]}.__TABLES__`" for layer in layers)
+
+
+def local_problems(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> list[str]:
+    """What the local build lacks before anything can be loaded or checked: a finished build of this
+    snapshot whose files are unchanged (``pipeline.build_record_problems``), every expected source
+    loaded, and silver's history for each expected source."""
+    from . import pipeline
+    from .silver import history_path
+    from .sources import BY_TABLE
+
+    root = Path(data_root)
+    problems = [f"build: {m}" for m in pipeline.build_record_problems(root, snapshot_date, layers)]
+    problems += [f"source: {m}" for m in pipeline.missing_expected(root / "bronze", snapshot_date)]
+    if "silver" in layers:
+        for name, (_, _, required) in HISTORIES.items():
+            needed = (required,) if isinstance(required, str) else required
+            expected = pipeline.EXPECTED_FROM
+            due = [expected[BY_TABLE[t].family] for t in needed if BY_TABLE[t].family in expected]
+            if due and min(due) <= snapshot_date and not history_path(root / "silver", name).exists():
+                problems.append(f"silver: {DATASETS['silver']}.{name}_history is missing, though "
+                                f"{', '.join(needed)} is expected by {snapshot_date}")
+    if "gold" in layers and not any(p.startswith("build: ") for p in problems):  # else the files may not be gold's
+        problems += [f"local build has no {n}: build {snapshot_date} first"
+                     for n, v in local_counts(data_root, snapshot_date, ("gold",)).items() if v is None]
+    return problems
+
+
+def load_problems(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT, layers=tuple(DATASETS),
+                  *, allow_empty=(), live: bool = True, query=bq_query_json) -> list[str]:
+    """Every reason ``bq-load`` should not run. With ``live``, also asks BigQuery how many rows each
+    whole-replaced table holds, and refuses to replace rows with an empty local file."""
+    problems = local_problems(data_root, snapshot_date, layers)
+    if not live:
+        return problems
+    want = {n: v for n, v in local_counts(data_root, snapshot_date, layers).items() if not _per_snapshot(n)}
+    have = {r["table_name"]: int(r["row_count"]) for r in query(project, live_rows_query(project, layers))}
+    for name, n in sorted(want.items()):
+        if n == 0 and have.get(name, 0) > 0 and name not in allow_empty:
+            problems.append(f"empty: local {name} has 0 rows and would replace BigQuery's {have[name]:,} "
+                            f"(pass --allow-empty {name} if that is intended)")
+    return problems
+
+
+def older_snapshots(data_root: Path) -> list[date]:
+    """Earlier snapshots whose partitions the finished build vouches for (a rebuild's record lists them)."""
+    from . import pipeline
+    return pipeline.recorded_older_snapshots(Path(data_root))
+
+
+def older_load_problems(data_root: Path, snapshot_date: date, layers=tuple(DATASETS)) -> list[str]:
+    """Why ``bq-load SNAP --all-snapshots`` cannot also reload every earlier snapshot's partitions:
+    the record is from a single build, or a partition changed, appeared or went since the rebuild."""
+    from . import pipeline
+    older = older_snapshots(data_root)
+    if not older:
+        return [f"build: the finished build of {snapshot_date} lists no earlier snapshots' partitions "
+                f"(a single build); run `ndcx rebuild` first"]
+    skip = {"bronze", "silver"} - set(layers)  # a partition of a layer not being loaded is no problem here
+
+    def relevant(message: str) -> bool:
+        return message.split("/", 1)[0] not in skip
+
+    return [f"build {d}: {m}" for d in older for m in pipeline.older_partition_problems(data_root, d)
+            if relevant(m)]
+
+
+def older_counts_problems(data_root: Path, project: str = DEFAULT_PROJECT, *, query=bq_query_json,
+                          out=print) -> list[str]:
+    """Row counts of every earlier snapshot's per-snapshot partitions, local against BigQuery."""
+    problems, matched, total = [], 0, 0
+    for d in older_snapshots(data_root):
+        want = {n: v for n, v in local_counts(data_root, d, ("bronze", "silver")).items() if _per_snapshot(n)}
+        if not want:
+            continue
+        live = {r["table_name"]: int(r["row_count"]) for r in query(project, count_query(project, want, d))}
+        for name, n in sorted(want.items()):
+            total += 1
+            if live.get(name, 0) != n:
+                problems.append(f"row count {name} at {d}: local {n:,}, BigQuery {live.get(name, 0):,}")
+            else:
+                matched += 1
+    out(f"earlier snapshots: {matched} of {total} partitions match the local build")
+    return problems
+
+
 def _per_snapshot(name: str) -> bool:
     ds, table = name.split(".", 1)
     return ds == DATASETS["bronze"] or (ds == DATASETS["silver"] and table in SILVER_PER_SNAPSHOT)
@@ -686,8 +803,9 @@ def public_entries(access: list[dict]) -> list[dict]:
 
 def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PROJECT, *,
                  query=bq_query_json, show=_bq_show, access=_bq_dataset_access, schema_dir: Path | None = None,
-                 out=print) -> list[str]:
-    """Every reason silver and gold are not ready to be made public. Reads only; an empty list means ready."""
+                 out=print, all_snapshots: bool = False) -> list[str]:
+    """Every reason silver and gold are not ready to be made public. Reads only; an empty list means ready.
+    With ``all_snapshots``, also every earlier snapshot's partitions (after ``bq-load --all-snapshots``)."""
     schema_dir = Path(schema_dir) if schema_dir else Path(__file__).resolve().parents[2] / "bigquery" / "schemas"
     defs = load_definitions(schema_dir)
     problems: list[str] = []
@@ -695,6 +813,10 @@ def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PR
     want = local_counts(data_root, snapshot_date)
     missing = [n for n, v in want.items() if v is None]
     problems += [f"local build has no {n}: build {snapshot_date} before checking" for n in missing]
+    # A source never loaded leaves per-snapshot tables at 0 locally and in BigQuery, which would match;
+    # and counts from a build of another snapshot, or from files changed since, prove nothing.
+    problems += [p for p in local_problems(data_root, snapshot_date)
+                 if not p.startswith("local build has no")]
     live = {r["table_name"]: int(r["row_count"])
             for r in query(project, count_query(project, [n for n in want if want[n] is not None], snapshot_date))}
     matched = 0
@@ -706,6 +828,9 @@ def public_check(data_root: Path, snapshot_date: date, project: str = DEFAULT_PR
         else:
             matched += 1
     out(f"row counts: {matched} of {len(want)} tables match the local build for {snapshot_date}")
+    if all_snapshots:
+        problems += older_load_problems(data_root, snapshot_date)
+        problems += older_counts_problems(data_root, project, query=query, out=out)
 
     cpt = [r for r in query(project, cpt_query(project, defs)) if int(r["cpt_rows"])]
     problems += [f"CPT: {r['table_name']} has {int(r['cpt_rows']):,} CPT-shaped code(s)" for r in cpt]

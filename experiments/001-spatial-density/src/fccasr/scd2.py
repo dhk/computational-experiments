@@ -29,6 +29,8 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import memtrace
+
 META_KEY = b"fccasr.merged_snapshots"
 OBSERVED = "observed"
 
@@ -99,6 +101,7 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
         history = empty_history(spec, snapshot)
 
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("s", snapshot.select(list(spec.key + spec.attr_cols())).cast(pa.schema(
         [history.schema.field(c) for c in spec.key + spec.attr_cols()])))
@@ -216,6 +219,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
         raise ValueError("seed after at least one observed snapshot has been merged")
     first_snapshot = min(done)
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("e", events)
     key = ", ".join(spec.key)
@@ -260,6 +264,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
 def as_of(history: pa.Table, on: date) -> pa.Table:
     """Versions in effect on a date."""
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     return con.sql(
         "select * from h where valid_from <= $on and (valid_to is null or $on < valid_to)",

@@ -12,6 +12,8 @@ from pathlib import Path
 
 import duckdb
 
+from . import memtrace
+
 MEMORY_SHARE = 0.5  # of physical memory; DuckDB's own default is 0.8, too close for comfort
 
 
@@ -29,6 +31,7 @@ def connect(temp_dir: Path) -> duckdb.DuckDBPyConnection:
         con.execute(f"set memory_limit = '{int(total * MEMORY_SHARE) // 2**20}MB'")
     except (ValueError, OSError, AttributeError):  # no sysconf (Windows): keep DuckDB's default
         pass
+    memtrace.apply_limit(con)
     return con
 
 

@@ -52,6 +52,107 @@
       }
     ]
   },
+  "bridge_condition_icd10cm": {
+    "description": "MED-RT condition to ICD-10-CM code through the DOID and Mondo cross-references, SCD Type 2: one row per condition, ontology term, code and match type, both ontologies kept, with agreement between them. Not billing guidance.",
+    "fields": [
+      {
+        "name": "condition_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The condition, as dim_condition keys it: the MeSH ID MED-RT gives (mesh_id there)."
+      },
+      {
+        "name": "source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."
+      },
+      {
+        "name": "source_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term matched to the condition through its MeSH cross-reference."
+      },
+      {
+        "name": "source_term_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Name of that ontology term."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."
+      },
+      {
+        "name": "matched_mesh_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."
+      },
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "match_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."
+      },
+      {
+        "name": "path_length",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."
+      },
+      {
+        "name": "via_term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."
+      },
+      {
+        "name": "is_equivalent",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true where Mondo marks the ICD-10-CM link source=\"MONDO:equivalentTo\", false where it does not; null for DOID, which has no such mark."
+      },
+      {
+        "name": "agreement",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date this version was observed (inclusive)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date this version stopped being observed (exclusive); null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true for the version in effect at the latest snapshot."
+      },
+      {
+        "name": "row_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the row's tracked attributes; a change opens a new version."
+      }
+    ]
+  },
   "bridge_ingredient_condition": {
     "description": "RxNorm ingredient to MeSH condition (VA MED-RT may_treat or may_prevent), SCD Type 2 validity. Reference links, not FDA-approved indications.",
     "fields": [
@@ -514,6 +615,101 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "How the version was found: observed means seen in a snapshot."
+      }
+    ]
+  },
+  "dim_icd10cm": {
+    "description": "ICD-10-CM chapters, blocks, categories, subcategories and codes (CDC NCHS), latest titles, with the first and last fiscal year each was listed. ICD-10-CM is NCHS's clinical modification of WHO's ICD-10.",
+    "fields": [
+      {
+        "name": "icd10cm_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."
+      },
+      {
+        "name": "code_compact",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."
+      },
+      {
+        "name": "description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Full title of the code, block or chapter (NCHS's long description)."
+      },
+      {
+        "name": "short_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NCHS's short title of the code; null for blocks and chapters."
+      },
+      {
+        "name": "level",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."
+      },
+      {
+        "name": "is_billable",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."
+      },
+      {
+        "name": "parent_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."
+      },
+      {
+        "name": "chapter_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the chapter, for example E00-E89."
+      },
+      {
+        "name": "chapter_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the chapter, without its code range."
+      },
+      {
+        "name": "block_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Code range of the block (NCHS section), for example E08-E13."
+      },
+      {
+        "name": "block_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Title of the block."
+      },
+      {
+        "name": "category_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Three-character category the code is in; null for blocks and chapters."
+      },
+      {
+        "name": "first_fiscal_year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "First fiscal year whose release the pipeline read that lists the code."
+      },
+      {
+        "name": "last_fiscal_year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Last fiscal year whose release the pipeline read that lists the code."
+      },
+      {
+        "name": "in_newest_release",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the newest ICD-10-CM release read still lists the code."
       }
     ]
   },
@@ -1003,6 +1199,59 @@
       }
     ]
   },
+  "dim_snapshot": {
+    "description": "Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the source families it fetched; the calendar of the weekly change report.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of a snapshot the pipeline built."
+      },
+      {
+        "name": "previous_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "The snapshot built before this one; null for the first."
+      },
+      {
+        "name": "sequence",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Position of the snapshot in build order, counting from 1."
+      },
+      {
+        "name": "has_fda_packages",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "true when the snapshot read FDA package files."
+      },
+      {
+        "name": "families",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source file families the snapshot fetched, '; '-separated; empty when it fetched none."
+      },
+      {
+        "name": "file_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of source files the snapshot's manifest lists."
+      },
+      {
+        "name": "role",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "pre_baseline before the first snapshot with FDA package files, baseline for it, week after it."
+      },
+      {
+        "name": "package_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Newest snapshot with FDA package files at or before this one."
+      }
+    ]
+  },
   "dim_substance": {
     "description": "Active substances by name.",
     "fields": [
@@ -1052,6 +1301,71 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "Dosage that one billing unit of the HCPCS code represents."
+      }
+    ]
+  },
+  "fact_medicaid_load": {
+    "description": "Every load of a Medicaid utilisation quarter: row count, content hash and whether it was the first load, a refresh with changed content or unchanged.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot that delivered the quarter."
+      },
+      {
+        "name": "year",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Year of the utilisation quarter."
+      },
+      {
+        "name": "quarter",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Utilisation quarter, 1 to 4."
+      },
+      {
+        "name": "quarter_start_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First day of the utilisation quarter."
+      },
+      {
+        "name": "row_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Rows the snapshot delivered for the quarter."
+      },
+      {
+        "name": "content_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "MD5 over the quarter's rows, sorted; equal hashes mean equal content."
+      },
+      {
+        "name": "load_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "initial for the quarter's first load, refresh when the content changed, unchanged otherwise."
+      },
+      {
+        "name": "previous_load_snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot of the quarter's previous load; null for the first."
+      },
+      {
+        "name": "source_files",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "State Drug Utilization Data files the snapshot read, '; '-separated."
+      },
+      {
+        "name": "source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of each of those files, '; '-separated, in the same order."
       }
     ]
   },
@@ -1318,6 +1632,65 @@
         "type": "DATE",
         "mode": "NULLABLE",
         "description": "Effective date of the NADAC in effect."
+      }
+    ]
+  },
+  "fact_source_load": {
+    "description": "Every source file each snapshot read, with its SHA-256, size, URL and server dates.",
+    "fields": [
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot the row was built from."
+      },
+      {
+        "name": "family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source file family: fda_ndc, fda_nsde, rxnorm, cms_nadac, cms_sdud and so on; null for a file no source reads."
+      },
+      {
+        "name": "file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name in the snapshot's raw folder."
+      },
+      {
+        "name": "sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the file as stored."
+      },
+      {
+        "name": "bytes",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Size of the file in bytes."
+      },
+      {
+        "name": "url",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Where the file was downloaded from; null for a file placed by hand."
+      },
+      {
+        "name": "retrieved_at",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE",
+        "description": "When the file was downloaded."
+      },
+      {
+        "name": "last_modified",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The server's Last-Modified header for the file, as sent."
+      },
+      {
+        "name": "source_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The source's own release version read from inside the file: MED-RT's YYYY.MM.DD from the XML file name in the zip; null for other sources."
       }
     ]
   },

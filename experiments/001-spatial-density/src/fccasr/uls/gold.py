@@ -36,7 +36,7 @@ from __future__ import annotations
 from itertools import pairwise
 from pathlib import Path
 
-from .. import duck, scd2
+from .. import duck, memtrace, scd2
 from .silver import (
     ANTENNA,
     FREQUENCY,
@@ -454,18 +454,20 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
     """)
     con.sql("drop table _pa")
     # The weekly delta, from the histories, which already compare each snapshot with the one before.
-    parts = []
-    for spec in SPECS:
-        path = history_path(silver_root, spec)
-        if path.exists():
-            con.sql(f"create or replace view {spec.name}_h as select * from read_parquet('{path}')")
-            parts.append(change_sql(spec, f"{spec.name}_h", snapshot_pairs(scd2.merged_snapshots_of(path))))
-    con.sql("create temp table uls_fact_change as select * from ("
-            + " union all ".join(f"select * from ({q})" for q in (parts or [change_sql(LICENCE, "", [])]))
-            + ") order by change_date, entity, " + ", ".join(CHANGE_KEYS) + ", change_type")
+    with memtrace.step("uls_fact_change", con):
+        parts = []
+        for spec in SPECS:
+            path = history_path(silver_root, spec)
+            if path.exists():
+                con.sql(f"create or replace view {spec.name}_h as select * from read_parquet('{path}')")
+                parts.append(change_sql(spec, f"{spec.name}_h", snapshot_pairs(scd2.merged_snapshots_of(path))))
+        con.sql("create temp table uls_fact_change as select * from ("
+                + " union all ".join(f"select * from ({q})" for q in (parts or [change_sql(LICENCE, "", [])]))
+                + ") order by change_date, entity, " + ", ".join(CHANGE_KEYS) + ", change_type")
     report = {}
     for t in GOLD_TABLES:
-        report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
+        with memtrace.step(f"write:{t}", con, gold_root.parent / ".duckdb_tmp"):
+            report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
     report["link"] = link_report(con)
     return report
 

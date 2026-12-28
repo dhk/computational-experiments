@@ -81,3 +81,9 @@ def test_nested_extras_keep_repeated_and_deeper_elements():
                    "<evidence><source>VA</source><source>FDA</source></evidence></qualifier>")
     assert _subtree(q) == {"name": "source", "value": ["a", "b"],
                            "evidence": {"source": ["VA", "FDA"]}}
+
+
+def test_the_source_ledger_records_the_medrt_release_each_snapshot_read(q):
+    rows = q("select snapshot_date::varchar, family, source_version from '$root/gold/fact_source_load.parquet' "
+             "where source_version is not null or family = 'medrt' order by all")
+    assert rows == [(S1, "medrt", "2026.11.02"), (S2, "medrt", "2026.12.07")]

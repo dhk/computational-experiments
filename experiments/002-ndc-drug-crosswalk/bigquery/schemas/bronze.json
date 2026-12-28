@@ -666,6 +666,89 @@
       }
     ]
   },
+  "doid_term": {
+    "description": "As delivered, every field as text: doid_term, per snapshot.",
+    "fields": [
+      {
+        "name": "ontology_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Release of the ontology file, from its header's data-version line."
+      },
+      {
+        "name": "term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. ID of the [Term] stanza the tag line is in, for example DOID:9352 or MONDO:0005148."
+      },
+      {
+        "name": "tag",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. OBO tag of the line: id, name, xref, is_a, is_obsolete, synonym and so on."
+      },
+      {
+        "name": "value",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Value of the tag line, without its qualifier block or trailing ! comment."
+      },
+      {
+        "name": "qualifiers",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. The tag line's {...} qualifier block without its braces, for example Mondo's source=\"MONDO:equivalentTo\"; null when none."
+      },
+      {
+        "name": "comment",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. The tag line's trailing ! comment, for example the parent's name on an is_a line; null when none."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot these files were acquired for."
+      },
+      {
+        "name": "_source_family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source family the file belongs to (for example fda_ndc or cms_asp)."
+      },
+      {
+        "name": "_source_member",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the source member the row came from, inside its archive where there is one."
+      },
+      {
+        "name": "_source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the source file as downloaded, to tie the row to an exact file."
+      },
+      {
+        "name": "_line_number",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line of the tag in the OBO file, counting from 1."
+      },
+      {
+        "name": "_source_field_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of parts found on the line: ontology version, term, tag, value, qualifiers, comment."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Always null: every part of a tag line has a column."
+      }
+    ]
+  },
   "fda_ndc_excluded_package": {
     "description": "As delivered, every field as text: fda_ndc_excluded_package, per snapshot.",
     "fields": [
@@ -1309,6 +1392,166 @@
       }
     ]
   },
+  "icd10cm_order": {
+    "description": "As delivered, every field as text: icd10cm_order, per snapshot.",
+    "fields": [
+      {
+        "name": "order_number",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Order number of the code in the file, positions 1-5."
+      },
+      {
+        "name": "code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. ICD-10-CM code without its dot, positions 7-13."
+      },
+      {
+        "name": "header_flag",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. 1 for a billable code, 0 for a header that has codes below it (position 15)."
+      },
+      {
+        "name": "short_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Short title of the code, positions 17-76."
+      },
+      {
+        "name": "long_description",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Full title of the code, from position 78."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot these files were acquired for."
+      },
+      {
+        "name": "_source_family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source family the file belongs to (for example fda_ndc or cms_asp)."
+      },
+      {
+        "name": "_source_member",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the source member the row came from, inside its archive where there is one."
+      },
+      {
+        "name": "_source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the source file as downloaded, to tie the row to an exact file."
+      },
+      {
+        "name": "_line_number",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source file, counting from 1 and including header lines."
+      },
+      {
+        "name": "_source_field_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of the five fixed-width fields the line had a value in."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Always null: the fixed-width layout has no extra fields."
+      }
+    ]
+  },
+  "icd10cm_tabular": {
+    "description": "As delivered, every field as text: icd10cm_tabular, per snapshot.",
+    "fields": [
+      {
+        "name": "chapter_number",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Chapter number in the tabular list (chapter/name)."
+      },
+      {
+        "name": "chapter_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Chapter title with its code range, as the tabular list gives it (chapter/desc)."
+      },
+      {
+        "name": "section_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Block (section) the category is in, as a code range such as E08-E13 (section/@id)."
+      },
+      {
+        "name": "section_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Title of that block (section/desc)."
+      },
+      {
+        "name": "category_code",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Three-character category code (diag/name directly under a section)."
+      },
+      {
+        "name": "category_title",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Title of the category (diag/desc)."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot these files were acquired for."
+      },
+      {
+        "name": "_source_family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source family the file belongs to (for example fda_ndc or cms_asp)."
+      },
+      {
+        "name": "_source_member",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the source member the row came from, inside its archive where there is one."
+      },
+      {
+        "name": "_source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the source file as downloaded, to tie the row to an exact file."
+      },
+      {
+        "name": "_line_number",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Position of the chapter element in the XML file, counting from 1; one row per category."
+      },
+      {
+        "name": "_source_field_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of child elements the chapter element had."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Always null: the extractor reads named fields only; the full list stays in the raw file."
+      }
+    ]
+  },
   "medrt_association": {
     "description": "As delivered, every field as text: medrt_association, per snapshot.",
     "fields": [
@@ -1644,6 +1887,89 @@
         "type": "STRING",
         "mode": "NULLABLE",
         "description": "Always null: the extractor reads named fields only; the full record stays in the raw file."
+      }
+    ]
+  },
+  "mondo_term": {
+    "description": "As delivered, every field as text: mondo_term, per snapshot.",
+    "fields": [
+      {
+        "name": "ontology_version",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Release of the ontology file, from its header's data-version line."
+      },
+      {
+        "name": "term_id",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. ID of the [Term] stanza the tag line is in, for example DOID:9352 or MONDO:0005148."
+      },
+      {
+        "name": "tag",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. OBO tag of the line: id, name, xref, is_a, is_obsolete, synonym and so on."
+      },
+      {
+        "name": "value",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. Value of the tag line, without its qualifier block or trailing ! comment."
+      },
+      {
+        "name": "qualifiers",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. The tag line's {...} qualifier block without its braces, for example Mondo's source=\"MONDO:equivalentTo\"; null when none."
+      },
+      {
+        "name": "comment",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "As delivered, text. The tag line's trailing ! comment, for example the parent's name on an is_a line; null when none."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the weekly snapshot these files were acquired for."
+      },
+      {
+        "name": "_source_family",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Source family the file belongs to (for example fda_ndc or cms_asp)."
+      },
+      {
+        "name": "_source_member",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File name of the source member the row came from, inside its archive where there is one."
+      },
+      {
+        "name": "_source_sha256",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "SHA-256 of the source file as downloaded, to tie the row to an exact file."
+      },
+      {
+        "name": "_line_number",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line of the tag in the OBO file, counting from 1."
+      },
+      {
+        "name": "_source_field_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Number of parts found on the line: ontology version, term, tag, value, qualifiers, comment."
+      },
+      {
+        "name": "_extra_fields",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Always null: every part of a tag line has a column."
       }
     ]
   },

@@ -103,3 +103,26 @@ def test_as_of():
     assert scd2.as_of(h, D1).column("name").to_pylist() == ["x"]
     assert scd2.as_of(h, D2).column("name").to_pylist() == ["y"]
     assert scd2.as_of(h, date(2025, 1, 1)).num_rows == 0
+
+
+FOLDED = scd2.SCD2Spec(name="owner", key=("reg",), tracked=("name",), carried=("note",), fold=("name",))
+
+
+def test_folded_names_differing_in_case_or_spacing_keep_one_version():
+    h = scd2.merge(FOLDED, None, snap([("A", "Celltrion, Inc.")]), D1)
+    h = scd2.merge(FOLDED, h, snap([("A", "CELLTRION,  INC. ")]), D2)
+    assert rows(h) == [("A", "Celltrion, Inc.", D1, None, True)]  # the opening spelling stays
+    h = scd2.merge(FOLDED, h, snap([("A", "Celltrion Healthcare")]), D3)
+    assert rows(h, "name", "valid_from", "valid_to") == [
+        ("Celltrion Healthcare", D3, None), ("Celltrion, Inc.", D1, D3)]
+
+
+def test_a_history_written_before_folding_is_rehashed_not_reopened():
+    h = scd2.merge(SPEC, None, snap([("A", "Celltrion, Inc.")]), D1)  # unfolded hash
+    h = scd2.merge(FOLDED, h, snap([("A", "CELLTRION, INC.")]), D2)
+    assert rows(h) == [("A", "Celltrion, Inc.", D1, None, True)]
+
+
+def test_fold_columns_must_be_tracked():
+    with pytest.raises(ValueError, match="fold"):
+        scd2.SCD2Spec(name="owner", key=("reg",), tracked=("name",), fold=("note",))

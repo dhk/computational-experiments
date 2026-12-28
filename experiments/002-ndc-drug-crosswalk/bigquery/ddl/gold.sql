@@ -12,6 +12,26 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.bridge_condition_descr
 )
 OPTIONS (description = "MED-RT condition (MeSH concept) to every MeSH descriptor it rolls up to in the current MeSH; is_primary marks the one used in dim_condition.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.bridge_condition_icd10cm` (
+  `condition_id` STRING OPTIONS (description = "The condition, as dim_condition keys it: the MeSH ID MED-RT gives (mesh_id there)."),
+  `source` STRING OPTIONS (description = "Disease ontology the row comes from: doid (Human Disease Ontology, CC0) or mondo (Mondo Disease Ontology, CC BY 4.0)."),
+  `source_term_id` STRING OPTIONS (description = "Ontology term matched to the condition through its MeSH cross-reference."),
+  `source_term_name` STRING OPTIONS (description = "Name of that ontology term."),
+  `source_version` STRING OPTIONS (description = "Release of the ontology the row was read from, YYYY-MM-DD where its data-version gives a date."),
+  `matched_mesh_id` STRING OPTIONS (description = "MeSH ID the match was made on: the condition's own ID, or the descriptor or supplementary record it rolls up to."),
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `match_type` STRING OPTIONS (description = "exact: the matched term's own cross-reference; range: its cross-reference is a block; broader or narrower: Mondo's qualifier says the code is broader or narrower than the term; ancestor: the term has no code and the code is its nearest coded is_a ancestor's."),
+  `path_length` INT64 OPTIONS (description = "is_a links from the matched term to the term carrying the code; 0 unless match_type is ancestor."),
+  `via_term_id` STRING OPTIONS (description = "Ontology term carrying the code: the matched term, or for ancestor rows the ancestor."),
+  `is_equivalent` BOOL OPTIONS (description = "true where Mondo marks the ICD-10-CM link source='MONDO:equivalentTo', false where it does not; null for DOID, which has no such mark."),
+  `agreement` STRING OPTIONS (description = "How the row compares with the other ontology's own codes for the condition: agree (same code), nested (one code within the other), disagree, or single_source when the other ontology has none; null on ancestor rows."),
+  `valid_from` DATE OPTIONS (description = "First snapshot date this version was observed (inclusive)."),
+  `valid_to` DATE OPTIONS (description = "Snapshot date this version stopped being observed (exclusive); null while current."),
+  `is_current` BOOL OPTIONS (description = "true for the version in effect at the latest snapshot."),
+  `row_hash` STRING OPTIONS (description = "Hash of the row's tracked attributes; a change opens a new version.")
+)
+OPTIONS (description = "MED-RT condition to ICD-10-CM code through the DOID and Mondo cross-references, SCD Type 2: one row per condition, ontology term, code and match type, both ontologies kept, with agreement between them. Not billing guidance.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.bridge_ingredient_condition` (
   `rxcui` STRING OPTIONS (description = "RxNorm ingredient concept (IN, PIN or MIN) the MED-RT link starts from."),
   `ingredient_name` STRING OPTIONS (description = "Ingredient name as MED-RT gives it for the RxCUI."),
@@ -125,6 +145,25 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_hcpcs` (
 CLUSTER BY hcpcs_code
 OPTIONS (description = "HCPCS Level II codes and descriptors from the ASP files, SCD Type 2.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_icd10cm` (
+  `icd10cm_code` STRING OPTIONS (description = "ICD-10-CM code, dotted as NCHS prints it (E11.9); a block or chapter as its code range (E08-E13)."),
+  `code_compact` STRING OPTIONS (description = "The code without its dot, as in NCHS's order file (E119); a range for a block or chapter."),
+  `description` STRING OPTIONS (description = "Full title of the code, block or chapter (NCHS's long description)."),
+  `short_description` STRING OPTIONS (description = "NCHS's short title of the code; null for blocks and chapters."),
+  `level` STRING OPTIONS (description = "chapter, block, category (3 characters), subcategory (a header below a category) or code (billable, below a category)."),
+  `is_billable` BOOL OPTIONS (description = "true when NCHS marks the code valid for submission on a claim in the fiscal year; false for headers, blocks and chapters."),
+  `parent_code` STRING OPTIONS (description = "Next level up: a code's longest shorter code, a category's block, a block's chapter; null for a chapter."),
+  `chapter_code` STRING OPTIONS (description = "Code range of the chapter, for example E00-E89."),
+  `chapter_title` STRING OPTIONS (description = "Title of the chapter, without its code range."),
+  `block_code` STRING OPTIONS (description = "Code range of the block (NCHS section), for example E08-E13."),
+  `block_title` STRING OPTIONS (description = "Title of the block."),
+  `category_code` STRING OPTIONS (description = "Three-character category the code is in; null for blocks and chapters."),
+  `first_fiscal_year` INT64 OPTIONS (description = "First fiscal year whose release the pipeline read that lists the code."),
+  `last_fiscal_year` INT64 OPTIONS (description = "Last fiscal year whose release the pipeline read that lists the code."),
+  `in_newest_release` BOOL OPTIONS (description = "true when the newest ICD-10-CM release read still lists the code.")
+)
+OPTIONS (description = "ICD-10-CM chapters, blocks, categories, subcategories and codes (CDC NCHS), latest titles, with the first and last fiscal year each was listed. ICD-10-CM is NCHS's clinical modification of WHO's ICD-10.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_labeler` (
   `labeler_sk` STRING OPTIONS (description = "Surrogate key of the labeler version (dim_labeler)."),
   `labeler_code` STRING OPTIONS (description = "Labeler segment of the NDC, zero-padded to five digits."),
@@ -230,6 +269,19 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_rxnorm_concept` (
 CLUSTER BY rxcui
 OPTIONS (description = "RxNorm concepts (prescribable subset, RxNorm's own names only), SCD Type 2.");
 
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_snapshot` (
+  `snapshot_date` DATE OPTIONS (description = "Date of a snapshot the pipeline built."),
+  `previous_snapshot_date` DATE OPTIONS (description = "The snapshot built before this one; null for the first."),
+  `sequence` INT64 OPTIONS (description = "Position of the snapshot in build order, counting from 1."),
+  `has_fda_packages` BOOL OPTIONS (description = "true when the snapshot read FDA package files."),
+  `families` STRING OPTIONS (description = "Source file families the snapshot fetched, '; '-separated; empty when it fetched none."),
+  `file_count` INT64 OPTIONS (description = "Number of source files the snapshot's manifest lists."),
+  `role` STRING OPTIONS (description = "pre_baseline before the first snapshot with FDA package files, baseline for it, week after it."),
+  `package_snapshot_date` DATE OPTIONS (description = "Newest snapshot with FDA package files at or before this one.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every snapshot the pipeline built, with its role (pre_baseline, baseline or week) and the source families it fetched; the calendar of the weekly change report.");
+
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.dim_substance` (
   `substance_sk` STRING OPTIONS (description = "Surrogate key of the substance: MD5 of its upper-case name (dim_substance)."),
   `substance_name` STRING OPTIONS (description = "Active substance name, upper case.")
@@ -246,6 +298,21 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_asp_payment_limit
 PARTITION BY DATE_TRUNC(quarter_start_date, MONTH)
 CLUSTER BY hcpcs_code
 OPTIONS (description = "ASP payment limit per HCPCS Level II code per quarter.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_medicaid_load` (
+  `snapshot_date` DATE OPTIONS (description = "Snapshot that delivered the quarter."),
+  `year` INT64 OPTIONS (description = "Year of the utilisation quarter."),
+  `quarter` INT64 OPTIONS (description = "Utilisation quarter, 1 to 4."),
+  `quarter_start_date` DATE OPTIONS (description = "First day of the utilisation quarter."),
+  `row_count` INT64 OPTIONS (description = "Rows the snapshot delivered for the quarter."),
+  `content_hash` STRING OPTIONS (description = "MD5 over the quarter's rows, sorted; equal hashes mean equal content."),
+  `load_type` STRING OPTIONS (description = "initial for the quarter's first load, refresh when the content changed, unchanged otherwise."),
+  `previous_load_snapshot_date` DATE OPTIONS (description = "Snapshot of the quarter's previous load; null for the first."),
+  `source_files` STRING OPTIONS (description = "State Drug Utilization Data files the snapshot read, '; '-separated."),
+  `source_sha256` STRING OPTIONS (description = "SHA-256 of each of those files, '; '-separated, in the same order.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every load of a Medicaid utilisation quarter: row count, content hash and whether it was the first load, a refresh with changed content or unchanged.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_medicaid_utilisation` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),
@@ -311,6 +378,20 @@ CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_package_snapshot`
 PARTITION BY snapshot_date
 CLUSTER BY ndc11
 OPTIONS (description = "One row per package per weekly snapshot, with as-of keys and the NADAC price in effect.");
+
+CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.fact_source_load` (
+  `snapshot_date` DATE OPTIONS (description = "Date of the weekly snapshot the row was built from."),
+  `family` STRING OPTIONS (description = "Source file family: fda_ndc, fda_nsde, rxnorm, cms_nadac, cms_sdud and so on; null for a file no source reads."),
+  `file` STRING OPTIONS (description = "File name in the snapshot's raw folder."),
+  `sha256` STRING OPTIONS (description = "SHA-256 of the file as stored."),
+  `bytes` INT64 OPTIONS (description = "Size of the file in bytes."),
+  `url` STRING OPTIONS (description = "Where the file was downloaded from; null for a file placed by hand."),
+  `retrieved_at` TIMESTAMP OPTIONS (description = "When the file was downloaded."),
+  `last_modified` STRING OPTIONS (description = "The server's Last-Modified header for the file, as sent."),
+  `source_version` STRING OPTIONS (description = "The source's own release version read from inside the file: MED-RT's YYYY.MM.DD from the XML file name in the zip; null for other sources.")
+)
+PARTITION BY snapshot_date
+OPTIONS (description = "Every source file each snapshot read, with its SHA-256, size, URL and server dates.");
 
 CREATE TABLE IF NOT EXISTS `computational-experiments.ndc.ndc_wide` (
   `ndc11` STRING OPTIONS (description = "Package NDC in 11-digit 5-4-2 form, no hyphens, zero-padded from the delivered layout."),

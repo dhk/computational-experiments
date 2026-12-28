@@ -21,6 +21,7 @@ project with its own CLI, tests and CI workflow.
 | 003 | `experiments/003-banking` (PR 13) | `bankdata` | FFIEC NIC bank structure |
 | 004 | not started | | FCC broadband map |
 | 005 | `experiments/005-multi-tenant-mcp` | TBD | Synthetic MCP authorization fixtures |
+| 007 | `experiments/007-cherny-enlightenment-curve` | none | No dataset; instrument canonical in dhk/ai-applied |
 
 ## Folders on lobster
 
@@ -32,11 +33,14 @@ project with its own CLI, tests and CI workflow.
 | 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
 | 005 | `/home/dhk/src/ce-mcp` (proposed) | synthetic fixtures only |
+| 007 | none yet | none; method experiment, no data folder |
 
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
 - Always pass `--data <absolute path>` from this table. Each CLI's default is the
-  current worktree's own `data/` folder, which is empty in most worktrees.
+  current worktree's own `data/` folder, which is empty in most worktrees. 002's `ndcx`
+  has no default and checks the folder is the shared one (its `CLAUDE.md`); a trial's own
+  data folder must never receive downloads or feed anything published.
 - Run `uv` and the CLI from inside the experiment folder, never the repo root.
 - Before any command, check where you are: `pwd && git status -sb`.
 

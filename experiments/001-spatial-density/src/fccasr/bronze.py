@@ -27,6 +27,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import memtrace
 from .schema import FAMILIES, LAYOUTS, table_name
 
 BATCH_ROWS = 100_000
@@ -179,6 +180,7 @@ def write_member_duckdb(member_lines, family: str, record_type: str, snapshot_da
     out_path.parent.mkdir(parents=True, exist_ok=True)
     member_name = f"{record_type}.dat"
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     try:
         if temp_dir:
             con.execute(f"set temp_directory = {_sql_str(str(temp_dir))}")
@@ -194,12 +196,13 @@ def write_member_duckdb(member_lines, family: str, record_type: str, snapshot_da
                 lines.clear()
                 texts.clear()
 
-        for line_no, text in iter_records(member_lines, record_type, stats):
-            lines.append(line_no)
-            texts.append(text)
-            if len(lines) >= BATCH_ROWS:
-                stage()
-        stage()
+        with memtrace.step("load", con, temp_dir):
+            for line_no, text in iter_records(member_lines, record_type, stats):
+                lines.append(line_no)
+                texts.append(text)
+                if len(lines) >= BATCH_ROWS:
+                    stage()
+            stage()
 
         aliases = key_aliases or {}
         hits = []
@@ -209,8 +212,10 @@ def write_member_duckdb(member_lines, family: str, record_type: str, snapshot_da
                 field = f"trim(coalesce(p[{names.index(col) + 1}], ''), {_WS})"
                 hits.append(f"{field} in ({', '.join(map(_sql_str, sorted(vals)))})")
         hit = " or ".join(hits) or "false"
-        con.execute(f"create temp table parts as select _line_number, string_split(txt, '|') as p, ({hit}) as hit from raw")
-        con.execute("drop table raw")
+        with memtrace.step("split", con, temp_dir):
+            con.execute(f"create temp table parts as select _line_number, string_split(txt, '|') as p, "
+                        f"({hit}) as hit from raw")
+            con.execute("drop table raw")
         rows, sup, short, long_ = con.execute(
             f"select count(*) filter (where not hit), count(*) filter (where hit), "
             f"count(*) filter (where not hit and len(p) < {n}), "
@@ -226,8 +231,9 @@ def write_member_duckdb(member_lines, family: str, record_type: str, snapshot_da
         # DuckDB writes Parquet on all cores; pyarrow's single-threaded writer was
         # half the run time. Column names, order and types match bronze_schema;
         # DuckDB marks every column optional, which nothing downstream reads.
-        con.execute(f"copy ({query}) to {_sql_str(str(out_path))} "
-                    f"(format parquet, compression zstd, row_group_size {BATCH_ROWS})")
+        with memtrace.step("write", con, temp_dir):
+            con.execute(f"copy ({query}) to {_sql_str(str(out_path))} "
+                        f"(format parquet, compression zstd, row_group_size {BATCH_ROWS})")
     finally:
         con.close()
     return stats

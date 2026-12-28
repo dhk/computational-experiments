@@ -52,11 +52,12 @@ of their own (`raw/<date>/`, then `register`, then `build`) between two weekly r
    - a gold table that lost more than 10% of its rows or went to zero;
    - over 500 rejects for a reason the last build didn't have;
    - a source that failed to download.
-7. Without `--publish`, it stops at `built-waiting-for-load`. Gate C in `runbook.md` then
-   loads it.
+7. Without `--publish`, it stops at `built-waiting-for-load`. The changelog entry
+   (`runbook.md`, "Changelog") and gate C then load it.
 8. With `--publish`, and only after a clean step 6, it runs `bq-sync` as a dry run. If that
    shows any difference, it stops (gate B). Otherwise it runs `bq-load <date> --execute`,
    then `bq-check <date>`.
+   It does not write or check the changelog entry, so with `--publish` the entry follows the load.
 
 | Exit | Meaning |
 |---|---|
@@ -72,7 +73,12 @@ holds the heavy lock for the whole run, so it waits for any other build on lobst
 
 The cron runs from its own worktree, `/home/dhk/src/ce-ndc-cron`, detached at a commit you
 choose. A branch switch in another session can't change what runs at night. Its data is the
-one NDC data folder in `ce-ndc`.
+one NDC data folder in `ce-ndc`, which must carry the `shared` marker (`ndcx --data <folder>
+data-root shared --execute`, once, which also names it in `~/.config/ndcx/shared-data.json`);
+the refresh refuses any other folder, and holds `$DATA/.ndcx.lock` so a hand-run download or
+rebuild can't start beside it. If the build finds a family in `sources.EXPECTED_FROM` that was
+never loaded, or a downloaded file that does not parse, it stops before gold and the run ends
+as `needs-a-look`.
 
 ```bash
 git -C /home/dhk/src/computational-experiments fetch origin

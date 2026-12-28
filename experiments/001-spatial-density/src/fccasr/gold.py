@@ -23,6 +23,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import memtrace
 from .schema import COORDINATE_TYPES, ENTITY_TYPES, STATUS_CODES
 from .silver import OWNER, STATUS, _write, history_path
 
@@ -45,6 +46,7 @@ def _codes(con, name: str, mapping: dict) -> None:
 def build_gold(silver_root: Path, gold_root: Path) -> dict:
     silver_root, gold_root = Path(silver_root), Path(gold_root)
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.sql(f"create view registration as select * from read_parquet('{silver_root}/registration/*/data.parquet')")
     con.register("owner_h", pq.read_table(history_path(silver_root, OWNER)))
     con.register("status_h", pq.read_table(history_path(silver_root, STATUS)))

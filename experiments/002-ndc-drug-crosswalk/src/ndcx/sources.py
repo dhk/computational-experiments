@@ -52,6 +52,7 @@ import fnmatch
 import re
 import zipfile
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 
@@ -77,7 +78,9 @@ class Source:
     multi: bool = False             # several matching files append to one partition
     acquire_url: str | None = None  # stable download URL, if there is one
     xml_record: str | None = None   # XML source: the element that is one record (its children are columns)
-    xml_rows: str | None = None     # XML source whose rows a named extractor in mesh.py makes from each record
+    xml_rows: str | None = None     # XML source whose rows a named extractor (mesh.py, icd10cm.py) makes from each record
+    line_rows: str | None = None    # line-oriented source read by a named extractor in ontology.py (OBO, fixed width)
+    allow_empty: bool = False       # True: a file with a header and no rows still counts as loaded (none today)
 
     def canonical(self, delivered: str) -> str | None:
         n = normalise(delivered)
@@ -126,6 +129,16 @@ MESH_YEAR = 2026
 MESH_DESC_ZIP = "desc[0-9][0-9][0-9][0-9].zip"
 MESH_SUPP_ZIP = "supp[0-9][0-9][0-9][0-9].zip"
 _MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
+# Disease Ontology (CC0) and Mondo (CC BY 4.0) publish OBO releases at OBO Foundry PURLs that redirect to
+# the current release; the release tag is the file's own data-version line. Unchecked from the machine
+# this was written on (the proxy refused the PURL host); the first acquire checks them.
+DOID_URL = "https://purl.obolibrary.org/obo/doid.obo"
+MONDO_URL = "https://purl.obolibrary.org/obo/mondo.obo"
+# CDC NCHS posts ICD-10-CM per fiscal year as zips whose names have changed over the years and hold
+# spaces ("icd10cm-Code Descriptions-2027.zip", "icd10cm-Table and Index-2027.zip"), so they are
+# placed by hand and registered, like ASP. The patterns allow either spelling.
+ICD10CM_CODES_ZIP = "icd10cm*descriptions*.zip"
+ICD10CM_TABULAR_ZIP = "icd10cm*table*index*.zip"
 
 SOURCES: tuple[Source, ...] = (
     Source("fda_ndc_product", "fda_ndc", FDA_NDC_ZIP, FDA_PRODUCT, "\t", r"(?i)(.*/)?product\.txt",
@@ -198,8 +211,47 @@ SOURCES: tuple[Source, ...] = (
     Source("mesh_scr_heading", "mesh_supp", MESH_SUPP_ZIP, _cols("""
         supplemental_record_ui descriptor_ui descriptor_name qualifier_ui qualifier_name
         """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord", xml_rows="scr_headings"),
+    Source("doid_term", "doid", "doid*.obo", _cols("ontology_version term_id tag value qualifiers comment"),
+           header=False, line_rows="obo_tags", acquire_url=DOID_URL),
+    Source("mondo_term", "mondo", "mondo*.obo", _cols("ontology_version term_id tag value qualifiers comment"),
+           header=False, line_rows="obo_tags", acquire_url=MONDO_URL),
+    Source("icd10cm_order", "icd10cm", ICD10CM_CODES_ZIP, _cols("""
+        order_number code header_flag short_description long_description
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+order[-_ ]+[0-9]{4}\.txt", header=False, line_rows="icd10cm_order"),
+    Source("icd10cm_tabular", "icd10cm_tabular", ICD10CM_TABULAR_ZIP, _cols("""
+        chapter_number chapter_title section_id section_title category_code category_title
+        """), member=r"(?i)(.*/)?icd10cm[-_ ]+tabular[-_ ]+[0-9]{4}\.xml", xml_record="chapter", xml_rows="icd10cm_chapter"),
 )
 BY_TABLE = {s.table: s for s in SOURCES}
+
+# File families that every build of a snapshot on or after the date must have loaded, in that
+# snapshot or an earlier one. A family that is still missing fails the build before gold, and
+# bq-load and bq-check refuse it. On 2026-12-15 MED-RT and MeSH had been downloaded only into a
+# trial data folder, and the shared build quietly made their tables empty and published them.
+# The other dates: the 2026-12-14 weekly refresh found an earlier copy of the FDA, NSDE, RxNorm and
+# Medicaid files, and the runbook records the ASP files in the 2026-12-05 and 12-08 snapshots, so
+# all were loaded by 2026-12-13. The FDA excluded file is left out until its load is confirmed.
+# Add a family here once its first snapshot lands in the shared data folder.
+EXPECTED_FROM: dict[str, date] = {
+    "fda_ndc": date(2026, 12, 13),
+    "fda_nsde": date(2026, 12, 13),
+    "rxnorm": date(2026, 12, 13),
+    "cms_nadac": date(2026, 12, 13),
+    "cms_asp": date(2026, 12, 13),
+    "cms_mdrp": date(2026, 12, 13),
+    "cms_sdud": date(2026, 12, 13),
+    "medrt": date(2026, 12, 14),
+    "mesh_desc": date(2026, 12, 14),
+    "mesh_supp": date(2026, 12, 14),
+}
+
+
+def family_tables() -> dict[str, list[str]]:
+    """Each file family's bronze tables, in SOURCES order."""
+    out: dict[str, list[str]] = {}
+    for s in SOURCES:
+        out.setdefault(s.family, []).append(s.table)
+    return out
 
 
 def find_files(snap_dir: Path, pattern: str) -> list[Path]:
@@ -212,6 +264,24 @@ def find_files(snap_dir: Path, pattern: str) -> list[Path]:
 
 def matched_patterns() -> set[str]:
     return {s.pattern for s in SOURCES}
+
+
+def family_patterns() -> dict[str, list[str]]:
+    """Each file family's glob patterns, in SOURCES order."""
+    out: dict[str, list[str]] = {}
+    for s in SOURCES:
+        if s.pattern not in out.setdefault(s.family, []):
+            out[s.family].append(s.pattern)
+    return out
+
+
+def family_of(file_name: str) -> str | None:
+    """The family a delivered file belongs to, or None when no source reads it."""
+    name = file_name.lower()
+    for family, patterns in family_patterns().items():
+        if any(fnmatch.fnmatch(name, p.lower()) for p in patterns):
+            return family
+    return None
 
 
 class LicensedSourceError(ValueError):

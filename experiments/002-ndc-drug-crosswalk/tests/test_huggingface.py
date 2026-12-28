@@ -61,6 +61,7 @@ def test_card_is_filled_and_ndc_wide_is_the_default(staged):
     # Column text comes from columns.py, the same as BigQuery's.
     assert "Medicaid utilisation cells under 11" in card or "suppresses counts under 11" in card
     assert "HCPCS Level II code. CPT codes are withheld" in card
+    assert f"[changelog]({release_text.CHANGELOG_URL})" in card
 
 
 def test_agent_files_pin_the_tag_and_every_question_ran(staged):
@@ -166,5 +167,5 @@ def test_hf_check_finds_a_changed_file_an_extra_parquet_and_a_stale_manifest(sta
 def test_cli_hf_stage(built, tmp_path, capsys):
     cli.main(["-q", "--data", str(built), "hf-stage", SNAP, "--out", str(tmp_path / "out"), "--tag", "v-test"])
     out = capsys.readouterr().out
-    assert "staged 23 tables" in out and "tag v-test" in out
+    assert "staged 28 tables" in out and "tag v-test" in out
     assert "/resolve/v-test/" in (tmp_path / "out" / "llms.txt").read_text()
