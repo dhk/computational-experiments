@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/drill_step.parquet')
+select * from read_parquet('data/drill_step.parquet')

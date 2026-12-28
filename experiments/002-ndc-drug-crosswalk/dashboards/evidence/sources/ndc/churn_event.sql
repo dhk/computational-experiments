@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/churn_event.parquet')
+select * from read_parquet('data/churn_event.parquet')

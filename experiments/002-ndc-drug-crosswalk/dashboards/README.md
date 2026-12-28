@@ -17,7 +17,7 @@ the NDC test cases".
 From the experiment folder:
 
 ```bash
-uv run ndcx dashboards-prep --out dashboards/evidence/sources/ndc/data   # pinned Hugging Face release
+uv run ndcx dashboards-prep --out dashboards/evidence/data   # pinned Hugging Face release
 cd dashboards/evidence
 npm ci
 npm run sources

@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/labeler_rename.parquet')
+select * from read_parquet('data/labeler_rename.parquet')

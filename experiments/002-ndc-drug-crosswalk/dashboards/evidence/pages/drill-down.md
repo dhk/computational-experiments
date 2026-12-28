@@ -14,7 +14,9 @@ limit 3
 ```
 
 {#if examples.length > 0}
+
 Examples with a Part B code: <Value data={examples} column=ndc_as_delivered row=0/>, <Value data={examples} column=ndc_as_delivered row=1/> or <Value data={examples} column=ndc11 row=2/> (the last in 11-digit form).
+
 {/if}
 
 <TextInput name=ndc title="NDC or drug name" placeholder="e.g. 0002-1433-80 or 00002143380"/>
@@ -97,7 +99,9 @@ select count(*) as n from ${steps} where step_order = 6
 ```
 
 {#if hcpcs_count.length > 0 && hcpcs_count[0].n === 0}
+
 No HCPCS code: CMS's crosswalk doesn't map this package to a Part B billing code (CPT codes are withheld under the AMA licence).
+
 {/if}
 
 {/if}

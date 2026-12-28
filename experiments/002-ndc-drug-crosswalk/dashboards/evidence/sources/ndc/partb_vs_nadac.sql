@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/partb_vs_nadac.parquet')
+select * from read_parquet('data/partb_vs_nadac.parquet')

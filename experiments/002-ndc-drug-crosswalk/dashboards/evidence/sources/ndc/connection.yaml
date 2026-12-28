@@ -1,4 +1,4 @@
-# Reads the Parquet files that `ndcx dashboards-prep --out dashboards/evidence/sources/ndc/data` writes.
+# Reads the Parquet files that `ndcx dashboards-prep --out dashboards/evidence/data` writes.
 name: ndc
 type: duckdb
 options:

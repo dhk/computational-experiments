@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/price_point.parquet')
+select * from read_parquet('data/price_point.parquet')

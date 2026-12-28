@@ -1,1 +1,1 @@
-select * from read_parquet('sources/ndc/data/search_package.parquet')
+select * from read_parquet('data/search_package.parquet')

@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - name: Prepare dashboard data from the pinned Hugging Face release
-        run: uv run ndcx -q dashboards-prep --out dashboards/evidence/sources/ndc/data
+        run: uv run ndcx -q dashboards-prep --out dashboards/evidence/data
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -52,7 +52,7 @@ jobs:
             echo "### Dashboard build"
             echo "Site: $(du -sh build | cut -f1)"
             echo '```'
-            cat sources/ndc/data/manifest.json
+            cat data/manifest.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
