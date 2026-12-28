@@ -29,7 +29,7 @@ project with its own CLI, tests and CI workflow.
 |---|---|---|
 | 001 build | `/home/dhk/src/ce-build` (only `scripts/build-snapshot.sh` moves it) | `/home/dhk/src/computational-experiments/experiments/001-spatial-density/data` |
 | 001 publish | `/home/dhk/src/ce-publish` (only `scripts/release-checkout.sh` moves it) | same as 001 build |
-| 001 site | `/home/dhk/src/ce-site` (only `scripts/site-release.sh` moves it) | same as 001 build |
+| 001 site | `/home/dhk/src/ce-fcc-site-release` (only `scripts/site-release.sh` moves it) | same as 001 build |
 | 002 | `/home/dhk/src/ce-ndc` | `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data` |
 | 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |

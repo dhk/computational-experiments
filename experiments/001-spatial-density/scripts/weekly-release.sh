@@ -9,7 +9,7 @@
 # 2. If that week has no build reports yet, builds it with build-snapshot.sh in the build worktree
 #    ($CE_BUILD, default /home/dhk/src/ce-build), which detaches there at origin/main itself.
 # 3. Releases the newest built week to fcc-wireless.dhk.io with site-release.sh in the site worktree
-#    ($CE_SITE, default /home/dhk/src/ce-site), which stops at once if the site already shows it.
+#    ($CE_SITE, default /home/dhk/src/ce-fcc-site-release), which stops at once if the site already shows it.
 # It never loads BigQuery, uploads to Hugging Face, changes DNS or deletes raw data. Each run appends to
 # $DATA/logs/weekly-release.log; a lock stops two runs overlapping. Running it again is harmless.
 # --dry-run passes --dry-run to both scripts.
@@ -19,7 +19,7 @@ set -euo pipefail
 [[ "$DATA" == /* && -d "$DATA" ]] || { echo "weekly-release: DATA=$DATA is not an absolute path to a folder" >&2; exit 2; }
 export PATH="${PATH:-/usr/bin:/bin}:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin"  # cron gives a bare PATH
 CE_BUILD="${CE_BUILD:-/home/dhk/src/ce-build}"
-CE_SITE="${CE_SITE:-/home/dhk/src/ce-site}"
+CE_SITE="${CE_SITE:-/home/dhk/src/ce-fcc-site-release}"
 SCRIPTS=experiments/001-spatial-density/scripts
 dry=()
 for arg in "$@"; do

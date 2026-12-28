@@ -24,7 +24,7 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 - Data: `D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data`.
   Pass `--data "$D"` on every command, in both worktrees. The `ce-publish` data
   folder holds only README and suppressions.
-- Site worktree: `/home/dhk/src/ce-site`, moved only by `scripts/site-release.sh` (detaches at
+- Site worktree: `/home/dhk/src/ce-fcc-site-release`, moved only by `scripts/site-release.sh` (detaches at
   `origin/main` itself, like `build-snapshot.sh`). Nobody works in it by hand.
 - `scripts/lobster-sync.sh` (detach at `origin/main`) is for work that isn't a release, such as
   a dry run of a new command; for a release, use `release-checkout.sh`.
@@ -115,7 +115,7 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   site's home page. Licences default to the latest ULS week on or before the ASR week, so a site for an older
   week never mixes in later licences; `--uls-snapshot-date` pins it.
 - Weekly release: `scripts/weekly-release.sh` (cron, after the download) builds the newest downloaded week
-  with `build-snapshot.sh` in `ce-build` if it isn't built, then `scripts/site-release.sh` in `ce-site`
+  with `build-snapshot.sh` in `ce-build` if it isn't built, then `scripts/site-release.sh` in `ce-fcc-site-release`
   exports, renders, builds and checks every page, packs and deploys it. The deploy runs by itself, without
   asking: DHK's choice on 2026-12-27, for the site only. It never loads BigQuery, uploads to Hugging Face
   or touches DNS; those still need DHK's yes. Deploy settings: `~/.config/fcc-wireless/deploy.env` on
