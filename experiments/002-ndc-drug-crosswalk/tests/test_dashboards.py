@@ -143,6 +143,18 @@ def test_part_b_ignores_next_quarters_first_rate(gold, tmp_path):
     assert _rows(out, "partb_vs_nadac", "select nadac_per_unit from t where ndc11 = '54321001201'") == [(Decimal("2.00000"),)]
 
 
+def test_price_window_keeps_a_seed_rate(gold, tmp_path, monkeypatch):
+    # Move the window's start past the sample's first rates: the last earlier rate stays as a seed.
+    monkeypatch.setitem(dashboards.TABLES, "price_point",
+                        dashboards.TABLES["price_point"].replace(dashboards.PRICE_FROM, "2026-11-25"))
+    out = tmp_path / "out"
+    dashboards.prep(str(gold), out, ("price_point",))
+    rows = _rows(out, "price_point", "select effective_date, previous_per_unit from t "
+                                     "where ndc11 = '00999010130' order by effective_date")
+    assert [str(r[0]) for r in rows] == ["2026-11-19", "2026-11-26"]  # seed, then the in-window rate
+    assert rows[1][1] is not None  # compared with the seed
+
+
 def test_orphans_list_cms_ndcs_fda_does_not_know(gold, tmp_path):
     _append(gold, "fact_nadac_price",
             "select '99999999999', date '2026-10-08', 1.0, 'EA', 'N', 'N', null, 'G', date '2026-10-08', 'GHOST'")

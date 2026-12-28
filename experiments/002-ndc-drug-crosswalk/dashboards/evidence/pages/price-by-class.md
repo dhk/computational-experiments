@@ -20,7 +20,8 @@ with p as (
   select * from ndc.price_point where class_name = '${inputs.cls.value}'
 ), w as (
   select unnest(generate_series(
-    (select date_trunc('week', min(effective_date)) from p)::date,
+    -- From the first Monday of 2023 (PRICE_FROM in ndcx.dashboards); earlier rows are seeds.
+    greatest(date '2023-01-02', (select date_trunc('week', min(effective_date)) from p)::date),
     (select max(effective_date) from p)::date,
     interval 7 day))::date as week
 ), k as (

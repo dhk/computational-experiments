@@ -95,11 +95,18 @@ with epc as (
          case when n.classification_for_rate_setting like 'B%' then 'Brand' else 'Generic' end as brand_generic,
          n.ndc_description
   from fact_nadac_price n
-  where n.effective_date >= date '{PRICE_FROM}' and n.nadac_per_unit is not null
+  where n.nadac_per_unit is not null
   qualify row_number() over (partition by n.ndc11, n.effective_date order by n.as_of_date desc nulls last) = 1
+), seeded as (
+  -- Keep each package's last rate before the window as a seed, so the as-of join has a price
+  -- from the window's first week and the first in-window change has something to compare with.
+  select *, max(effective_date) filter (where effective_date < date '{PRICE_FROM}')
+              over (partition by ndc11) as seed_date
+  from p
 ), s as (
   select *, lag(nadac_per_unit) over w as previous_per_unit, lag(pricing_unit) over w as previous_unit
-  from p
+  from seeded
+  where effective_date >= date '{PRICE_FROM}' or effective_date = seed_date
   window w as (partition by ndc11 order by effective_date)
 )
 -- A change of pricing unit (EA to ML, say) is not a price change: no percentage, no step.
