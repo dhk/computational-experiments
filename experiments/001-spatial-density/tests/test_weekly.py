@@ -89,3 +89,28 @@ def test_main_exit_codes(tmp_path, monkeypatch, capsys):
     assert weekly.main(["--data", str(tmp_path / "data"), "--dry-run"]) == 2
     out = json.loads(capsys.readouterr().out)
     assert {r["source"] for r in out["results"]} == {"asr", "uls"}
+
+
+def test_check_week_refuses_a_missing_manifest_and_mixed_builds(tmp_path):
+    """weekly-release.sh runs this before an automatic build and release (Codex, PR 151)."""
+    from datetime import date
+
+    from fccasr import weekly
+    from fccasr.uls import acquire as uls_acquire
+
+    week = date(2026, 12, 27)
+    same, other = "Sun, 27 Dec 2026 12:00:00 GMT", "Sun, 20 Dec 2026 12:00:00 GMT"
+    asr = tmp_path / "raw" / week.isoformat()
+    uls = uls_acquire.uls_raw_root(tmp_path) / week.isoformat()
+    assert len(weekly.check_week(tmp_path, week)) == 2
+    for folder in (asr, uls):
+        folder.mkdir(parents=True)
+        (folder / "manifest.json").write_text(json.dumps(
+            {"files": {"a": {"file": "a.zip", "last_modified": same}}}))
+    assert weekly.check_week(tmp_path, week) == []
+    assert weekly.main(["--data", str(tmp_path), "--check-week", week.isoformat()]) == 0
+    (uls / "manifest.json").write_text(json.dumps({"files": {
+        "a": {"file": "a.zip", "last_modified": same}, "b": {"file": "b.zip", "last_modified": other}}}))
+    problems = weekly.check_week(tmp_path, week)
+    assert len(problems) == 1 and problems[0].startswith("uls:") and "b.zip" in problems[0]
+    assert weekly.main(["--data", str(tmp_path), "--check-week", week.isoformat()]) == 2

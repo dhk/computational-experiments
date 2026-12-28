@@ -46,7 +46,7 @@ main() {
         echo "site-release: DATA=$DATA is not an absolute path to a folder" >&2
         return 2
     fi
-    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-}"
+    export PATH="${PATH:-/usr/bin:/bin}:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin"  # cron gives a bare PATH
 
     local exp repo
     exp="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

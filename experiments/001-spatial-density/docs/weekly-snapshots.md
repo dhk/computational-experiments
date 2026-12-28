@@ -53,7 +53,9 @@ zone (`timedatectl`).
 
 ## The weekly site release
 
-`scripts/weekly-release.sh` takes the newest week with both downloads, builds it with
+`scripts/weekly-release.sh` takes the newest week with both downloads and stops (exit 2) if either
+download mixes files from more than one FCC build (`python -m fccasr.weekly --check-week`), so a
+flagged week waits for a look by hand. Otherwise it builds the week with
 `build-snapshot.sh` in `ce-build` if it has no build reports, then runs `site-release.sh` in
 `ce-site`: `site-export` and `render` for that ASR week and the same ULS week, the Astro build
 with every page check (`npm test`), `pack-site.py --map` (the map is the home page), and

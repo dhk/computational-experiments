@@ -4,7 +4,8 @@
 #
 #   DATA=/abs/path/to/data scripts/weekly-release.sh [--dry-run]
 #
-# 1. Finds the newest week whose ASR and ULS downloads both have a manifest.
+# 1. Finds the newest week whose ASR and ULS downloads both have a manifest, and stops (exit 2) if
+#    either download mixes files from more than one FCC build.
 # 2. If that week has no build reports yet, builds it with build-snapshot.sh in the build worktree
 #    ($CE_BUILD, default /home/dhk/src/ce-build), which detaches there at origin/main itself.
 # 3. Releases the newest built week to fcc-wireless.dhk.io with site-release.sh in the site worktree
@@ -16,7 +17,7 @@ set -euo pipefail
 
 : "${DATA:?set DATA to the data root, e.g. /home/dhk/src/computational-experiments/experiments/001-spatial-density/data}"
 [[ "$DATA" == /* && -d "$DATA" ]] || { echo "weekly-release: DATA=$DATA is not an absolute path to a folder" >&2; exit 2; }
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-}"
+export PATH="${PATH:-/usr/bin:/bin}:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin"  # cron gives a bare PATH
 CE_BUILD="${CE_BUILD:-/home/dhk/src/ce-build}"
 CE_SITE="${CE_SITE:-/home/dhk/src/ce-site}"
 SCRIPTS=experiments/001-spatial-density/scripts
@@ -44,6 +45,13 @@ for d in $(ls -1 "$DATA/raw" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$
 done
 [ -n "$week" ] || { echo "weekly-release: no week has both downloads in $DATA"; exit 1; }
 echo "weekly-release: newest downloaded week $week"
+# A download the weekly cron flagged (files from more than one FCC build) is never built or released by
+# itself: it waits for a look by hand, and the live site stays on the last good week.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if ! (cd "$EXP" && uv run --quiet python -m fccasr.weekly --data "$DATA" --check-week "$week"); then
+  echo "weekly-release: $week needs a look by hand (see above); not building or releasing it"
+  exit 2
+fi
 
 if [ -f "$DATA/reports/$week.json" ] && [ -f "$DATA/uls/reports/$week.json" ]; then
   echo "weekly-release: $week is already built"
