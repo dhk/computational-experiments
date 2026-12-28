@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pyarrow as pa
 import pytest
@@ -240,3 +241,30 @@ def test_commit_undoes_earlier_swaps_when_a_later_one_fails(tmp_path, monkeypatc
     assert "a.parquet.tmp" in calls  # a was swapped before b failed
     assert all(pq.read_table(p).equals(before[p]) for p in (a, b))
     assert sorted(f.name for f in tmp_path.iterdir()) == ["a.parquet", "b.parquet"]
+
+
+def test_a_killed_swap_never_leaves_a_history_missing(tmp_path, monkeypatch):
+    """Codex review: if the old file were moved aside before the swap, a kill in between
+    would leave only ``.prev`` and a rerun would start the history again from empty.
+    The history file must exist at every step, and a ``.prev`` left by a killed run
+    must not get in the way of the next one."""
+    import duckdb
+    con = duckdb.connect()
+    path = _file_history(tmp_path, WEEKS[:1], con)
+    path.with_suffix(".parquet.prev").write_bytes(b"left by a killed run")
+    staged = []
+    con.register("s", _fsnap(WEEKS[1][1]))
+    scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged)
+
+    real_replace, seen = type(path).replace, []
+
+    def watched(self, target):
+        seen.append(Path(target).exists())  # the history is there right up to the one-step swap
+        return real_replace(self, target)
+
+    monkeypatch.setattr(type(path), "replace", watched)
+    scd2.commit(staged)
+    monkeypatch.undo()
+    assert seen == [True]
+    assert scd2.merged_snapshots_of(path) == [D1.isoformat(), D2.isoformat()]
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["freq_history.parquet"]

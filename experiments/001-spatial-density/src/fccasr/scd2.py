@@ -23,6 +23,8 @@ A history table holds one row per version of a key's tracked attributes:
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -260,26 +262,35 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
 def commit(staged: list[tuple[Path, Path]]) -> None:
     """Swap in the histories that :func:`merge_file` staged, after all were written.
 
-    Each current file is first moved aside as ``.prev``. If any swap fails, the
-    ones already made are undone from ``.prev`` and the staged files removed, so
-    every history is left as it was; only once all swaps succeed are the ``.prev``
-    files deleted. A crash in the middle (not an exception) can still leave some
-    histories swapped; rerunning the build finishes them, because a history that
-    already has the snapshot skips it.
+    Before each swap the current file gets a second name, ``.prev`` (a hard link,
+    or a copy where links don't work), and the staged file then replaces it in
+    one rename, so a history file is never missing, even if the process is killed.
+    If any swap raises, the ones already made are undone from ``.prev`` and the
+    staged files removed, so every history is left as it was. The ``.prev`` files
+    are deleted once all swaps succeed. A kill in the middle can still leave some
+    histories swapped; rerunning the build finishes the rest, because a history
+    that already has the snapshot skips it.
     """
     moved: list[tuple[Path, Path | None]] = []  # (path, its .prev, or None if it had no file)
     try:
         for tmp, path in staged:
-            prev = path.with_suffix(".parquet.prev") if path.exists() else None
-            if prev is not None:
-                path.replace(prev)
+            prev = None
+            if path.exists():
+                prev = path.with_suffix(".parquet.prev")
+                prev.unlink(missing_ok=True)  # left by an earlier run that was killed
+                try:
+                    os.link(path, prev)
+                except OSError:
+                    shutil.copy2(path, prev)
             moved.append((path, prev))
             tmp.replace(path)
     except BaseException:
         for path, prev in reversed(moved):
-            if prev is not None and prev.exists():
+            if prev is not None and path.exists() and path.samefile(prev):
+                prev.unlink()  # not swapped yet: path is still the old file (rename of a link to itself does nothing)
+            elif prev is not None:
                 prev.replace(path)
-            elif prev is None:
+            else:
                 path.unlink(missing_ok=True)
         discard(staged)
         raise
