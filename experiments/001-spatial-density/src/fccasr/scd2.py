@@ -33,6 +33,8 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import memtrace
+
 META_KEY = b"fccasr.merged_snapshots"
 OBSERVED = "observed"
 
@@ -103,6 +105,7 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
         history = empty_history(spec, snapshot)
 
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("s", snapshot.select(list(spec.key + spec.attr_cols())).cast(pa.schema(
         [history.schema.field(c) for c in spec.key + spec.attr_cols()])))
@@ -209,8 +212,10 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
     tmp = path.with_suffix(".parquet.tmp")
     try:
         # 1. The snapshot, once: cast, hashed, and checked for duplicate keys.
-        con.sql(f"create or replace temp table _n as select *, {_hash_expr(spec.tracked)} as attr_hash from (select "
-                + ", ".join(f"cast({c} as {h_types[c]}) as {c}" for c in attrs) + f" from {snapshot})")
+        with memtrace.step("snapshot", con):
+            con.sql(f"create or replace temp table _n as select *, {_hash_expr(spec.tracked)} as attr_hash "
+                    "from (select " + ", ".join(f"cast({c} as {h_types[c]}) as {c}" for c in attrs)
+                    + f" from {snapshot})")
         dupes = con.sql(f"select count(*) from (select {key} from _n group by all having count(*) > 1)").fetchone()[0]
         if dupes:
             raise ValueError(f"{spec.name}: snapshot {iso} has {dupes} duplicate keys")
@@ -218,16 +223,17 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
         # 2. The week's changes. A current version whose key and tracked attributes are
         # in the snapshot stays open; every other current version closes, and every
         # snapshot row without such a match opens a version.
-        con.sql(f"""create or replace temp table _closed as
-            select c.{spec.sk} from _h c
-            where c.is_current and not exists (select 1 from _n n where {on} and c.attr_hash = n.attr_hash)""")
-        sk_expr = (f"md5(concat_ws(chr(31), '{spec.name}', "
-                   f"{', '.join(f'cast({k} as varchar)' for k in spec.key)}, cast(date '{iso}' as varchar)))")
-        con.sql(f"""create or replace temp table _opened as
-            select {sk_expr} as {spec.sk}, n.*, date '{iso}' as valid_from, cast(null as date) as valid_to,
-                   true as is_current, '{OBSERVED}' as history_source
-            from _n n
-            where not exists (select 1 from _h c where c.is_current and {on} and c.attr_hash = n.attr_hash)""")
+        with memtrace.step("changes", con):
+            con.sql(f"""create or replace temp table _closed as
+                select c.{spec.sk} from _h c
+                where c.is_current and not exists (select 1 from _n n where {on} and c.attr_hash = n.attr_hash)""")
+            sk_expr = (f"md5(concat_ws(chr(31), '{spec.name}', "
+                       f"{', '.join(f'cast({k} as varchar)' for k in spec.key)}, cast(date '{iso}' as varchar)))")
+            con.sql(f"""create or replace temp table _opened as
+                select {sk_expr} as {spec.sk}, n.*, date '{iso}' as valid_from, cast(null as date) as valid_to,
+                       true as is_current, '{OBSERVED}' as history_source
+                from _n n
+                where not exists (select 1 from _h c where c.is_current and {on} and c.attr_hash = n.attr_hash)""")
         con.sql("drop table _n")
 
         # 3. The new history: the old rows with the closed ones ended, and the new versions.
@@ -243,8 +249,9 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
             select * from _opened"""
         meta = json.dumps(sorted(done + [iso]))
         path.parent.mkdir(parents=True, exist_ok=True)
-        con.sql(f"copy (select {select} from ({new_history})) to {_sql_str(str(tmp))} "
-                f"(format parquet, compression zstd, kv_metadata {{{_sql_str(META_KEY.decode())}: {_sql_str(meta)}}})")
+        with memtrace.step("write", con):
+            con.sql(f"copy (select {select} from ({new_history})) to {_sql_str(str(tmp))} (format parquet, "
+                    f"compression zstd, kv_metadata {{{_sql_str(META_KEY.decode())}: {_sql_str(meta)}}})")
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -323,6 +330,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
         raise ValueError("seed after at least one observed snapshot has been merged")
     first_snapshot = min(done)
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("e", events)
     key = ", ".join(spec.key)
@@ -367,6 +375,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
 def as_of(history: pa.Table, on: date) -> pa.Table:
     """Versions in effect on a date."""
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     return con.sql(
         "select * from h where valid_from <= $on and (valid_to is null or $on < valid_to)",

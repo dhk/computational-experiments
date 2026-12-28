@@ -24,7 +24,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import contact, scd2, withhold
+from . import contact, memtrace, scd2, withhold
 from .schema import LAYOUTS, Field, all_tables
 
 DATE_FORMATS = "['%m/%d/%Y', '%Y-%m-%d']"
@@ -320,6 +320,7 @@ def _read_history(path: Path) -> pa.Table | None:
 
 def build_silver(bronze_root: Path, silver_root: Path, snap: date, backfill: bool = True) -> dict:
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     report = build_typed(con, bronze_root, silver_root, snap)
     if "reg_ra" not in report:
         raise FileNotFoundError(f"no registrations (reg_ra) in bronze for {snap}")

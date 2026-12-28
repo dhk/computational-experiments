@@ -19,6 +19,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+from .. import memtrace
 from ..bronze import Suppressions, write_member_duckdb
 from .layouts import FAMILIES, LAYOUTS, RECORDS, table_name
 
@@ -71,7 +72,7 @@ def build_bronze(snap_dir: Path, bronze_root: Path, snapshot_date: date, manifes
                     write_member_duckdb([], family, rt, snapshot_date, sha, out, suppressions, LAYOUTS[rt],
                                         KEY_ALIASES)
                     continue
-                with zf.open(member) as fh:
+                with zf.open(member) as fh, memtrace.step(key):
                     report[key] = write_member_duckdb(fh, family, rt, snapshot_date, sha, out, suppressions,
                                                       LAYOUTS[rt], KEY_ALIASES, temp_dir=out.parent)
     return report

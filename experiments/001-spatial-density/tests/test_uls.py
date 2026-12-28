@@ -518,3 +518,19 @@ def test_licence_date_flags(odd):
                     "from '$gold/uls_dim_licence.parquet' group by 1"))
     assert rows[5005] and rows[5006] and rows[5007]
     assert not rows[5001] and not rows[5003] and not rows[D[0]]
+
+
+def test_uls_build_writes_its_memory_trace(root):
+    import csv
+    import json
+    reports = pipeline.paths(root)["reports"]
+    last = max(reports.glob("*.json"))
+    memory = json.loads(last.read_text())["memory"]
+    assert set(memory["peak_rss_mb_by_step"]) == {"uls-bronze", "uls-silver", "uls-gold"}
+    with open(reports / f"{last.stem}.memory-steps.tsv") as fh:
+        steps = [r["step"] for r in csv.DictReader(fh, delimiter="\t")]
+    assert any(s.startswith("total/uls-bronze/micro:uls_fr/") for s in steps)
+    assert "total/uls-silver/history:uls_frequency" in steps
+    assert {"total/uls-silver/history:uls_frequency/" + s for s in ("snapshot", "changes", "write")} <= set(steps)
+    assert "total/uls-silver/history:commit" in steps
+    assert any(s.startswith("total/uls-gold/write:") for s in steps)

@@ -34,6 +34,11 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   file is staged and all swap in together). Rerunning it is safe: a history that already
   has the snapshot skips it. Before the split merge (December 2026) a failure could leave
   some histories a week ahead; rerunning the same date still finishes the rest.
+- Every `build` and `uls-build` records its memory beside its report: `$D/reports/<date>.memory-steps.tsv`
+  and `$D/uls/reports/<date>.memory-steps.tsv` (each step's peak RSS, DuckDB memory and spill), the
+  0.25 s samples in `<date>.memory.tsv`, and the peaks in the report JSON under `memory`. Read
+  these when a build is slow or runs out of memory (src/fccasr/memtrace.py). `FCCASR_MEMTRACE=off`
+  turns it off; `FCCASR_DUCKDB_MEMORY_LIMIT=2GB` caps every DuckDB connection for a test run.
 
 ## Publishing and BigQuery
 
