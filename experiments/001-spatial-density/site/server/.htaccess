@@ -1,0 +1,11 @@
+# fcc-wireless.dhk.io: files in this folder (the stylesheet, the map at /map/) are served as they are;
+# every other address goes to index.php, which renders it from the snapshot database.
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^app(/|$) - [F,L]
+# The map is a folder of plain files; its page is map/index.html.
+RewriteRule ^map$ /map/ [R=301,L]
+RewriteRule ^map/$ map/index.html [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L,QSA]

@@ -1,0 +1,112 @@
+---
+import Base from "../layouts/Base.astro";
+import { meta, stateHref, structure, structureHref, structureIds } from "../lib/data";
+import { datasetJsonLd, formatDate, formatInt } from "../lib/view";
+
+const m = meta();
+const first = structureIds()[0];
+const sample = first ? structure(first) : undefined;
+const top = [...m.states].sort((a, b) => b.structure_pages - a.structure_pages).slice(0, 12);
+---
+<Base markdown="/llms.txt" jsonLd={datasetJsonLd(m)}>
+  <script is:inline>
+    // Links to the map before it moved to /map/ carried its view in the hash: send them on.
+    if (location.hash.length > 1 && /(^|[#&])(map|s|state|owner|type)=/.test(location.hash)) location.replace("/map/" + location.hash);
+  </script>
+  <section aria-labelledby="title">
+    <p class="eyebrow">FCC public data</p>
+    <h1 id="title">Every registered tower, and the licensed links on it.</h1>
+    <p class="lede">Look up a structure on the FCC Antenna Structure Registration by its number, or browse by state and city. Each page shows its height, owner, status, and the antennas and microwave paths that active FCC licences put on it.</p>
+    <form class="search" action="/" method="get" role="search" id="search-form">
+      <label for="q">ASR registration number</label>
+      <input id="q" name="q" type="search" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="search-help" />
+      <button type="submit">Search</button>
+    </form>
+    <p id="search-help" class="note">
+      Type at least three digits; the list shows numbers that start with them.
+      {sample && <> Try <a href={`/?q=${sample.registration_number}`}>{sample.registration_number}</a>.</>}
+    </p>
+    <noscript><p class="note">Search runs in your browser and needs JavaScript. The search files are also plain JSON: see <a href="/for-agents/">For agents</a>.</p></noscript>
+    <p id="search-status" class="note" aria-live="polite"></p>
+    <ul id="results" class="results"></ul>
+    <p><a class="button" href="/map/">Open the map</a></p>
+  </section>
+
+  <section aria-labelledby="browse">
+    <h2 id="browse">Browse by state</h2>
+    <ul class="inline">
+      {top.map((s) => <li><a href={stateHref(s.state_code)}>{s.state}</a> ({formatInt(s.structure_pages)})</li>)}
+      <li><a href="/states/">All states and territories</a></li>
+    </ul>
+    {sample && <p class="note">Or start with one structure: <a href={structureHref(sample.registration_number)}>{sample.title}</a>.</p>}
+  </section>
+
+  <section aria-labelledby="shows">
+    <h2 id="shows">Before you quote a number</h2>
+    <div class="facts">
+      <div>
+        <h3>What this shows</h3>
+        <ul>
+          <li>{formatInt(m.counts.structures)} structures in the snapshot of {formatDate(m.snapshot_date)}, all searchable and on the map.</li>
+          <li>A page for each of the {formatInt(m.counts.structure_pages)} built or granted structures{m.gate === "linked" ? " that an active licence names" : ""}.</li>
+          <li>Licensed antennas and microwave paths from the FCC's weekly licence files{m.uls_snapshot_date ? ` (${formatDate(m.uls_snapshot_date)})` : ""}.</li>
+          <li>Status changes from the FCC's weekly files since this dataset began.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What it cannot show</h3>
+        <ul>
+          <li>Coverage, signal strength or interference. Licences are listed as filed.</li>
+          <li>Owners who filed as individuals. Their names are withheld here; the FCC's record is linked.</li>
+          <li>Transmitters whose licences do not name a registered structure. They are on the map as licence sites.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  type Row = [string, string, string | null, string | null, string | null, boolean];
+  const form = document.getElementById("search-form") as HTMLFormElement;
+  const input = document.getElementById("q") as HTMLInputElement;
+  const status = document.getElementById("search-status")!;
+  const list = document.getElementById("results")!;
+  const MAX = 50;
+
+  function item(title: string, href: string | null, line: string) {
+    const li = document.createElement("li");
+    const head = document.createElement(href ? "a" : "strong");
+    head.textContent = title;
+    if (href) (head as HTMLAnchorElement).href = href;
+    const p = document.createElement("span");
+    p.className = "note";
+    p.textContent = line;
+    li.append(head, p);
+    return li;
+  }
+
+  async function search(q: string) {
+    list.replaceChildren();
+    const d = q.replace(/\D/g, "");
+    if (!q.trim()) { status.textContent = ""; return; }
+    if (d.length < 3) { status.textContent = "Type at least three digits of the registration number."; return; }
+    status.textContent = "Searching…";
+    const r = await fetch(`/search/reg/${d.slice(0, 3)}.json`);
+    const rows: Row[] = r.ok ? await r.json() : [];
+    const hits = rows.filter(([reg]) => reg.startsWith(d));
+    list.replaceChildren(...hits.slice(0, MAX).map(([reg, title, , , st, page]) =>
+      item(title, page ? `/structures/${reg}/` : null,
+        page ? `${st ?? "Status not given"}.` : `${st ?? "Status not given"}. No page: ${st === "Constructed" || st === "Granted" ? "no active licence names it" : "not built or granted"}. It is on the map and in the FCC's records.`)));
+    status.textContent = hits.length > MAX ? `${hits.length} structures match; showing the first ${MAX}.` : `${hits.length} ${hits.length === 1 ? "structure matches" : "structures match"}.`;
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = new URL(location.href);
+    url.searchParams.set("q", input.value);
+    history.replaceState(null, "", url);
+    search(input.value);
+  });
+  const initial = new URLSearchParams(location.search).get("q");
+  if (initial) { input.value = initial; search(initial); }
+</script>

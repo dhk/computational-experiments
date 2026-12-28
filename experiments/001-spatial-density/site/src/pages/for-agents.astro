@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import { meta } from "../lib/data";
+import { forAgentsMd } from "../lib/statictext";
+import { answerOf, mdToHtml } from "../lib/mdhtml";
+
+const md = forAgentsMd(meta());
+---
+<Base title="For agents" description={answerOf(md)} markdown="/for-agents.md">
+  <section aria-labelledby="title">
+    <p class="eyebrow">For agents</p>
+    <h1 id="title">For agents</h1>
+    <p class="lede">{answerOf(md)}</p>
+  </section>
+  <section class="prose" set:html={mdToHtml(md)} />
+</Base>
