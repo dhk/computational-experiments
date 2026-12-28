@@ -42,7 +42,7 @@ def _read(p: Path):
 
 
 def test_linked_gate_pages_only_structures_with_licences(root, tmp_path):
-    meta = _export(root, tmp_path)
+    meta = _export(root, tmp_path, gate="linked")
     pages = sorted(p.stem for p in (tmp_path / "structures").glob("*.json"))
     assert meta["counts"]["structure_pages"] == len(pages) > 0
     assert meta["counts"]["linked_structures"] == len(pages)
@@ -58,7 +58,8 @@ def test_linked_gate_pages_only_structures_with_licences(root, tmp_path):
 
 
 def test_current_gate_pages_every_built_or_granted_structure(root, tmp_path):
-    meta = _export(root, tmp_path, gate="current")
+    meta = _export(root, tmp_path)
+    assert meta["gate"] == "current" == site_export.DEFAULT_GATE
     assert meta["counts"]["structure_pages"] == meta["counts"]["current_structures"]
     assert meta["counts"]["current_structures"] >= meta["counts"]["linked_structures"]
     with pytest.raises(site_export.SiteExportError):
@@ -132,7 +133,7 @@ def test_cli_needs_an_absolute_out(root):
 
 
 def test_an_export_with_no_pages_still_has_its_folders(root, tmp_path):
-    meta = site_export.export(root / "gold", tmp_path)  # no ULS gold: the linked gate pages nothing
+    meta = site_export.export(root / "gold", tmp_path, gate="linked")  # no ULS gold: linked pages nothing
     assert meta["counts"]["structure_pages"] == 0
     for sub in ("structures", "places", "search/reg"):
         assert (tmp_path / sub).is_dir(), sub

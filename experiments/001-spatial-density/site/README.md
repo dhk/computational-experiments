@@ -30,10 +30,10 @@ crawlers to stay away.
 
 ## Which structures get a page
 
-`site-export --gate linked` (the default) pages every built or granted structure that an active FCC licence
-names, through a licensed antenna or a microwave path: these pages carry something the FCC's own record
-page doesn't. `--gate current` pages every built or granted structure (about 160,000 on the 2026-12-06
-snapshot). Either way every structure is in the search files and on the map. `meta.json` counts both, so
+`site-export --gate current` (the default) pages every built or granted structure (160,564 on the 2026-12-06
+snapshot), so a tower has a page before its licences arrive and the snapshot deltas can show them coming in
+(DHK's choice, 2026-12-27). `--gate linked` pages only those that an active FCC licence names, through a
+licensed antenna or a microwave path (61,339 on 2026-12-06). Either way every structure is in the search files and on the map. `meta.json` counts both, so
 the export itself shows what each gate would publish. A structure the FCC files with no state goes under a
 "State not given" hub (`/states/xx/`), so the hubs still reach every page.
 

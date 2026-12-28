@@ -111,9 +111,9 @@ def main(argv=None) -> None:
                         "per structure page, state and city hubs, search shards")
     se.add_argument("--out", type=Path, required=True, help="the export folder (absolute path)")
     se.add_argument("--snapshot-date", type=date.fromisoformat, help="default: the latest ASR snapshot")
-    se.add_argument("--gate", choices=("linked", "current"), default="linked",
-                    help="which structures get a page: built or granted ones with licensed transmitters or "
-                    "microwave paths (linked, default), or every built or granted one (current)")
+    se.add_argument("--gate", choices=("linked", "current"), default="current",
+                    help="which structures get a page: every built or granted one (current, default), or "
+                    "only those with licensed transmitters or microwave paths (linked)")
 
     pb = sub.add_parser("publish", help="render the map from real data and push it to GitHub Pages "
                         "(the gh-pages branch); prints the push unless --execute")

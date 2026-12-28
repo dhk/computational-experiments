@@ -40,11 +40,11 @@ CREDIT = ("Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from
 SOURCES = ["https://www.fcc.gov/wireless/systems-utilities/antenna-structure-registration",
            "https://www.fcc.gov/wireless/systems-utilities/universal-licensing-system"]
 CURRENT_STATUSES = ("Constructed", "Granted")  # the map's default view
-# Which structures get a page. "linked" keeps pages to structures with something the FCC record
-# page does not show on its own (licensed transmitters or microwave paths); "current" pages every
-# built or granted structure.
+# Which structures get a page. "current" (the default) pages every built or granted structure, so a
+# tower has a page before its licences arrive and the snapshot deltas can show them coming in;
+# "linked" keeps pages to structures with licensed transmitters or microwave paths.
 GATES = ("linked", "current")
-DEFAULT_GATE = "linked"
+DEFAULT_GATE = "current"
 MAP_ZOOM = 12
 # Structures the FCC files with no state still need a hub that links them, or crawlers never reach them.
 NO_STATE = "XX"
