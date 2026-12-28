@@ -12,13 +12,20 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 
 ## Where to run
 
-- Build worktree: `/home/dhk/src/computational-experiments`. Publish worktree:
-  `/home/dhk/src/ce-publish`.
+- Build worktree: `/home/dhk/src/ce-build`. Build a week only with
+  `DATA="$D" /home/dhk/src/ce-build/experiments/001-spatial-density/scripts/build-snapshot.sh <date>`:
+  it refuses a dirty or branch checkout, detaches at `origin/main` itself, runs `build` then
+  `uls-build` through `ce-run --heavy`, and checks both reports record that commit.
+- Publish worktree: `/home/dhk/src/ce-publish`. Before any release step, run
+  `DATA="$D" /home/dhk/src/ce-publish/experiments/001-spatial-density/scripts/release-checkout.sh <date>`:
+  it detaches at the commit both build reports record (and that `snapshot-<date>` points at, if
+  the tag exists), so a release publishes from the code that built the data.
+- Trial worktrees are throwaway and never build into `$D`; give a trial its own data copy.
 - Data: `D=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data`.
   Pass `--data "$D"` on every command, in both worktrees. The `ce-publish` data
   folder holds only README and suppressions.
-- In `ce-publish`, start with `source /home/dhk/src/ce-publish/scripts/lobster-sync.sh`
-  (needs `$D`; detaches at `origin/main`, runs `uv sync`, leaves you in this folder).
+- `scripts/lobster-sync.sh` (detach at `origin/main`) is for work that isn't a release, such as
+  a dry run of a new command; for a release, use `release-checkout.sh`.
 - Set up: `uv sync --extra dev --extra density`. Tests: `uv run pytest -q` (synthetic, no network).
 
 ## Order and heavy jobs

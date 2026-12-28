@@ -78,8 +78,9 @@ def _dir_mb(path: Path | None) -> float | None:
 
 
 class _Tracer:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, commit: str | None = None):
         self.path = Path(path)
+        self.commit = commit or ""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.steps_path = self.path.with_name(self.path.name.removesuffix(".tsv") + "-steps.tsv")
         self.top: dict[str, float] = {}  # peak RSS of each step directly under "total"
@@ -92,7 +93,7 @@ class _Tracer:
         self.samples.write("seconds\trss_mb\tstep\n")
         self.steps = open(self.steps_path, "w", buffering=1)  # noqa: SIM115 - open for the whole build
         self.steps.write("step\tstart_s\tseconds\trss_start_mb\trss_peak_mb\trss_end_mb\t"
-                         "duckdb_mem_mb\tduckdb_spill_mb\tduckdb_limit\tspill_files_mb\n")
+                         "duckdb_mem_mb\tduckdb_spill_mb\tduckdb_limit\tspill_files_mb\tbuild_commit\n")
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -106,7 +107,7 @@ class _Tracer:
     def summary(self) -> dict:
         return {"peak_rss_mb": round(self.top_total),
                 "peak_rss_mb_by_step": {k: round(v) for k, v in self.top.items()},
-                "trace": str(self.path), "steps": str(self.steps_path)}
+                "trace": str(self.path), "steps": str(self.steps_path), "build_commit": self.commit or None}
 
     def _sample(self) -> float:
         rss = _rss_mb()
@@ -151,16 +152,17 @@ class _Tracer:
             fmt = lambda v: "" if v is None else (f"{v:.0f}" if isinstance(v, float) else str(v))
             self.steps.write("\t".join([label, f"{start:.1f}", f"{time.monotonic() - self.t0 - start:.1f}",
                                         f"{rss0:.0f}", f"{peak:.0f}", f"{rss1:.0f}", fmt(mem), fmt(spill),
-                                        fmt(limit), fmt(tmp)]) + "\n")
+                                        fmt(limit), fmt(tmp), self.commit]) + "\n")
 
 
 _active: _Tracer | None = None
 
 
 @contextmanager
-def run(path: Path):
+def run(path: Path, commit: str | None = None):
     """Trace one build into ``path`` (and ``*-steps.tsv`` beside it).
 
+    ``commit`` (the code the build runs from) goes on every step row, so a trace says what built it.
     Yields a dict that holds the summary once the build ends; it stays empty when
     tracing is off or another build in the same process is already being traced.
     """
@@ -170,7 +172,7 @@ def run(path: Path):
     if setting.lower() in ("off", "0", "false", "no") or _active is not None:  # off, or inside another trace
         yield summary
         return
-    tracer = _Tracer(Path(setting) if setting else Path(path))
+    tracer = _Tracer(Path(setting) if setting else Path(path), commit)
     _active = tracer
     try:
         with tracer.step("total"):

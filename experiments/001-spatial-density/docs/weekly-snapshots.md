@@ -15,7 +15,18 @@ need one snapshot per week.
 - flags a download whose files come from different FCC builds (exit 2).
 
 It never builds, loads BigQuery, publishes the map, uploads to Hugging Face, or deletes
-anything. Building a new week stays a manual step: `build <date>` then `uls-build <date>`.
+anything. Building a new week stays a manual step, in the build worktree:
+
+```
+DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data \
+  /home/dhk/src/ce-build/experiments/001-spatial-density/scripts/build-snapshot.sh 2026-12-27
+```
+
+`build-snapshot.sh` detaches `ce-build` at `origin/main` itself (and refuses if the checkout
+has uncommitted changes or is on a branch), runs `build` then `uls-build`, checks that both
+reports record that commit, and prints `fccasr delta` for the week. Each report records the
+commit and, under `memory`, where its memory trace is. To release the week, run
+`scripts/release-checkout.sh <date>` in `ce-publish` first, so publishing uses the same code.
 
 ## On lobster
 

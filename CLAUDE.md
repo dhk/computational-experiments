@@ -27,8 +27,8 @@ project with its own CLI, tests and CI workflow.
 
 | Exp | Worktree | `--data` (absolute) |
 |---|---|---|
-| 001 build | `/home/dhk/src/computational-experiments` | `/home/dhk/src/computational-experiments/experiments/001-spatial-density/data` |
-| 001 publish | `/home/dhk/src/ce-publish` | same as 001 build |
+| 001 build | `/home/dhk/src/ce-build` (only `scripts/build-snapshot.sh` moves it) | `/home/dhk/src/computational-experiments/experiments/001-spatial-density/data` |
+| 001 publish | `/home/dhk/src/ce-publish` (only `scripts/release-checkout.sh` moves it) | same as 001 build |
 | 002 | `/home/dhk/src/ce-ndc` | `/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data` |
 | 002 weekly cron | `/home/dhk/src/ce-ndc-cron` (detached; no sessions) | same as 002 |
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
@@ -37,6 +37,11 @@ project with its own CLI, tests and CI workflow.
 
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
+- Experiment 001 builds and publishes from two worktrees that nobody checks out by hand.
+  `ce-build` builds a week from the latest main; `ce-publish` publishes from the exact
+  commit that built it. Trial worktrees (`ce-delta`, `ce-fcc-site-trial*` and the like) are
+  throwaway: never build into the shared data folder from one; give a trial its own copy
+  of the data and its own `--data`.
 - Always pass `--data <absolute path>` from this table. Each CLI's default is the
   current worktree's own `data/` folder, which is empty in most worktrees. 002's `ndcx`
   has no default and checks the folder is the shared one (its `CLAUDE.md`); a trial's own

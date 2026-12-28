@@ -1,0 +1,149 @@
+"""The build and release checkout scripts, on throwaway git repositories (no network, no uv)."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+EXP = Path(__file__).resolve().parents[1]
+SCRIPTS = ("build-snapshot.sh", "release-checkout.sh")
+pytestmark = pytest.mark.skipif(not shutil.which("git") or not shutil.which("bash"), reason="needs git and bash")
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repos(tmp_path, monkeypatch):
+    """origin (bare), a clone that pushes, and a detached worktree like ce-build or ce-publish."""
+    for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(k, "t@t" if k.endswith("EMAIL") else "t")
+    origin, dev, work = tmp_path / "origin.git", tmp_path / "dev", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(dev)], check=True, capture_output=True)
+    scripts = dev / "experiments" / "001-spatial-density" / "scripts"
+    scripts.mkdir(parents=True)
+    for name in SCRIPTS:
+        shutil.copy2(EXP / "scripts" / name, scripts / name)
+    (dev / "scripts").mkdir()
+    (dev / "scripts" / "ce-run").write_text("#!/bin/sh\nexit 0\n")
+    git(dev, "add", ".")
+    git(dev, "commit", "-q", "-m", "one")
+    git(dev, "push", "-q", "origin", "HEAD:main")
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+    git(work, "checkout", "-q", "--detach", "origin/main")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "uv").write_text("#!/bin/sh\nexit 0\n")  # uv sync is not under test
+    (bin_dir / "uv").chmod(0o755)
+    data = tmp_path / "data"
+    for raw in (data / "raw" / "2026-12-27", data / "uls" / "raw" / "2026-12-27"):
+        raw.mkdir(parents=True)
+        (raw / "manifest.json").write_text("{}")
+    return {"dev": dev, "work": work, "data": data, "path": f"{bin_dir}:{os.environ['PATH']}"}
+
+
+def run(repos, script, *args):
+    path = repos["work"] / "experiments" / "001-spatial-density" / "scripts" / script
+    env = {**os.environ, "DATA": str(repos["data"]), "PATH": repos["path"]}
+    env.pop("CE_BUILD_SYNCED", None)
+    return subprocess.run(["bash", str(path), *args], capture_output=True, text=True, env=env)
+
+
+def advance_main(repos, message="two"):
+    (repos["dev"] / "notes.txt").write_text(message)
+    git(repos["dev"], "add", "notes.txt")
+    git(repos["dev"], "commit", "-q", "-m", message)
+    git(repos["dev"], "push", "-q", "origin", "HEAD:main")
+    return git(repos["dev"], "rev-parse", "HEAD")
+
+
+def write_reports(repos, asr, uls=None, dirty=False):
+    for folder, commit in ((repos["data"] / "reports", asr), (repos["data"] / "uls" / "reports", uls or asr)):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "2026-12-27.json").write_text(json.dumps({"code": {"commit": commit, "dirty": dirty}}))
+
+
+# build-snapshot.sh
+
+def test_build_moves_to_the_latest_main_before_building(repos):
+    new = advance_main(repos)
+    r = run(repos, "build-snapshot.sh", "--dry-run", "2026-12-27")
+    assert r.returncode == 0, r.stderr
+    assert git(repos["work"], "rev-parse", "HEAD") == new
+    assert "dry run" in r.stdout and "uls-build 2026-12-27" in r.stdout
+
+
+def test_build_refuses_uncommitted_changes(repos):
+    script = repos["work"] / "experiments" / "001-spatial-density" / "scripts" / "build-snapshot.sh"
+    script.write_text(script.read_text() + "\n# local edit\n")
+    r = run(repos, "build-snapshot.sh", "--dry-run", "2026-12-27")
+    assert r.returncode == 1 and "uncommitted changes" in r.stderr
+
+
+def test_build_refuses_a_branch_checkout(repos):
+    git(repos["work"], "checkout", "-q", "-b", "someones-work")
+    advance_main(repos)
+    r = run(repos, "build-snapshot.sh", "--dry-run", "2026-12-27")
+    assert r.returncode == 1 and "on branch someones-work" in r.stderr
+    assert git(repos["work"], "symbolic-ref", "--short", "HEAD") == "someones-work"  # left where it was
+
+
+def test_build_needs_both_raw_snapshots(repos):
+    shutil.rmtree(repos["data"] / "uls" / "raw" / "2026-12-27")
+    r = run(repos, "build-snapshot.sh", "--dry-run", "2026-12-27")
+    assert r.returncode == 1 and "uls/raw/2026-12-27/manifest.json" in r.stderr
+
+
+def test_build_needs_a_date(repos):
+    assert run(repos, "build-snapshot.sh", "--dry-run").returncode == 2
+
+
+# release-checkout.sh
+
+def test_release_checks_out_the_commit_that_built_the_snapshot(repos):
+    built = git(repos["work"], "rev-parse", "HEAD")
+    advance_main(repos)
+    git(repos["work"], "fetch", "-q", "origin")
+    git(repos["work"], "checkout", "-q", "--detach", "origin/main")
+    write_reports(repos, built)
+    r = run(repos, "release-checkout.sh", "2026-12-27")
+    assert r.returncode == 0, r.stderr
+    assert git(repos["work"], "rev-parse", "HEAD") == built
+
+
+@pytest.mark.parametrize("case, message", [
+    ("mixed", "different commits"),
+    ("dirty", "uncommitted changes; rebuild"),
+    ("tag", "tag snapshot-2026-12-27 is at"),
+    ("missing", "no build report"),
+])
+def test_release_refuses(repos, case, message):
+    built = git(repos["work"], "rev-parse", "HEAD")
+    other = advance_main(repos)
+    git(repos["work"], "fetch", "-q", "origin")
+    if case == "mixed":
+        write_reports(repos, built, other)
+    elif case == "dirty":
+        write_reports(repos, built, dirty=True)
+    elif case == "tag":
+        write_reports(repos, built)
+        git(repos["dev"], "tag", "snapshot-2026-12-27", other)
+        git(repos["dev"], "push", "-q", "origin", "snapshot-2026-12-27")
+    before = git(repos["work"], "rev-parse", "HEAD")
+    r = run(repos, "release-checkout.sh", "2026-12-27")
+    assert r.returncode != 0 and message in r.stderr, r.stderr
+    assert git(repos["work"], "rev-parse", "HEAD") == before
+
+
+def test_release_accepts_a_tag_on_the_build_commit(repos):
+    built = git(repos["work"], "rev-parse", "HEAD")
+    write_reports(repos, built)
+    git(repos["dev"], "tag", "snapshot-2026-12-27", built)
+    git(repos["dev"], "push", "-q", "origin", "snapshot-2026-12-27")
+    r = run(repos, "release-checkout.sh", "--dry-run", "2026-12-27")
+    assert r.returncode == 0 and "would detach" in r.stdout, r.stderr

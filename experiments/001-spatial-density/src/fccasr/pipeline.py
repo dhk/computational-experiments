@@ -27,7 +27,9 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
     manifest = read_manifest(snap_dir)
     if manifest["snapshot_date"] != snapshot_date.isoformat():
         raise ValueError(f"{snap_dir}/manifest.json is for {manifest['snapshot_date']}")
-    with memtrace.run(p["reports"] / f"{snapshot_date.isoformat()}.memory.tsv") as memory:
+    code = build_code()  # the transform commit, for the report, the memory trace and the release manifest (#66)
+    with memtrace.run(p["reports"] / f"{snapshot_date.isoformat()}.memory.tsv",
+                      (code or {}).get("commit")) as memory:
         report = {"snapshot_date": snapshot_date.isoformat(), "manifest": manifest}
         with memtrace.step("asr-bronze"):
             report["bronze"] = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest,
@@ -39,7 +41,7 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
                 report["gold"] = build_gold(p["silver"], p["gold"])
     if memory:
         report["memory"] = memory
-    report["code"] = build_code()  # the transform commit, for the release manifest (#66)
+    report["code"] = code
     p["reports"].mkdir(parents=True, exist_ok=True)
     (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     return report

@@ -1,5 +1,10 @@
 # Launch runbook: one rebuild, reload, publish and Hugging Face restage
 
+> **Since 2026-12-28, weekly releases:** build the week in `/home/dhk/src/ce-build` with
+> `scripts/build-snapshot.sh <date>`, then in `/home/dhk/src/ce-publish` run
+> `scripts/release-checkout.sh <date>` instead of step 1's `lobster-sync.sh`, so every release
+> step runs on the commit that built the data. Step 1 below is how the 2026-12-06 launch did it.
+
 Draft, 2026-12-06. Run this once, on lobster, after every launch-blocker PR has
 merged. Each block is meant to be pasted whole into a terminal. Each block starts
 by setting `D` and changing to the experiment folder, so it works on its own too.

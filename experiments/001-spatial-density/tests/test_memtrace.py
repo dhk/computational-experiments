@@ -16,7 +16,7 @@ def test_steps_record_memory_and_summary(tmp_path, monkeypatch, capsys):
     con = duckdb.connect()
     con.execute(f"set temp_directory = '{tmp_path / 'spill'}'")
     trace = tmp_path / "reports" / "2026-12-13.memory.tsv"
-    with memtrace.run(trace) as summary:
+    with memtrace.run(trace, "abc1234") as summary:
         with memtrace.step("bronze"):
             with memtrace.step("micro:uls_fr", con, tmp_path / "spill"):
                 con.sql("create table t as select range as i from range(100000)")
@@ -28,6 +28,7 @@ def test_steps_record_memory_and_summary(tmp_path, monkeypatch, capsys):
     assert inner["duckdb_mem_mb"] != "" and inner["duckdb_limit"] != ""
     assert float(inner["rss_peak_mb"]) >= max(float(inner["rss_start_mb"]), float(inner["rss_end_mb"])) > 0
     assert set(summary["peak_rss_mb_by_step"]) == {"bronze", "silver"}
+    assert {r["build_commit"] for r in steps} == {"abc1234"} and summary["build_commit"] == "abc1234"
     assert summary["peak_rss_mb"] >= max(summary["peak_rss_mb_by_step"].values())
     assert _rows(trace)[0].keys() == {"seconds", "rss_mb", "step"}
     assert "memory: bronze peak" in capsys.readouterr().err
