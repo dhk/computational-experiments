@@ -258,9 +258,34 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
 
 
 def commit(staged: list[tuple[Path, Path]]) -> None:
-    """Swap in the histories that :func:`merge_file` staged, all at once, after all were written."""
-    for tmp, path in staged:
-        tmp.replace(path)
+    """Swap in the histories that :func:`merge_file` staged, after all were written.
+
+    Each current file is first moved aside as ``.prev``. If any swap fails, the
+    ones already made are undone from ``.prev`` and the staged files removed, so
+    every history is left as it was; only once all swaps succeed are the ``.prev``
+    files deleted. A crash in the middle (not an exception) can still leave some
+    histories swapped; rerunning the build finishes them, because a history that
+    already has the snapshot skips it.
+    """
+    moved: list[tuple[Path, Path | None]] = []  # (path, its .prev, or None if it had no file)
+    try:
+        for tmp, path in staged:
+            prev = path.with_suffix(".parquet.prev") if path.exists() else None
+            if prev is not None:
+                path.replace(prev)
+            moved.append((path, prev))
+            tmp.replace(path)
+    except BaseException:
+        for path, prev in reversed(moved):
+            if prev is not None and prev.exists():
+                prev.replace(path)
+            elif prev is None:
+                path.unlink(missing_ok=True)
+        discard(staged)
+        raise
+    for _, prev in moved:
+        if prev is not None:
+            prev.unlink(missing_ok=True)
     staged.clear()
 
 

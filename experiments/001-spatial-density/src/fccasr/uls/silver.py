@@ -327,8 +327,8 @@ def build_silver(bronze_root: Path, silver_root: Path, snap: date) -> dict:
             spec = next(s for s in SPECS if s.name == name)
             report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot, history_path(silver_root, spec),
                                                              snap, staged=staged)
+        scd2.commit(staged)  # undoes its own swaps and removes the staged files if one fails
     except BaseException:
         scd2.discard(staged)
         raise
-    scd2.commit(staged)
     return report

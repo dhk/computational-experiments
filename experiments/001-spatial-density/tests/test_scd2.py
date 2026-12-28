@@ -209,3 +209,34 @@ def test_merge_file_runs_under_a_memory_limit(tmp_path):
     con.execute("set memory_limit = '192MB'")
     con.sql(f"create or replace table s as {week.format(w=3, mod=1000)}")  # almost every key changes
     assert scd2.merge_file(con, FSPEC, "s", path, D3) > 790000
+
+
+def test_commit_undoes_earlier_swaps_when_a_later_one_fails(tmp_path, monkeypatch):
+    import duckdb
+    import pyarrow.parquet as pq
+    con = duckdb.connect()
+    a, b = tmp_path / "a.parquet", tmp_path / "b.parquet"
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[0][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D1)
+    before = {p: pq.read_table(p) for p in (a, b)}
+    staged = []
+    for path in (a, b):
+        con.register("s", _fsnap(WEEKS[1][1]))
+        scd2.merge_file(con, FSPEC, "s", path, D2, staged=staged)
+
+    real_replace, calls = type(a).replace, []
+
+    def flaky(self, target):
+        calls.append(self.name)
+        if self.name == "b.parquet.tmp":
+            raise OSError("disk full")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(type(a), "replace", flaky)
+    with pytest.raises(OSError, match="disk full"):
+        scd2.commit(staged)
+    monkeypatch.undo()
+    assert "a.parquet.tmp" in calls  # a was swapped before b failed
+    assert all(pq.read_table(p).equals(before[p]) for p in (a, b))
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["a.parquet", "b.parquet"]
