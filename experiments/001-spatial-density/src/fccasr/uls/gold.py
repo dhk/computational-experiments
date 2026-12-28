@@ -31,8 +31,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import duck
-from .silver import ANTENNA, LICENCE, LOCATION, PATH, coordinate_status_sql, history_path
+from .. import duck, memtrace
+from .silver import (
+    ANTENNA,
+    LICENCE,
+    LOCATION,
+    PATH,
+    coordinate_status_sql,
+    history_path,
+)
 
 GOLD_TABLES = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
                "uls_fact_microwave_path")
@@ -355,7 +362,8 @@ def build_gold(silver_root: Path, gold_root: Path, asr_gold_root: Path | None = 
     con.sql("drop table _pa")
     report = {}
     for t in GOLD_TABLES:
-        report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
+        with memtrace.step(f"write:{t}", con, gold_root.parent / ".duckdb_tmp"):
+            report[t] = duck.copy_to(con, f"select * from {t}", gold_root / f"{t}.parquet")
     report["link"] = link_report(con)
     return report
 
