@@ -194,3 +194,22 @@ def test_drill_down_search_on_every_format(typed, want):
                 ndc_layout, ndc_product11, proprietary_name, nonproprietary_name, ndc12)""")
     got = [r[0] for r in con.sql(sql.replace("${inputs.ndc}", typed.replace("'", "''"))).fetchall()]
     assert got == want
+
+
+def test_price_weeks_reach_the_newest_rate_and_carry_old_ones():
+    import re
+    from pathlib import Path
+    page = Path(__file__).parents[1] / "dashboards" / "evidence" / "pages" / "price-by-class.md"
+    sql = re.search(r"```sql weekly\n(.*?)```", page.read_text(), re.S).group(1)
+    con = duckdb.connect()
+    con.sql("create schema ndc")
+    con.sql("""create table ndc.price_point as select * from (values
+        ('A', '1', 'Generic', 'EA', date '2026-10-01', 1.0),   -- a Thursday: shows from the next Monday
+        ('B', '2', 'Generic', 'EA', date '2022-06-01', 2.0),   -- only a seed rate, carried forward
+        ('C', '3', 'Brand', 'EA', date '2026-12-10', 3.0)      -- the newest rate in the release
+        ) t(class_name, ndc11, brand_generic, pricing_unit, effective_date, nadac_per_unit)""")
+    weeks = {cls: con.sql(sql.replace("${inputs.cls.value}", cls)).fetchall() for cls in "ABC"}
+    assert all(weeks[c] for c in "ABC")
+    assert str(weeks["A"][0][0]) == "2026-10-05"
+    assert str(weeks["B"][0][0]) == "2023-01-02" and str(weeks["B"][-1][0]) == "2026-12-14"
+    assert str(weeks["C"][-1][0]) == "2026-12-14"

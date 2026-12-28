@@ -22,7 +22,9 @@ with p as (
   select unnest(generate_series(
     -- From the first Monday of 2023 (PRICE_FROM in ndcx.dashboards); earlier rows are seeds.
     greatest(date '2023-01-02', (select date_trunc('week', min(effective_date)) from p)::date),
-    (select max(effective_date) from p)::date,
+    -- Through the week after the newest rate in the release, so a rate that took effect after
+    -- Monday still shows, and a class whose rates are all older is carried forward.
+    ((select max(effective_date) from ndc.price_point) + interval 6 day)::date,
     interval 7 day))::date as week
 ), k as (
   select distinct ndc11 from p
