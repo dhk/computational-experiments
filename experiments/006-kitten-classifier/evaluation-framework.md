@@ -91,9 +91,20 @@ Rungs, in order, stopping when a rung clears the bar from step 1 — where
 ### 6. Score cost, quality and errors on the same page
 Per rung, report together:
 - **Quality with uncertainty**: per-class precision/recall **with counts
-  and intervals** (Wilson or Clopper–Pearson). "P 1.000" from a small
-  set is a claim about n, not about perfection: zero errors in n
-  positives still leaves an upper error bound of about 3/n. Report at
+  and intervals**. "P 1.000" from a small set is a claim about n, not
+  about perfection: zero errors in n positives still leaves an upper
+  error bound of about 3/n. The interval must match the sampling design:
+  Wilson or Clopper–Pearson only for a simple random sample. Under
+  step 4's adjudication scheme — boundary items sampled exhaustively,
+  agreements sparsely — ordinary binomial intervals applied to raw
+  counts describe the boundary-enriched subset, and applied to
+  population-weighted counts they treat unaudited items as independent
+  observations and overstate confidence. Use design-based intervals
+  instead (stratified variance estimators or a bootstrap that resamples
+  within strata and re-applies the sampling weights). This is load-
+  bearing, not pedantry: the stopping rule is the lower confidence
+  bound, so an interval that is too narrow can certify a model for
+  unattended use on evidence it does not have. Report at
   argmax *and* across thresholds — the sweep exposes a tuned-on-noise
   operating point. Imbalanced data: precision–recall curves, not ROC.
 - **Cost**: model size on disk, latency per item, peak memory, hardware
