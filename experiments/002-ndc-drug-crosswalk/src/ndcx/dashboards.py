@@ -98,13 +98,17 @@ with epc as (
   where n.effective_date >= date '{PRICE_FROM}' and n.nadac_per_unit is not null
   qualify row_number() over (partition by n.ndc11, n.effective_date order by n.as_of_date desc nulls last) = 1
 ), s as (
-  select *, lag(nadac_per_unit) over (partition by ndc11 order by effective_date) as previous_per_unit
+  select *, lag(nadac_per_unit) over w as previous_per_unit, lag(pricing_unit) over w as previous_unit
   from p
+  window w as (partition by ndc11 order by effective_date)
 )
+-- A change of pricing unit (EA to ML, say) is not a price change: no percentage, no step.
 select e.class_name, s.ndc11, s.ndc_description, s.brand_generic, s.pricing_unit, s.effective_date,
-       s.nadac_per_unit, s.previous_per_unit,
-       case when s.previous_per_unit > 0 then s.nadac_per_unit / s.previous_per_unit - 1 end as pct_change,
-       coalesce(abs(s.nadac_per_unit / nullif(s.previous_per_unit, 0) - 1) >= {STEP}, false) as is_step
+       s.nadac_per_unit, s.previous_per_unit, s.previous_unit,
+       case when s.previous_per_unit > 0 and s.previous_unit = s.pricing_unit
+            then s.nadac_per_unit / s.previous_per_unit - 1 end as pct_change,
+       coalesce(s.previous_unit = s.pricing_unit
+                and abs(s.nadac_per_unit / nullif(s.previous_per_unit, 0) - 1) >= {STEP}, false) as is_step
 from s
 join epc e on e.ndc_product11 = left(s.ndc11, 9)
 order by e.class_name, s.ndc11, s.effective_date""",
@@ -119,7 +123,7 @@ asp as (
 ), nadac as (
   select n.ndc11, n.nadac_per_unit, n.pricing_unit, n.effective_date
   from fact_nadac_price n, q
-  where n.effective_date <= q.d + interval 3 month
+  where n.effective_date < q.d + interval 3 month  -- the quarter's own rates, not the next quarter's first day
   qualify row_number() over (partition by n.ndc11 order by n.effective_date desc, n.as_of_date desc nulls last) = 1
 ), rebate as (
   select ndc11, units_per_pkg_size,

@@ -8,7 +8,7 @@ WITH q AS (
 ), nadac AS (
   SELECT n.ndc11, n.nadac_per_unit, n.pricing_unit
   FROM `computational-experiments.ndc.fact_nadac_price` n CROSS JOIN q
-  WHERE n.effective_date <= DATE_ADD(q.d, INTERVAL 3 MONTH)
+  WHERE n.effective_date < DATE_ADD(q.d, INTERVAL 3 MONTH)
   QUALIFY ROW_NUMBER() OVER (PARTITION BY n.ndc11 ORDER BY n.effective_date DESC, n.as_of_date DESC) = 1
 ), rebate AS (
   SELECT ndc11, units_per_pkg_size, unit_type,

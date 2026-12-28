@@ -108,6 +108,27 @@ def test_price_steps_are_marked(gold, tmp_path):
     assert rows[-1][1] == Decimal("0.30000")
 
 
+def test_a_pricing_unit_change_is_not_a_step(gold, tmp_path):
+    _append(gold, "fact_nadac_price",
+            "select '00999010130', date '2026-12-03', 0.01, 'ML', 'N', 'N', null, 'G', date '2026-12-03', 'X'")
+    out = tmp_path / "out"
+    dashboards.prep(str(gold), out, ("price_point",))
+    last = _rows(out, "price_point", "select pct_change, is_step from t where ndc11 = '00999010130' "
+                                     "order by effective_date desc limit 1")
+    assert last == [(None, False)]
+
+
+def test_part_b_ignores_next_quarters_first_rate(gold, tmp_path):
+    # The ASP quarter in the sample starts 2026-10-01, so 2027-01-01 belongs to the next quarter.
+    _append(gold, "fact_nadac_price",
+            "select '54321001201', date '2026-10-08', 2.0, 'ML', 'N', 'N', null, 'B', date '2026-10-08', 'A'")
+    _append(gold, "fact_nadac_price",
+            "select '54321001201', date '2027-01-01', 9.0, 'ML', 'N', 'N', null, 'B', date '2027-01-01', 'A'")
+    out = tmp_path / "out"
+    dashboards.prep(str(gold), out, ("partb_vs_nadac",))
+    assert _rows(out, "partb_vs_nadac", "select nadac_per_unit from t where ndc11 = '54321001201'") == [(Decimal("2.00000"),)]
+
+
 def test_orphans_list_cms_ndcs_fda_does_not_know(gold, tmp_path):
     _append(gold, "fact_nadac_price",
             "select '99999999999', date '2026-10-08', 1.0, 'EA', 'N', 'N', null, 'G', date '2026-10-08', 'GHOST'")
