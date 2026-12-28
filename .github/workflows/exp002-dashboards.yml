@@ -47,6 +47,10 @@ jobs:
         working-directory: experiments/002-ndc-drug-crosswalk/dashboards/evidence
         run: |
           du -sh build
+          # Served from drugs.dhk.io/dashboards/: the build must carry its .htaccess and the base path.
+          test -f build/.htaccess
+          grep -q '"/dashboards/' build/index.html
+          ls -a build
           find build -name '*.parquet' -printf '%s %p\n' | sort -n | tail -15
           {
             echo "### Dashboard build"

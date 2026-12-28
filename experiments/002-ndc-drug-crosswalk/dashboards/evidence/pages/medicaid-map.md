@@ -43,9 +43,9 @@ from ${states}
 <BigValue data={counts} value=partly title="Partly suppressed"/>
 <BigValue data={counts} value=suppressed title="Fully suppressed"/>
 
-<AreaMap data={states} areaCol=state geoJsonUrl='/us-states.json' geoId=abbrev value=status legendType=categorical title="Reporting status" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'status'}, {id: 'spend_shown', title: 'Spend'}]}/>
+<AreaMap data={states} areaCol=state geoJsonUrl='/dashboards/us-states.json' geoId=abbrev value=status legendType=categorical title="Reporting status" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'status'}, {id: 'spend_shown', title: 'Spend'}]}/>
 
-<AreaMap data={reported} areaCol=state geoJsonUrl='/us-states.json' geoId=abbrev value=spend valueFmt=usd0 title="Spend where reported (suppressed states left blank)" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'spend_shown', title: 'Spend'}, {id: 'status'}]}/>
+<AreaMap data={reported} areaCol=state geoJsonUrl='/dashboards/us-states.json' geoId=abbrev value=spend valueFmt=usd0 title="Spend where reported (suppressed states left blank)" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'spend_shown', title: 'Spend'}, {id: 'status'}]}/>
 
 <DataTable data={states} rows=all search=true>
   <Column id=state title="State"/>
