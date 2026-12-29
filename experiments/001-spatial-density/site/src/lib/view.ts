@@ -6,6 +6,8 @@ const int = new Intl.NumberFormat("en-US");
 
 export const SITE_TITLE = "FCC towers and microwave links";
 export const SITE_URL = "https://fcc-wireless.dhk.io";
+/** Stable @id for the one Dataset entity; structure pages reference it, never restate it. */
+export const DATASET_ID = `${SITE_URL}/#dataset`;
 export const NOT_ENDORSED = "An independent project, not affiliated with or endorsed by the FCC.";
 export const NOMINAL = "Licences are listed as filed. Nothing here models coverage, power or interference.";
 
@@ -101,7 +103,7 @@ export function structureJsonLd(s: Structure, url: string) {
     address: { "@type": "PostalAddress", addressLocality: s.location.city, addressRegion: s.location.state_code, postalCode: s.location.zip_code, addressCountry: "US" },
     identifier: { "@type": "PropertyValue", propertyID: "FCC ASR registration number", value: s.registration_number },
     sameAs: s.asr_record_url ?? undefined,
-    isPartOf: { "@type": "Dataset", name: SITE_TITLE, url: SITE_URL },
+    isPartOf: { "@id": DATASET_ID },
   };
 }
 
@@ -109,6 +111,7 @@ export function datasetJsonLd(m: Meta) {
   return {
     "@context": "https://schema.org",
     "@type": "Dataset",
+    "@id": DATASET_ID,
     name: SITE_TITLE,
     description: "Every structure on the FCC Antenna Structure Registration with licensed antennas and microwave paths from the FCC Universal Licensing System, as pages, Markdown and JSON. " + NOT_ENDORSED,
     url: SITE_URL,
