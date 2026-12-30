@@ -90,7 +90,7 @@ main() {
         "$f hf-stage --out \"$stage\" --repo $HF_REPO --manifest \"$manifest\""
         "$f release-stage $date \"$stage\""
         "$run --note \"dataset hf upload $date\" -- uvx --from huggingface_hub hf upload $HF_REPO \"$stage\" . --repo-type dataset --delete \"data/**\" --commit-message \"Gold, ASR and ULS snapshot $date: weekly release\""
-        "uvx --from huggingface_hub hf repos tag create $HF_REPO snapshot-$date --repo-type dataset --revision main -m \"FCC ASR and ULS snapshot $date, weekly release\""
+        "ensure_tag $date"
         "$f parity $date --no-bigquery --hf-repo $HF_REPO --hf-revision snapshot-$date"
         "mark_released $date \"$marker\" \"$publish\""
     )
@@ -147,6 +147,22 @@ if missing:
     sys.exit(3)
 print("dataset-release: all %d tables exist" % len(want))
 ' "${BQ_PROJECT:-computational-experiments}"
+}
+
+# Tag the upload snapshot-<date>, once. A retry after a failed parity finds the tag already there: it never
+# moves it, and the parity step that follows checks the tagged files against the release instead.
+ensure_tag() {
+    local tag="snapshot-$1"
+    if uvx --from huggingface_hub python -c '
+import sys
+from huggingface_hub import list_repo_refs
+tags = {t.name for t in list_repo_refs(sys.argv[1], repo_type="dataset").tags}
+sys.exit(0 if sys.argv[2] in tags else 1)' "$HF_REPO" "$tag"; then
+        echo "dataset-release: $HF_REPO already has tag $tag; leaving it where it is and checking it"
+        return 0
+    fi
+    uvx --from huggingface_hub hf repos tag create "$HF_REPO" "$tag" --repo-type dataset --revision main \
+        -m "FCC ASR and ULS snapshot $1, weekly release"
 }
 
 mark_released() {

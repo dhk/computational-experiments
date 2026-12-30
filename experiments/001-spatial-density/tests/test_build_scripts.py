@@ -235,7 +235,7 @@ def test_dataset_release_dry_run_lists_every_step_in_order(repos):
              "describe --layers bronze,silver,gold --execute", "publish-uls.sh --include-public --execute",
              "release-mark 2026-12-27 --execute", "parity 2026-12-27 --expect-public --execute --no-hf",
              "hf-stage --out", "release-stage 2026-12-27", "hf upload davehk/fcc-wireless-towers-and-links",
-             "hf repos tag create davehk/fcc-wireless-towers-and-links snapshot-2026-12-27",
+             "ensure_tag 2026-12-27",
              "parity 2026-12-27 --no-bigquery --hf-repo davehk/fcc-wireless-towers-and-links --hf-revision snapshot-2026-12-27", "mark_released 2026-12-27"]
     at = [r.stdout.index(s) for s in steps]
     assert at == sorted(at), dict(zip(steps, at))
