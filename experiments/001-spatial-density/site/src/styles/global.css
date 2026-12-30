@@ -1,0 +1,315 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap');
+
+:root {
+  /* ── Backgrounds ── */
+  --bg:  #f5f6fa;
+  --bg2: #eceef5;
+  --bg3: #e0e3f0;
+
+  /* ── Borders ── */
+  --border:       #c8cde0;
+  --border-light: #d8dbeb;
+
+  /* ── Text ── */
+  --text:       #0d0f1a;
+  --text-muted: #2a2d42;
+  --text-dim:   #5a5d78;
+
+  /* ── Accent (primary) ── */
+  --accent:       #2b50e8;   /* Electric Cobalt — brand, CTA, hover borders */
+  --accent-hover: #1a3bd4;   /* hover state for accent elements */
+
+  /* ── Accents (secondary) ── */
+  --accent-purple: #8b2adc;  /* commentary tags, graph/network work */
+  --accent-orange: #e05c2a;  /* trend/time-series, project tags */
+  --accent-teal:   #0ea5b0;  /* data viz, study tags */
+
+  /* ── Data visualization palette ── */
+  --viz-us: #2b50e8;   /* United States  — cobalt (= --accent) */
+  --viz-se: #e8a030;   /* Sweden         — amber  */
+  --viz-gb: #d94040;   /* United Kingdom — red    */
+  --viz-fr: #0ea58a;   /* France         — teal   */
+  --viz-jp: #9b42d8;   /* Japan          — purple */
+  --viz-in: #c47830;   /* India          — sienna */
+
+  /* ── Heatmap scales (data cells only, never UI accents) ── */
+  --heat-blue-1: #d5e1fe;   /* sequential blue, lowest */
+  --heat-blue-2: #a0bcff;
+  --heat-blue-3: #608aff;
+  --heat-blue-4: #2b50e8;   /* = --accent */
+  --heat-blue-5: #19339d;   /* sequential blue, highest */
+  --heat-red-1:  #ffd6d2;   /* sequential red, lowest */
+  --heat-red-2:  #f8a59d;
+  --heat-red-3:  #e3645e;
+  --heat-red-4:  #c21725;
+  --heat-red-5:  #800613;   /* sequential red, highest */
+  --heat-div-neg-3: #a03501;   /* diverging: strongest negative (orange) */
+  --heat-div-neg-2: #dc6e47;
+  --heat-div-neg-1: #f4b29c;
+  --heat-div-zero:  #e3e4e9;   /* diverging: no change (neutral grey) */
+  --heat-div-pos-1: #aac3fe;
+  --heat-div-pos-2: #608aff;
+  --heat-div-pos-3: #2445dd;   /* diverging: strongest positive (cobalt) */
+
+  /* ── Backward-compat aliases (do not use in new code) ── */
+  --accent-blue: var(--accent-teal);
+  --text-head:   var(--text);
+
+  /* ── Typography ── */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+
+  /* ── Spacing scale ── */
+  --sp1:  4px;
+  --sp2:  8px;
+  --sp3:  12px;
+  --sp4:  16px;
+  --sp5:  24px;
+  --sp6:  32px;
+  --sp7:  48px;
+  --sp8:  64px;
+  --sp9:  80px;
+  --sp10: 96px;
+  --sp11: 128px;
+
+  /* ── Backward-compat spacing aliases ── */
+  --space-1: var(--sp1);
+  --space-2: var(--sp2);
+  --space-3: var(--sp3);
+  --space-4: var(--sp4);
+  --space-5: var(--sp5);
+  --space-6: var(--sp6);
+  --space-7: var(--sp7);
+  --space-8: var(--sp8);
+  --space-9: var(--sp9);
+  --space-10: var(--sp10);
+
+  /* ── Layout ── */
+  --max-width:    1200px;
+  --header-height: 56px;
+  --radius:       4px;
+  --border-radius: var(--radius);   /* backward-compat alias */
+}
+
+/* ── Resets ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+
+/* ── Base type ── */
+h1, h2, h3 {
+  font-family: var(--font-sans);
+  color: var(--text);
+  line-height: 1.1;
+}
+h1 { font-size: clamp(42px, 5vw, 64px); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 20px; font-weight: 600; }
+p  { color: var(--text-muted); font-weight: 400; line-height: 1.75; }
+
+/* ── Card hover pattern (DRY — used across all content types) ── */
+.card {
+  background: var(--bg);
+  transition: background 0.15s;
+}
+.card:hover {
+  background: var(--bg3);
+}
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--bg3);
+}
+
+/* ── Content type tags ── */
+.tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: var(--radius);
+  display: inline-block;
+  white-space: nowrap;
+}
+.tag-essay      { background: rgba(43,80,232,0.10);   color: var(--accent); }
+.tag-commentary { background: rgba(139,42,220,0.10);  color: var(--accent-purple); }
+.tag-tool       { background: rgba(139,42,220,0.10);  color: var(--accent-purple); }
+.tag-study      { background: rgba(14,165,176,0.12);  color: var(--accent-teal); }
+.tag-project    { background: rgba(224,92,42,0.10);   color: var(--accent-orange); }
+.tag-recipe     { background: rgba(43,80,232,0.10);   color: var(--accent); }
+
+/* ── External / meta links ── */
+.meta-link { color: var(--accent); transition: color 0.15s; }
+.meta-link:hover { color: var(--accent-hover); }
+
+/* ── Navigation links ── */
+.nav-link         { color: var(--text-dim); }
+.nav-link:hover   { color: var(--text); }
+.nav-link.active  {
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 2px;
+}
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ── Section dividers ── */
+.section-divider {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: var(--sp7) 0 var(--sp6);
+  border-top: 1px solid var(--border);
+}
+.section-divider span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ── Skip link ──
+   First focusable element on every page. Off-screen until focused, then
+   pinned above the sticky header so it clears it. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: var(--accent);
+  color: var(--bg);
+  padding: var(--sp3) var(--sp5);
+  border-radius: var(--radius);
+}
+.skip-link:focus {
+  left: var(--sp4);
+  top: var(--sp4);
+}
+.skip-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ── Layout wrapper ── */
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--sp5);
+}
+
+/* ── Metadata / dates ── */
+.meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 0.04em;
+}
+
+/* ── Prose content (post body) ── */
+.prose {
+  max-width: 680px;
+  padding-inline: clamp(16px, 4vw, 0px);
+}
+.prose p {
+  margin-bottom: var(--sp5);
+}
+.prose h2 {
+  margin-top: var(--sp7);
+  margin-bottom: var(--sp4);
+}
+.prose h3 {
+  margin-top: var(--sp6);
+  margin-bottom: var(--sp3);
+}
+.prose ul, .prose ol {
+  color: var(--text-muted);
+  font-weight: 400;
+  padding-left: var(--sp5);
+  margin-bottom: var(--sp5);
+}
+.prose li { margin-bottom: var(--sp2); line-height: 1.75; }
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--bg3);
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+.prose pre {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--sp5);
+  overflow-x: auto;
+  margin-bottom: var(--sp5);
+}
+.prose pre.astro-code {
+  /* Shiki sets an inline background; keep code blocks on the system surface. */
+  background-color: var(--bg2) !important;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  color: var(--text);
+}
+.prose a {
+  color: var(--accent);
+  transition: color 0.15s;
+}
+.prose a:hover { color: var(--accent-hover); }
+.prose blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: var(--sp5);
+  margin: var(--sp6) 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ── Heatmap cells ── each step is paired with the text colour that passes on it */
+.heat { border-radius: var(--radius); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; padding: var(--sp3); min-height: 44px; color: var(--text); }
+.heat-blue-1 { background: var(--heat-blue-1); }
+.heat-blue-2 { background: var(--heat-blue-2); }
+.heat-blue-3 { background: var(--heat-blue-3); }
+.heat-blue-4 { background: var(--heat-blue-4); color: #fff; }
+.heat-blue-5 { background: var(--heat-blue-5); color: #fff; }
+.heat-red-1 { background: var(--heat-red-1); }
+.heat-red-2 { background: var(--heat-red-2); }
+.heat-red-3 { background: var(--heat-red-3); }
+.heat-red-4 { background: var(--heat-red-4); color: #fff; }
+.heat-red-5 { background: var(--heat-red-5); color: #fff; }
+.heat-div-neg-3 { background: var(--heat-div-neg-3); color: #fff; }
+.heat-div-neg-2 { background: var(--heat-div-neg-2); }
+.heat-div-neg-1 { background: var(--heat-div-neg-1); }
+.heat-div-zero { background: var(--heat-div-zero); }
+.heat-div-pos-1 { background: var(--heat-div-pos-1); }
+.heat-div-pos-2 { background: var(--heat-div-pos-2); }
+.heat-div-pos-3 { background: var(--heat-div-pos-3); color: #fff; }
+/* Hidden by the publisher: hatched, outlined and labelled in words. Never coloured as zero. */
+.heat-suppressed { border: 1px solid var(--text-dim); text-align: center; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4' stroke='%23c8cde0' stroke-width='2'/%3E%3C/svg%3E"); }
+.heat-suppressed span { background: var(--bg); padding: 0 var(--sp2); border-radius: var(--radius); }
+.heat-empty { border: 1px solid var(--border); text-align: center; color: var(--text-dim); }

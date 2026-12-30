@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+.env
+.DS_Store
+# The repo root ignores lib/ (Python build output); the site keeps its code there.
+!src/lib/

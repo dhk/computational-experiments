@@ -207,12 +207,14 @@ def beams_from_parquet(uls_gold_root: Path, snapshot_date: date | None = None) -
             con.sql(_beam_sql(PATH_SQL, path, ant, snapshot_date).replace("float64", "double")).to_arrow_table())
 
 
-def uls_snapshot_from_parquet(uls_gold_root: Path) -> date | None:
-    """The latest ULS snapshot in gold, the one ``beams_from_parquet`` draws by default."""
+def uls_snapshot_from_parquet(uls_gold_root: Path, on_or_before: date | None = None) -> date | None:
+    """The latest ULS snapshot in gold, or the latest on or before ``on_or_before`` (the ASR snapshot
+    drawn), so the map's licences come from the same week as its towers."""
     p = Path(uls_gold_root) / "uls_fact_antenna_snapshot.parquet"
     if not p.exists():
         return None
-    return duckdb.connect().sql(f"select max(snapshot_date) from read_parquet('{p}')").fetchone()[0]
+    where = f" where snapshot_date <= date '{on_or_before.isoformat()}'" if on_or_before else ""
+    return duckdb.connect().sql(f"select max(snapshot_date) from read_parquet('{p}'){where}").fetchone()[0]
 
 
 def beams_from_bigquery(project: str, dataset: str = GOLD_DATASET, snapshot_date: date | None = None,

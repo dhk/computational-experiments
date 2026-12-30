@@ -2,7 +2,9 @@
 
 Facts
     fact_registration_snapshot  one row per registration per snapshot date
-    fact_registration_change    one row per change between consecutive snapshots
+    fact_registration_change    one row per change between consecutive snapshots (the weekly
+                                delta): insert, delete, relocate, status_change, owner_change,
+                                height_change
 
 Dimensions (denormalised: code descriptions are folded in, no snowflake)
     dim_structure   current structure attributes (SCD1)
@@ -21,6 +23,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import memtrace
 from .schema import COORDINATE_TYPES, ENTITY_TYPES, STATUS_CODES
 from .silver import OWNER, STATUS, _write, history_path
 
@@ -43,6 +46,7 @@ def _codes(con, name: str, mapping: dict) -> None:
 def build_gold(silver_root: Path, gold_root: Path) -> dict:
     silver_root, gold_root = Path(silver_root), Path(gold_root)
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.sql(f"create view registration as select * from read_parquet('{silver_root}/registration/*/data.parquet')")
     con.register("owner_h", pq.read_table(history_path(silver_root, OWNER)))
     con.register("status_h", pq.read_table(history_path(silver_root, STATUS)))
@@ -110,12 +114,14 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
         ),
         prev as (
             select s.snapshot_date, s.previous_snapshot_date, p.registration_number,
-                   p.latitude, p.longitude, p.status_code, p.owner_sk
+                   p.latitude, p.longitude, p.status_code, p.owner_sk,
+                   p.overall_height_above_ground, p.overall_height_amsl
             from snaps s join fact_registration_snapshot p on p.snapshot_date = s.previous_snapshot_date
         ),
         cur as (
             select s.snapshot_date, s.previous_snapshot_date, f.registration_number,
-                   f.latitude, f.longitude, f.status_code, f.owner_sk
+                   f.latitude, f.longitude, f.status_code, f.owner_sk,
+                   f.overall_height_above_ground, f.overall_height_amsl
             from snaps s join fact_registration_snapshot f on f.snapshot_date = s.snapshot_date
             where s.previous_snapshot_date is not null
         ),
@@ -127,6 +133,9 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
                    c.latitude as lat_after, c.longitude as lon_after,
                    p.status_code as status_before, c.status_code as status_after,
                    p.owner_sk as owner_sk_before, c.owner_sk as owner_sk_after,
+                   p.overall_height_above_ground as height_agl_before,
+                   c.overall_height_above_ground as height_agl_after,
+                   p.overall_height_amsl as height_amsl_before, c.overall_height_amsl as height_amsl_after,
                    p.registration_number is null as is_insert,
                    c.registration_number is null as is_delete
             from cur c full outer join prev p
@@ -143,14 +152,18 @@ def build_gold(silver_root: Path, gold_root: Path) -> dict:
                 case when not is_insert and not is_delete
                      and status_before is distinct from status_after then 'status_change' end,
                 case when not is_insert and not is_delete
-                     and owner_sk_before is distinct from owner_sk_after then 'owner_change' end
+                     and owner_sk_before is distinct from owner_sk_after then 'owner_change' end,
+                case when not is_insert and not is_delete
+                     and (height_agl_before is distinct from height_agl_after
+                          or height_amsl_before is distinct from height_amsl_after) then 'height_change' end
             ]) as change_type
             from joined
         )
         select change_date, cast(strftime(change_date, '%Y%m%d') as integer) as change_date_key,
                previous_snapshot_date, registration_number, change_type,
                lat_before, lon_before, lat_after, lon_after,
-               status_before, status_after, owner_sk_before, owner_sk_after
+               status_before, status_after, owner_sk_before, owner_sk_after,
+               height_agl_before, height_agl_after, height_amsl_before, height_amsl_after
         from typed where change_type is not null
         order by change_date, registration_number, change_type
     """)

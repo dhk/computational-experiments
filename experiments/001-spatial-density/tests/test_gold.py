@@ -17,8 +17,11 @@ def test_fact_snapshot_resolves_dimensions_as_of_each_date(q):
 def test_changes_between_snapshots(q):
     assert q("""select registration_number, change_type from '$root/gold/fact_registration_change.parquet'
                 order by 1, 2""") == [
-        ("1000001", "relocate"), ("1000002", "owner_change"), ("1000002", "status_change"),
-        ("1000003", "delete"), ("1000004", "insert")]
+        ("1000001", "relocate"), ("1000002", "height_change"), ("1000002", "owner_change"),
+        ("1000002", "status_change"), ("1000003", "delete"), ("1000004", "insert")]
+    assert q("""select height_agl_before, height_agl_after, height_amsl_before, height_amsl_after
+                from '$root/gold/fact_registration_change.parquet' where change_type = 'height_change'""") == [
+        (61.0, 76.0, 361.0, 376.0)]
 
 
 def test_dim_owner_carries_no_contact_details(q):

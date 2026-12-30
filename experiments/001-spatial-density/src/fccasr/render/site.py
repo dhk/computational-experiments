@@ -157,10 +157,19 @@ def overview(towers: dict, index: dict, grids: dict | None = None) -> dict:
     }
 
 
+# The other pages of fcc-wireless.dhk.io, linked from the map's top bar when the map is the site's home
+# page (``render --site-links``). The site's own menu is site/server/app/menu.php: keep the two alike.
+SITE_LINKS = [("Search", "/search/"), ("States", "/states/"), ("For agents", "/for-agents/"),
+              ("Access", "/access/")]
+
+
 def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None = None,
                grids: dict | None = None, grid_cells: dict | None = None,
-               version: dict | None = None) -> list[Path]:
+               version: dict | None = None, site_links: list[tuple[str, str]] | None = None) -> list[Path]:
     """``canonical`` is the page's public address, for search engines; omit it for local use.
+
+    ``site_links`` are (label, address) pairs put in the map's top bar, for when the map is the home
+    page of a site with other pages (fcc-wireless.dhk.io: ``SITE_LINKS``).
 
     ``version`` holds the extra arguments of ``version.build`` (``data_root``, ``uls_snapshot``,
     ``code``); ``version.json`` is written either way, from what the payloads carry.
@@ -180,7 +189,10 @@ def write_site(out_dir: Path, towers: dict, beams: dict, canonical: str | None =
             if canonical:
                 u = html.escape(canonical, quote=True)
                 tag = f'<link rel="canonical" href="{u}">\n<meta property="og:url" content="{u}">'
-            (out_dir / name).write_text(page.replace("<!--canonical-->", tag), encoding="utf-8")
+            links = "".join(f'<a class="toplink" href="{html.escape(h, quote=True)}">{html.escape(t)}</a>'
+                            for t, h in (site_links or []))
+            page = page.replace("<!--canonical-->", tag).replace("<!--site-links-->", links)
+            (out_dir / name).write_text(page, encoding="utf-8")
         else:
             shutil.copyfile(ASSETS / name, out_dir / name)
         written.append(out_dir / name)

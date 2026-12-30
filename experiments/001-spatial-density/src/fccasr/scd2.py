@@ -16,11 +16,15 @@ A history table holds one row per version of a key's tracked attributes:
   back, a new version opens.
 * Merges are append-only: a snapshot older than the last merged one is
   refused, and re-merging the last one is a no-op, so reruns are safe.
+* Several histories can be merged as one unit: :func:`merge_file` stages
+  each new file and :func:`commit` swaps them in only after all were written.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -28,6 +32,8 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+from . import memtrace
 
 META_KEY = b"fccasr.merged_snapshots"
 OBSERVED = "observed"
@@ -54,6 +60,15 @@ def merged_snapshots(history: pa.Table | None) -> list[str]:
     if history is None or not history.schema.metadata or META_KEY not in history.schema.metadata:
         return []
     return json.loads(history.schema.metadata[META_KEY])
+
+
+def merged_snapshots_of(path) -> list[str]:
+    """The snapshot dates merged into the history file at ``path``, oldest first; [] if it is missing."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    meta = pq.read_schema(path).metadata or {}
+    return sorted(json.loads(meta.get(META_KEY, b"[]")))
 
 
 def _with_meta(table: pa.Table, snapshots: list[str]) -> pa.Table:
@@ -90,6 +105,7 @@ def merge(spec: SCD2Spec, history: pa.Table | None, snapshot: pa.Table, as_of: d
         history = empty_history(spec, snapshot)
 
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("s", snapshot.select(list(spec.key + spec.attr_cols())).cast(pa.schema(
         [history.schema.field(c) for c in spec.key + spec.attr_cols()])))
@@ -139,13 +155,30 @@ def _sql_str(v: str) -> str:
     return "'" + v.replace("'", "''") + "'"
 
 
-def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, path, as_of: date) -> int:
+def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, path, as_of: date,
+               staged: list[tuple[Path, Path]] | None = None) -> int:
     """:func:`merge` for histories too big to hold in memory; returns the history's row count.
 
     ``snapshot`` names a view or table on ``con``. The history is read from and
-    written back to the Parquet file at ``path`` by DuckDB, which spills to its
-    temp directory instead of holding every table in memory. Rows, columns,
-    types and the merged-snapshots metadata are the same as :func:`merge` gives.
+    written back to the Parquet file at ``path`` by DuckDB. Rows, columns, types
+    and the merged-snapshots metadata are the same as :func:`merge` gives; the
+    rows are not sorted, because sorting the whole history every week is what
+    made one statement too big. Readers that need an order sort for themselves.
+
+    The merge runs as three statements so that no single one holds much at once
+    (one statement doing all of it needed over 7.4 GiB for the ULS frequency
+    history in December 2026):
+
+    1. the snapshot, cast to the history's types and hashed, into a temp table;
+    2. the week's changes against the current versions: the surrogate keys of the
+       versions that close and the versions that open, both small temp tables;
+    3. the new history: the old file with the closed versions ended, plus the
+       opened ones, with no sort of the whole history.
+
+    With ``staged`` (a list), the new file is left beside ``path`` as ``.tmp`` and
+    ``(tmp, path)`` is appended for :func:`commit`, so several histories can be
+    swapped in together once all have been written; without it, ``path`` is
+    replaced at once.
     """
     path = Path(path)
     if path.exists():
@@ -174,21 +207,111 @@ def merge_file(con: duckdb.DuckDBPyConnection, spec: SCD2Spec, snapshot: str, pa
                 + " where false")
     rel = con.sql("select * from _h")
     h_types = dict(zip(rel.columns, (str(t) for t in rel.types)))
-    con.sql("create or replace temp view _s as select "
-            + ", ".join(f"cast({c} as {h_types[c]}) as {c}" for c in attrs) + f" from {snapshot}")
     key = ", ".join(spec.key)
-    dupes = con.sql(f"select count(*) from (select {key} from _s group by all having count(*) > 1)").fetchone()[0]
-    if dupes:
-        raise ValueError(f"{spec.name}: snapshot {iso} has {dupes} duplicate keys")
-
-    select = ", ".join(f"cast({c} as {t}) as {c}" for c, t in h_types.items())
-    meta = json.dumps(sorted(done + [iso]))
+    on = " and ".join(f"c.{k} is not distinct from n.{k}" for k in spec.key)
     tmp = path.with_suffix(".parquet.tmp")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    con.sql(f"copy (select {select} from ({_merge_sql(spec, iso, '_h', '_s')})) to {_sql_str(str(tmp))} "
-            f"(format parquet, compression zstd, kv_metadata {{{_sql_str(META_KEY.decode())}: {_sql_str(meta)}}})")
-    tmp.replace(path)
-    return con.sql(f"select count(*) from read_parquet({_sql_str(str(path))})").fetchone()[0]
+    try:
+        # 1. The snapshot, once: cast, hashed, and checked for duplicate keys.
+        with memtrace.step("snapshot", con):
+            con.sql(f"create or replace temp table _n as select *, {_hash_expr(spec.tracked)} as attr_hash "
+                    "from (select " + ", ".join(f"cast({c} as {h_types[c]}) as {c}" for c in attrs)
+                    + f" from {snapshot})")
+        dupes = con.sql(f"select count(*) from (select {key} from _n group by all having count(*) > 1)").fetchone()[0]
+        if dupes:
+            raise ValueError(f"{spec.name}: snapshot {iso} has {dupes} duplicate keys")
+
+        # 2. The week's changes. A current version whose key and tracked attributes are
+        # in the snapshot stays open; every other current version closes, and every
+        # snapshot row without such a match opens a version.
+        with memtrace.step("changes", con):
+            con.sql(f"""create or replace temp table _closed as
+                select c.{spec.sk} from _h c
+                where c.is_current and not exists (select 1 from _n n where {on} and c.attr_hash = n.attr_hash)""")
+            sk_expr = (f"md5(concat_ws(chr(31), '{spec.name}', "
+                       f"{', '.join(f'cast({k} as varchar)' for k in spec.key)}, cast(date '{iso}' as varchar)))")
+            con.sql(f"""create or replace temp table _opened as
+                select {sk_expr} as {spec.sk}, n.*, date '{iso}' as valid_from, cast(null as date) as valid_to,
+                       true as is_current, '{OBSERVED}' as history_source
+                from _n n
+                where not exists (select 1 from _h c where c.is_current and {on} and c.attr_hash = n.attr_hash)""")
+        con.sql("drop table _n")
+
+        # 3. The new history: the old rows with the closed ones ended, and the new versions.
+        select = ", ".join(f"cast({c} as {t}) as {c}" for c, t in h_types.items())
+        new_history = f"""
+            select h.* replace (
+                       case when x.{spec.sk} is not null and h.is_current then date '{iso}' else h.valid_to end
+                           as valid_to,
+                       case when x.{spec.sk} is not null and h.is_current then false else h.is_current end
+                           as is_current)
+            from _h h left join _closed x on x.{spec.sk} = h.{spec.sk}
+            union all by name
+            select * from _opened"""
+        meta = json.dumps(sorted(done + [iso]))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with memtrace.step("write", con):
+            con.sql(f"copy (select {select} from ({new_history})) to {_sql_str(str(tmp))} (format parquet, "
+                    f"compression zstd, kv_metadata {{{_sql_str(META_KEY.decode())}: {_sql_str(meta)}}})")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    finally:
+        for t in ("_n", "_closed", "_opened"):
+            con.sql(f"drop table if exists {t}")
+    rows = con.sql(f"select count(*) from read_parquet({_sql_str(str(tmp))})").fetchone()[0]
+    if staged is None:
+        tmp.replace(path)
+    else:
+        staged.append((tmp, path))
+    return rows
+
+
+def commit(staged: list[tuple[Path, Path]]) -> None:
+    """Swap in the histories that :func:`merge_file` staged, after all were written.
+
+    Before each swap the current file gets a second name, ``.prev`` (a hard link,
+    or a copy where links don't work), and the staged file then replaces it in
+    one rename, so a history file is never missing, even if the process is killed.
+    If any swap raises, the ones already made are undone from ``.prev`` and the
+    staged files removed, so every history is left as it was. The ``.prev`` files
+    are deleted once all swaps succeed. A kill in the middle can still leave some
+    histories swapped; rerunning the build finishes the rest, because a history
+    that already has the snapshot skips it.
+    """
+    moved: list[tuple[Path, Path | None]] = []  # (path, its .prev, or None if it had no file)
+    try:
+        for tmp, path in staged:
+            prev = None
+            if path.exists():
+                prev = path.with_suffix(".parquet.prev")
+                prev.unlink(missing_ok=True)  # left by an earlier run that was killed
+                try:
+                    os.link(path, prev)
+                except OSError:
+                    shutil.copy2(path, prev)
+            moved.append((path, prev))
+            tmp.replace(path)
+    except BaseException:
+        for path, prev in reversed(moved):
+            if prev is not None and path.exists() and path.samefile(prev):
+                prev.unlink()  # not swapped yet: path is still the old file (rename of a link to itself does nothing)
+            elif prev is not None:
+                prev.replace(path)
+            else:
+                path.unlink(missing_ok=True)
+        discard(staged)
+        raise
+    for _, prev in moved:
+        if prev is not None:
+            prev.unlink(missing_ok=True)
+    staged.clear()
+
+
+def discard(staged: list[tuple[Path, Path]]) -> None:
+    """Remove staged files after a failure, leaving every history as it was."""
+    for tmp, _ in staged:
+        tmp.unlink(missing_ok=True)
+    staged.clear()
 
 
 def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
@@ -207,6 +330,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
         raise ValueError("seed after at least one observed snapshot has been merged")
     first_snapshot = min(done)
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     con.register("e", events)
     key = ", ".join(spec.key)
@@ -251,6 +375,7 @@ def seed_from_events(spec: SCD2Spec, history: pa.Table, events: pa.Table,
 def as_of(history: pa.Table, on: date) -> pa.Table:
     """Versions in effect on a date."""
     con = duckdb.connect()
+    memtrace.apply_limit(con)
     con.register("h", history)
     return con.sql(
         "select * from h where valid_from <= $on and (valid_to is null or $on < valid_to)",

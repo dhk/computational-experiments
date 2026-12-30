@@ -31,7 +31,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import contact, duck, scd2, withhold
+from .. import contact, duck, memtrace, scd2, withhold
 from ..schema import Field
 from ..silver import typed_expr
 from .layouts import LAYOUTS, RECORDS, table_name
@@ -217,7 +217,8 @@ def build_typed(con: duckdb.DuckDBPyConnection, bronze_root: Path, silver_root: 
                    f"source_family, snapshot_date, _line_number, _extra_fields from ({sql}) t "
                    f"where coalesce(entity_type, '') not like '{CONTACT_ENTITY_PREFIX}%'")
         out = Path(silver_root) / tname / snap.isoformat() / "data.parquet"
-        counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
+        with memtrace.step(f"typed:{tname}", con, Path(silver_root).parent / ".duckdb_tmp"):
+            counts[tname] = duck.copy_to(con, f"{sql} order by source_family, _line_number", out)
         con.sql(f"create or replace view {tname} as select * from read_parquet('{out}')")
 
         usi = "try_cast(nullif(trim(unique_system_identifier), '') as bigint)"
@@ -281,7 +282,6 @@ def _dedup(con, table: str, key: tuple[str, ...], select: str, report: dict, lab
         select {select} from {table}
         where {present}
         qualify row_number() over (partition by {k} order by source_family, _line_number) = 1
-        order by {k}
     """)
     return f"snap_{label}"
 
@@ -320,7 +320,18 @@ def build_silver(bronze_root: Path, silver_root: Path, snap: date) -> dict:
             con.sql(f"create or replace temp view {t} as select "
                     + ", ".join(f"cast(null as varchar) as {n}" for n in names)
                     + ", null as source_family, null as _line_number where false")
-    for name, snapshot in snapshots(con, report).items():
-        spec = next(s for s in SPECS if s.name == name)
-        report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot, history_path(silver_root, spec), snap)
+    # The five histories move to a snapshot together: each new file is staged and all are
+    # swapped in only after every one was written, so a failure leaves all five as they were.
+    staged: list = []
+    try:
+        for name, snapshot in snapshots(con, report).items():
+            spec = next(s for s in SPECS if s.name == name)
+            with memtrace.step(f"history:{name}", con, Path(silver_root).parent / ".duckdb_tmp"):
+                report[f"{name}_history_rows"] = scd2.merge_file(con, spec, snapshot,
+                                                                 history_path(silver_root, spec), snap, staged=staged)
+        with memtrace.step("history:commit"):
+            scd2.commit(staged)  # undoes its own swaps and removes the staged files if one fails
+    except BaseException:
+        scd2.discard(staged)
+        raise
     return report

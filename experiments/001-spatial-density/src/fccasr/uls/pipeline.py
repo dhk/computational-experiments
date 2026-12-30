@@ -13,6 +13,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+from .. import memtrace
 from ..acquire import read_manifest
 from ..release import build_code
 from .bronze import ULSSuppressions, build_bronze
@@ -32,15 +33,21 @@ def build_snapshot(data_root: Path, snapshot_date: date, suppressions: Path | No
     manifest = read_manifest(snap_dir)
     if manifest["snapshot_date"] != snapshot_date.isoformat():
         raise ValueError(f"{snap_dir}/manifest.json is for {manifest['snapshot_date']}")
-    report = {
-        "snapshot_date": snapshot_date.isoformat(),
-        "manifest": manifest,
-        "bronze": build_bronze(snap_dir, p["bronze"], snapshot_date, manifest, ULSSuppressions.load(suppressions)),
-        "silver": build_silver(p["bronze"], p["silver"], snapshot_date),
-    }
-    if gold:
-        report["gold"] = build_gold(p["silver"], p["gold"], Path(data_root) / "gold")
-    report["code"] = build_code()  # the transform commit, for the release manifest (#66)
+    code = build_code()  # the transform commit, for the report, the memory trace and the release manifest (#66)
+    with memtrace.run(p["reports"] / f"{snapshot_date.isoformat()}.memory.tsv",
+                      (code or {}).get("commit")) as memory:
+        report = {"snapshot_date": snapshot_date.isoformat(), "manifest": manifest}
+        with memtrace.step("uls-bronze"):
+            report["bronze"] = build_bronze(snap_dir, p["bronze"], snapshot_date, manifest,
+                                            ULSSuppressions.load(suppressions))
+        with memtrace.step("uls-silver"):
+            report["silver"] = build_silver(p["bronze"], p["silver"], snapshot_date)
+        if gold:
+            with memtrace.step("uls-gold"):
+                report["gold"] = build_gold(p["silver"], p["gold"], Path(data_root) / "gold")
+    if memory:
+        report["memory"] = memory
+    report["code"] = code
     p["reports"].mkdir(parents=True, exist_ok=True)
     (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     return report

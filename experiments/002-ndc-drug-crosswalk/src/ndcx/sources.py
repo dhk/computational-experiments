@@ -122,13 +122,15 @@ RXNORM_ZIP = "RxNorm_full_prescribe_*.zip"
 # The fixed name holds the current release; an archived one is Core_MEDRT_YYYY.MM.DD_XML.zip.
 MEDRT_ZIP = "core_medrt*_xml.zip"
 # NLM publishes MeSH per production year. Next year's files can be listed from November, but on
-# 2026-12-15 the 2027 addresses redirected to an error page, so this stays on the current
-# production year until NLM releases the next one (2026's came out the week of January 5).
-# Any year's file is read; acquire fetches this one.
+# 2026-12-15 the 2027 addresses redirected to an error page, and on 2026-12-29 the 2026 ones did too.
+# Any year's file is read. ``acquire`` fetches this year; the weekly refresh tries next year first,
+# then this one, and keeps the last good files when neither downloads (``weekly.mesh_targets``).
 MESH_YEAR = 2026
 MESH_DESC_ZIP = "desc[0-9][0-9][0-9][0-9].zip"
 MESH_SUPP_ZIP = "supp[0-9][0-9][0-9][0-9].zip"
-_MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
+MESH_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/"
+# File family -> (file name prefix, raw pattern) for the yearly MeSH zips.
+MESH_FAMILIES = {"mesh_desc": ("desc", MESH_DESC_ZIP), "mesh_supp": ("supp", MESH_SUPP_ZIP)}
 # Disease Ontology (CC0) and Mondo (CC BY 4.0) publish OBO releases at OBO Foundry PURLs that redirect to
 # the current release; the release tag is the file's own data-version line. Unchecked from the machine
 # this was written on (the proxy refused the PURL host); the first acquire checks them.
@@ -203,11 +205,11 @@ SOURCES: tuple[Source, ...] = (
     Source("mesh_descriptor_concept", "mesh_desc", MESH_DESC_ZIP, _cols("""
         descriptor_ui descriptor_name descriptor_class concept_ui concept_name preferred_concept_yn
         """), member=r"(?i)(.*/)?desc[0-9]{4}\.xml", xml_record="DescriptorRecord",
-           xml_rows="descriptor_concepts", acquire_url=f"{_MESH_URL}desc{MESH_YEAR}.zip"),
+           xml_rows="descriptor_concepts", acquire_url=f"{MESH_URL}desc{MESH_YEAR}.zip"),
     Source("mesh_scr_concept", "mesh_supp", MESH_SUPP_ZIP, _cols("""
         supplemental_record_ui supplemental_record_name scr_class concept_ui concept_name preferred_concept_yn
         """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord",
-           xml_rows="scr_concepts", acquire_url=f"{_MESH_URL}supp{MESH_YEAR}.zip"),
+           xml_rows="scr_concepts", acquire_url=f"{MESH_URL}supp{MESH_YEAR}.zip"),
     Source("mesh_scr_heading", "mesh_supp", MESH_SUPP_ZIP, _cols("""
         supplemental_record_ui descriptor_ui descriptor_name qualifier_ui qualifier_name
         """), member=r"(?i)(.*/)?supp[0-9]{4}\.xml", xml_record="SupplementalRecord", xml_rows="scr_headings"),

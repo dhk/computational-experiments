@@ -39,7 +39,7 @@ DEFAULT_CONFIG = "dim_structure"
 ASR_TABLES = ("dim_structure", "dim_owner", "dim_status", "dim_date",
               "fact_registration_snapshot", "fact_registration_change")
 ULS_TABLES = ("uls_dim_licence", "uls_bridge_structure_location", "uls_fact_antenna_snapshot",
-              "uls_fact_microwave_path")
+              "uls_fact_microwave_path", "uls_fact_change")
 assert set(ASR_TABLES) == set(ASR_GOLD) and set(ULS_TABLES) == set(ULS_GOLD)
 PRIVATE_COLUMNS = {"phone", "fax", "email", "internet_address", "street_address", "po_box", "attention_line",
                    "first_name", "mi", "last_name", "suffix"}

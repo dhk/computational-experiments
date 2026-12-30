@@ -22,7 +22,7 @@ data/
 | `ndc_excluded.zip` | FDA NDC Directory, excluded products |
 | `RxNorm_full_prescribe_*.zip` | NLM RxNorm Current Prescribable Content (no UMLS licence needed) |
 | `Core_MEDRT_XML.zip` | VA MED-RT Core release, XML, from NCI EVS (public domain) |
-| `desc<year>.zip`, `supp<year>.zip` | NLM MeSH descriptor and supplementary concept records, XML, for the year in `sources.MESH_YEAR` ([NLM terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html): free, credit NLM, name the MeSH year) |
+| `desc<year>.zip`, `supp<year>.zip` | NLM MeSH descriptor and supplementary concept records, XML, for the newest year that downloads (`sources.MESH_YEAR` for a hand-run `acquire`) ([NLM terms](https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html): free, credit NLM, name the MeSH year) |
 | `doid.obo` | Human Disease Ontology, OBO, from its OBO PURL (CC0) |
 | `mondo.obo` | Mondo Disease Ontology, OBO, from its OBO PURL (CC BY 4.0, credit the Monarch Initiative) |
 

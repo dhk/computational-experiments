@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# ce-alert: run a cron job and, if it fails, put a Todoist task in front of DHK with the reason.
+#
+#   ce-alert --name "fcc weekly release" [--log /abs/log] -- COMMAND...
+#
+# Runs COMMAND, keeping its output in a temporary file (and appending it to --log if given). On exit 0
+# it says nothing and exits 0. On any other exit it adds one Todoist task, due today, priority 1, with
+# the job name, the exit code, the host and the last 40 lines of output, then exits with COMMAND's code.
+#
+# Settings come from $CE_ALERT_ENV (default ~/.config/ce-alert/todoist.env, mode 600, never in the repo):
+#   TODOIST_TOKEN=...           a Todoist API token (Settings > Integrations > Developer)
+#   TODOIST_PARENT_ID=...       optional; a task to file each alert under, as a subtask (it then sits in
+#                               that task's project, so TODOIST_PROJECT_ID is not needed with it)
+#   TODOIST_PROJECT_ID=...      optional; a project ID (not a task ID); the Inbox when neither is set
+#   TODOIST_LABELS=operational  optional, comma-separated
+# Without a token, or if Todoist can't be reached, the alert goes to ~/ce-alerts.log and to stderr
+# (cron mails stderr only when MAILTO is set). CE_ALERT_DRY_RUN=1 prints the request instead of sending it.
+# The task is added with the Sync API's item_add command (POST https://api.todoist.com/api/v1/sync).
+set -uo pipefail
+
+name="" log=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name) name="${2:-}"; shift 2 ;;
+    --log) log="${2:-}"; shift 2 ;;
+    --) shift; break ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "ce-alert: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$name" ] && [ $# -gt 0 ] || { echo "ce-alert: need --name and a command after --" >&2; exit 2; }
+
+out="$(mktemp "${TMPDIR:-/tmp}/ce-alert.XXXXXX")"
+trap 'rm -f "$out"' EXIT
+"$@" >"$out" 2>&1
+rc=$?
+if [ -n "$log" ]; then mkdir -p "$(dirname "$log")" && cat "$out" >>"$log"; fi
+[ "$rc" -eq 0 ] && exit 0
+
+env_file="${CE_ALERT_ENV:-$HOME/.config/ce-alert/todoist.env}"
+if [ -f "$env_file" ]; then
+  set -a  # export what the file sets, for the Python below
+  # shellcheck disable=SC1090
+  . "$env_file"
+  set +a
+fi
+host="$(hostname 2>/dev/null || echo lobster)"
+when="$(date -u +%FT%TZ)"
+
+python3 - "$name" "$rc" "$host" "$when" "$out" "${log:-}" <<'PY'
+import json, os, sys, urllib.parse, urllib.request, uuid
+from pathlib import Path
+
+name, rc, host, when, out, log = sys.argv[1:7]
+tail = Path(out).read_text(errors="replace").splitlines()[-40:]
+content = f"Failed: {name} on {host} (exit {rc})"
+lines = [f"{when}: `{name}` exited {rc} on {host}."]
+if log:
+    lines.append(f"Full log: {log}")
+lines += ["", "Last lines of output:", "```", *tail, "```"]
+description = "\n".join(lines)
+
+args = {"content": content, "description": description, "priority": 4, "due": {"string": "today"}}
+if os.environ.get("TODOIST_PARENT_ID"):
+    args["parent_id"] = os.environ["TODOIST_PARENT_ID"]  # a subtask lives in its parent's project
+elif os.environ.get("TODOIST_PROJECT_ID"):
+    args["project_id"] = os.environ["TODOIST_PROJECT_ID"]
+labels = [l.strip() for l in os.environ.get("TODOIST_LABELS", "").split(",") if l.strip()]
+if labels:
+    args["labels"] = labels
+commands = [{"type": "item_add", "uuid": str(uuid.uuid4()), "temp_id": str(uuid.uuid4()), "args": args}]
+
+def fallback(reason: str) -> None:
+    record = f"{when}\t{content}\t{reason}\n{description}\n\n"
+    with open(Path.home() / "ce-alerts.log", "a") as fh:
+        fh.write(record)
+    sys.stderr.write(f"ce-alert: {content} ({reason}); written to ~/ce-alerts.log\n")
+
+if os.environ.get("CE_ALERT_DRY_RUN") == "1":
+    print(json.dumps({"url": "https://api.todoist.com/api/v1/sync", "commands": commands}, indent=1))
+    sys.exit(0)
+token = os.environ.get("TODOIST_TOKEN")
+if not token:
+    fallback("no TODOIST_TOKEN")
+    sys.exit(0)
+req = urllib.request.Request(
+    "https://api.todoist.com/api/v1/sync",
+    data=urllib.parse.urlencode({"commands": json.dumps(commands)}).encode(),
+    headers={"Authorization": f"Bearer {token}"}, method="POST")
+try:
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        status = json.load(resp).get("sync_status", {})
+    if any(v != "ok" for v in status.values()):
+        fallback(f"Todoist refused the task: {json.dumps(status)[:300]}")
+except Exception as e:  # noqa: BLE001 - any failure falls back to the local file
+    fallback(f"Todoist unreachable: {e.__class__.__name__}")
+PY
+exit "$rc"

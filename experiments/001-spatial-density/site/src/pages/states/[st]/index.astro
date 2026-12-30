@@ -1,0 +1,28 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { cityHref, meta, place, stateSlug } from "../../../lib/data";
+import { formatInt } from "../../../lib/view";
+
+export function getStaticPaths() {
+  return meta().states.map((s) => ({ params: { st: stateSlug(s.state_code) }, props: { code: s.state_code } }));
+}
+const p = place(Astro.props.code);
+---
+<Base title={`Structures in ${p.state}`} description={`${formatInt(p.structure_pages)} FCC-registered structures in ${p.state}, by city.`} markdown={`/states/${stateSlug(p.state_code)}.md`}>
+  <section aria-labelledby="title">
+    <p class="eyebrow"><a href="/states/">States</a></p>
+    <h1 id="title">Structures in {p.state}</h1>
+    <p class="lede">{formatInt(p.structure_pages)} structures in {p.state} have a page, in {formatInt(p.cities.length)} {p.cities.length === 1 ? "city or town" : "cities and towns"}.</p>
+  </section>
+  <section aria-labelledby="cities">
+    <h2 id="cities">Cities and towns</h2>
+    <div class="table-wrap" tabindex="0">
+      <table class="plain" data-table="cities">
+        <thead><tr><th scope="col">City</th><th scope="col" class="num">Structures</th></tr></thead>
+        <tbody>
+          {p.cities.map((c) => <tr><td><a href={cityHref(p.state_code, c.city_slug)}>{c.city}</a></td><td class="num">{formatInt(c.structures.length)}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>
