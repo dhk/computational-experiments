@@ -146,7 +146,7 @@ if missing:
     print("dataset-release: a first load waits for DHK; nothing was loaded", file=sys.stderr)
     sys.exit(3)
 print("dataset-release: all %d tables exist" % len(want))
-' "${BQ_PROJECT:-computational-experiments}"
+' "$(uv run python -c 'from fccasr.bigquery import DEFAULT_PROJECT; print(DEFAULT_PROJECT)')"
 }
 
 # Tag the upload snapshot-<date>, once. A retry after a failed parity finds the tag already there: it never
