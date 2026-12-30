@@ -17,6 +17,14 @@ ASP has no stable address and stays a hand step: the result says which quarter t
 latest ASP files are for, as a reminder that doesn't change the exit code. A missing source is normal: its layer is not refreshed and
 no history is closed.
 
+NLM's MeSH files are named by production year (``desc2026.zip``), and a year's address stops
+working when NLM moves on. So the refresh tries next year's file first, then this year's, down to
+the newest year already held, and the first that is unchanged or downloads as a real zip settles
+that file. If none does, the build keeps the last good files from ``raw/``, and the run carries a
+``warnings`` line instead of failing. It needs a look only when there is no earlier file to keep,
+or when the newest one held is from an earlier year than the snapshot after ``MESH_STALE_AFTER``
+(1 March): NLM released 2026 MeSH XML on 15 January 2026.
+
 Then, unless ``--no-build``, it builds the snapshot and compares the build with the
 previous one (new column surprises, a gold table that shrank by more than 10% or to
 zero, a new reject reason in bulk). Without ``--publish`` it stops there: the snapshot
@@ -49,12 +57,15 @@ from pathlib import Path
 
 from . import __version__, acquire, dataroot, pipeline
 from .acquire import MANIFEST, read_manifest, sha256_file, write_manifest
+from .sources import MESH_FAMILIES, MESH_URL, SOURCES, find_files
 
 # FDA's page for NSDE gives this fixed address and says "The report is updated every day".
 NSDE_URL = "https://download.open.fda.gov/Comprehensive_NDC_SPL_Data_Elements_File.zip"
 GOLD_DROP = 0.10          # a gold table that loses more than this share of rows needs a look
 REJECT_LIMIT = 500        # a reject reason other than cpt_withheld above this needs a look
 STAGING = ".weekly-staging"
+# (month, day): from this date a snapshot whose newest MeSH file is from an earlier year needs a look.
+MESH_STALE_AFTER = (3, 1)
 
 
 @dataclass
@@ -63,6 +74,7 @@ class Target:
     url: str
     modified: str | None = None     # data.medicaid.gov catalogue date, when the source has one
     unzip_csv: bool = False         # keep the one CSV inside the zip instead of the zip (NSDE)
+    family: str | None = None       # set on alternatives for one file (MeSH years), newest first
 
 
 @dataclass
@@ -75,10 +87,37 @@ class Decision:
     note: str = ""
 
 
-def default_targets(via: str = "auto", catalogue: list[dict] | None = None) -> tuple[list[Target], list[str]]:
+def held_mesh(raw_root: Path, family: str) -> tuple[int, str, str] | None:
+    """(year, snapshot, file name) of the newest-year MeSH file of ``family`` in ``raw/``."""
+    pattern = MESH_FAMILIES[family][1]
+    best = None
+    for snap in sorted(p for p in Path(raw_root).iterdir() if p.is_dir()) if Path(raw_root).is_dir() else []:
+        for f in find_files(snap, pattern):
+            m = re.search(r"(\d{4})\.zip$", f.name)
+            if m and (best is None or int(m.group(1)) >= best[0]):
+                best = (int(m.group(1)), snap.name, f.name)
+    return best
+
+
+def mesh_targets(raw_root: Path | None, today: date) -> list[Target]:
+    """For each MeSH file, next year's address first, then each earlier year down to the newest held
+    (this year when none is held). Never an older year than one already held."""
+    out = []
+    for family, (prefix, _) in MESH_FAMILIES.items():
+        held = held_mesh(raw_root, family) if raw_root is not None else None
+        floor = held[0] if held else today.year
+        for year in range(max(today.year + 1, floor), floor - 1, -1):
+            out.append(Target(f"{prefix}{year}.zip", f"{MESH_URL}{prefix}{year}.zip", family=family))
+    return out
+
+
+def default_targets(via: str = "auto", catalogue: list[dict] | None = None, raw_root: Path | None = None,
+                    today: date | None = None) -> tuple[list[Target], list[str]]:
     """Every source with a stable address, and anything that stopped one being found."""
     attention = []
-    targets = [Target(name, url) for name, url in acquire.acquire_targets().items()]
+    families = {s.family for s in SOURCES if s.acquire_url} - set(MESH_FAMILIES)
+    targets = [Target(name, url) for name, url in acquire.acquire_targets(families).items()]
+    targets += mesh_targets(raw_root, today or datetime.now(UTC).date())
     targets.append(Target("nsde.zip", NSDE_URL, unzip_csv=True))
     try:
         catalogue = catalogue if catalogue is not None else acquire.fetch_medicaid_catalogue()
@@ -213,6 +252,29 @@ def compare(previous: dict | None, current: dict) -> list[str]:
     return problems
 
 
+def mesh_check(raw_root: Path, snap: date, targets: list[Target], settled: set[str],
+               failed: dict[str, list[str]], kept: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """(warnings, attention) for the MeSH files after the downloads: a file with no year that is
+    unchanged or downloaded keeps the last good one, and the newest year held must be current."""
+    warnings, attention = [], []
+    for family in dict.fromkeys(t.family for t in targets if t.family):
+        held = held_mesh(raw_root, family)
+        new = [int(m.group(1)) for n in kept if (m := re.search(r"(\d{4})\.zip$", n))
+               and n.startswith(MESH_FAMILIES[family][0])]
+        year = max([*new, *([held[0]] if held else [])], default=None)
+        if family not in settled:
+            tried = "; ".join(failed.get(family, [])) or "nothing tried"
+            if held is None:
+                attention.append(f"{family}: no MeSH file downloaded and none held to fall back on ({tried})")
+                continue
+            warnings.append(f"{family}: no MeSH file downloaded ({tried}); the build keeps {held[2]} "
+                            f"from raw/{held[1]}")
+        if year is not None and year < snap.year and (snap.month, snap.day) >= MESH_STALE_AFTER:
+            attention.append(f"{family}: the newest MeSH file held is for {year}, and NLM usually releases "
+                             f"{snap.year} by January; check NLM's MeSH download page")
+    return warnings, attention
+
+
 def asp_reminder(raw_root: Path, today: date) -> str | None:
     """CMS posts each quarter's ASP files a few weeks before it starts; say if the next one is missing."""
     quarters = {m.group(1) + "q" + m.group(2)
@@ -253,7 +315,8 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
     raw = data_root / "raw"
     snap = snapshot_date or datetime.now(UTC).date()
     snap_dir = raw / snap.isoformat()
-    result: dict = {"snapshot_date": snap.isoformat(), "status": None, "sources": [], "attention": []}
+    result: dict = {"snapshot_date": snap.isoformat(), "status": None, "sources": [], "attention": [],
+                    "warnings": []}
     att = result["attention"]
 
     def done(status: str) -> dict:
@@ -280,7 +343,7 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
         return done("too-soon")
 
     if targets is None:
-        targets, notes = default_targets(via)
+        targets, notes = default_targets(via, raw_root=raw, today=snap)
         att += notes
     decisions = plan(targets, previous_copies(raw, snap), via)
     result["sources"] = decisions
@@ -297,13 +360,29 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
     by_url = {t.url: t for t in targets}
     previous = previous_copies(raw, snap)
     kept: dict[str, dict] = {}
-    for d in fetch:
+    settled: set[str] = set()                 # MeSH files with a year that is unchanged or downloaded
+    failed: dict[str, list[str]] = {}
+    for d in decisions:                       # in target order: each MeSH file's newest year first
+        t = by_url[d.url]
+        if t.family in settled:
+            if d.status != "unchanged":
+                d.status, d.note = "skipped", "a newer year of this file is held or downloaded"
+            continue
+        if d.status == "unchanged":
+            if t.family:
+                settled.add(t.family)
+            continue
         try:
-            name, info = _download(by_url[d.url], staging, snap, via)
+            name, info = _download(t, staging, snap, via)
         except Exception as exc:  # noqa: BLE001 - one source failing must not stop the others
             d.status, d.note = "failed", str(exc)
-            att.append(f"{d.name}: download failed ({exc})")
+            if t.family:  # another year may settle it; mesh_check reports it if none does
+                failed.setdefault(t.family, []).append(f"{d.name}: {exc}")
+            else:
+                att.append(f"{d.name}: download failed ({exc})")
             continue
+        if t.family:
+            settled.add(t.family)
         prev = previous.get(d.url, (None, {}))[1]
         same = prev and (prev.get("zip_sha256") or prev.get("sha256")) == (info.get("zip_sha256") or info["sha256"])
         if same:
@@ -312,6 +391,12 @@ def run(data_root: Path, snapshot_date: date | None = None, *, dry_run: bool = F
         else:
             d.status = "kept"
             kept[name] = info
+    for d in decisions:  # next year's file not out yet is normal once another year settled it
+        if d.status == "failed" and by_url[d.url].family in settled:
+            d.status = "unavailable"
+    warned, stale = mesh_check(raw, snap, targets, settled, failed, kept)
+    result["warnings"] += warned
+    att += stale
     if not kept:
         shutil.rmtree(staging)
         return done("nothing-new")

@@ -166,12 +166,14 @@ def test_default_targets_cover_every_automatic_source():
         {"title": "Drug Products in the Medicaid Drug Rebate Program", "modified": "2026-10-01",
          "distribution": [{"downloadURL": "https://example.gov/mdrp.csv"}]},
     ]
-    targets, attention = weekly.default_targets(catalogue=catalogue)
+    targets, attention = weekly.default_targets(catalogue=catalogue, today=date(2026, 12, 30))
     by_name = {t.name: t for t in targets}
     assert attention == []
     assert {"ndctext.zip", "ndc_excluded.zip", "RxNorm_full_prescribe_current.zip", "nsde.zip",
-            "nadac_2026.csv", "sdud_2025.csv", "mdrp_product.csv", "Core_MEDRT_XML.zip", "desc2026.zip",
-            "supp2026.zip", "doid.obo", "mondo.obo"} == set(by_name)
+            "nadac_2026.csv", "sdud_2025.csv", "mdrp_product.csv", "Core_MEDRT_XML.zip", "desc2027.zip",
+            "desc2026.zip", "supp2027.zip", "supp2026.zip", "doid.obo", "mondo.obo"} == set(by_name)
+    names = [t.name for t in targets]
+    assert names.index("desc2027.zip") < names.index("desc2026.zip")  # next year is tried first
     assert by_name["nadac_2026.csv"].modified == "2026-12-09" and by_name["nsde.zip"].unzip_csv
     assert Path(by_name["nsde.zip"].url).name == "Comprehensive_NDC_SPL_Data_Elements_File.zip"
 
@@ -197,3 +199,83 @@ def test_main_refuses_a_folder_that_is_not_the_shared_one(tmp_path):
     dataroot.mark(root, "trial", execute=True)
     with pytest.raises(SystemExit, match="is a trial folder"):
         weekly.main(["--data", str(root), "--dry-run"])
+
+
+def _mesh(src: Path, name: str, real: bool = True) -> Target:
+    """A MeSH target: a real zip, an HTML error page saved under the zip's name, or a missing file."""
+    family = "mesh_desc" if name.startswith("desc") else "mesh_supp"
+    if real:
+        sample._zip(src / name, sample.mesh_desc() if family == "mesh_desc" else sample.mesh_supp())
+    elif real is False:
+        (src / name).write_text("<html>The page you requested cannot be found</html>")
+    return Target(name, (src / name).as_uri(), family=family)
+
+
+def test_mesh_targets_try_next_year_first_and_never_go_below_the_year_held(tmp_path):
+    raw = tmp_path / "raw"
+
+    def names(today):
+        return [t.name for t in weekly.mesh_targets(raw, today)]
+
+    assert names(date(2026, 12, 30)) == ["desc2027.zip", "desc2026.zip", "supp2027.zip", "supp2026.zip"]
+    (raw / "2026-12-14").mkdir(parents=True)
+    (raw / "2026-12-14" / "desc2026.zip").write_bytes(b"x")
+    (raw / "2026-12-14" / "supp2026.zip").write_bytes(b"x")
+    assert names(date(2027, 1, 12)) == ["desc2028.zip", "desc2027.zip", "desc2026.zip",
+                                        "supp2028.zip", "supp2027.zip", "supp2026.zip"]
+    (raw / "2026-12-14" / "desc2026.zip").rename(raw / "2026-12-14" / "desc2027.zip")
+    assert names(date(2026, 12, 30))[:1] == ["desc2027.zip"]  # 2027 held in December: 2026 is not tried
+    assert weekly.held_mesh(raw, "mesh_desc") == (2027, "2026-12-14", "desc2027.zip")
+
+
+def test_mesh_that_will_not_download_keeps_the_last_good_files_with_a_warning(world):
+    root, src, targets = world
+    targets += [_mesh(src, "desc2028.zip", real=None), _mesh(src, "desc2027.zip", real=False),
+                _mesh(src, "supp2027.zip", real=False)]
+    r = weekly.run(root, date(2026, 12, 6), targets=targets, via="python")
+    assert r["status"] == "built-waiting-for-load" and r["attention"] == []
+    s = statuses(r)
+    assert s["desc2028.zip"] == s["desc2027.zip"] == s["supp2027.zip"] == "failed"
+    assert len(r["warnings"]) == 2
+    assert "keeps desc2027.zip from raw/2026-11-29" in r["warnings"][0] and "did not return a zip" in r["warnings"][0]
+    assert not any(n.startswith(("desc", "supp")) for n in r["kept"])
+
+
+def test_next_years_mesh_is_picked_up_once_it_downloads_as_a_zip(world):
+    root, src, targets = world
+    targets += [_mesh(src, "desc2028.zip"), _mesh(src, "desc2027.zip"), _mesh(src, "supp2028.zip", real=False),
+                _mesh(src, "supp2027.zip")]
+    r = weekly.run(root, date(2026, 12, 6), targets=targets, via="python")
+    assert r["attention"] == [] and r["warnings"] == []
+    s = statuses(r)
+    assert s["desc2028.zip"] == "kept" and s["desc2027.zip"] == "skipped"
+    assert s["supp2028.zip"] == "unavailable" and s["supp2027.zip"] == "kept"  # a file of its own source
+    assert {"desc2028.zip", "supp2027.zip"} <= set(r["kept"])
+
+
+def test_next_year_not_out_yet_is_normal_while_this_years_file_is_unchanged(world):
+    root, src, targets = world
+    desc = _mesh(src, "desc2027.zip")
+    weekly.run(root, date(2026, 12, 6), targets=[*targets, desc], via="python")
+    r = weekly.run(root, date(2026, 12, 13), via="python",
+                   targets=[*targets, _mesh(src, "desc2028.zip", real=None), desc])
+    assert r["status"] == "nothing-new" and r["attention"] == [] and r["warnings"] == []
+    s = statuses(r)
+    assert s["desc2028.zip"] == "unavailable" and s["desc2027.zip"] == "unchanged"
+
+
+def test_mesh_needs_a_look_when_nothing_is_held_or_the_year_held_is_stale(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    desc = [Target("desc2027.zip", "x", family="mesh_desc")]
+    failed = {"mesh_desc": ["desc2027.zip: did not return a zip file"]}
+    warnings, attention = weekly.mesh_check(raw, date(2026, 12, 30), desc, set(), failed, {})
+    assert warnings == [] and "none held to fall back on" in attention[0]
+    (raw / "2026-12-14").mkdir()
+    (raw / "2026-12-14" / "desc2026.zip").write_bytes(b"x")
+    warnings, attention = weekly.mesh_check(raw, date(2027, 2, 28), desc, set(), failed, {})
+    assert attention == [] and "keeps desc2026.zip from raw/2026-12-14" in warnings[0]
+    warnings, attention = weekly.mesh_check(raw, date(2027, 3, 2), desc, set(), failed, {})
+    assert "newest MeSH file held is for 2026" in attention[0]
+    # a year downloaded in this run counts as held
+    assert weekly.mesh_check(raw, date(2027, 3, 2), desc, {"mesh_desc"}, {}, {"desc2027.zip": {}}) == ([], [])
