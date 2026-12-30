@@ -126,9 +126,14 @@ Set up once on lobster: `~/.config/ce-alert/todoist.env`, mode 600, never in the
 
 ```
 TODOIST_TOKEN=...                       # Todoist Settings > Integrations > Developer
-TODOIST_PROJECT_ID=...                  # optional; the Inbox when unset
+TODOIST_PARENT_ID=...                   # optional; file each alert as a subtask of this task
+TODOIST_PROJECT_ID=...                  # optional; a project ID, used only without a parent; else the Inbox
 TODOIST_LABELS=operational              # optional, comma-separated
 ```
+
+For Experiment 001, DHK chose to file alerts as subtasks of the task that holds the weekly "Run:"
+subtasks (2026-12-30), so a failure sits beside the runs. Both IDs must be real: a task ID given as
+`TODOIST_PROJECT_ID` is refused (`PROJECT_NOT_FOUND`), and the alert then falls back to `~/ce-alerts.log`.
 
 Test it with a job that fails: `scripts/ce-alert --name "alert test" -- false` should add one task.
 

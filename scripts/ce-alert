@@ -9,7 +9,9 @@
 #
 # Settings come from $CE_ALERT_ENV (default ~/.config/ce-alert/todoist.env, mode 600, never in the repo):
 #   TODOIST_TOKEN=...           a Todoist API token (Settings > Integrations > Developer)
-#   TODOIST_PROJECT_ID=...      optional; the Inbox when unset
+#   TODOIST_PARENT_ID=...       optional; a task to file each alert under, as a subtask (it then sits in
+#                               that task's project, so TODOIST_PROJECT_ID is not needed with it)
+#   TODOIST_PROJECT_ID=...      optional; a project ID (not a task ID); the Inbox when neither is set
 #   TODOIST_LABELS=operational  optional, comma-separated
 # Without a token, or if Todoist can't be reached, the alert goes to ~/ce-alerts.log and to stderr
 # (cron mails stderr only when MAILTO is set). CE_ALERT_DRY_RUN=1 prints the request instead of sending it.
@@ -59,7 +61,9 @@ lines += ["", "Last lines of output:", "```", *tail, "```"]
 description = "\n".join(lines)
 
 args = {"content": content, "description": description, "priority": 4, "due": {"string": "today"}}
-if os.environ.get("TODOIST_PROJECT_ID"):
+if os.environ.get("TODOIST_PARENT_ID"):
+    args["parent_id"] = os.environ["TODOIST_PARENT_ID"]  # a subtask lives in its parent's project
+elif os.environ.get("TODOIST_PROJECT_ID"):
     args["project_id"] = os.environ["TODOIST_PROJECT_ID"]
 labels = [l.strip() for l in os.environ.get("TODOIST_LABELS", "").split(",") if l.strip()]
 if labels:
