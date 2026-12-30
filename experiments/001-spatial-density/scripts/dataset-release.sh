@@ -91,7 +91,7 @@ main() {
         "$f release-stage $date \"$stage\""
         "$run --note \"dataset hf upload $date\" -- uvx --from huggingface_hub hf upload $HF_REPO \"$stage\" . --repo-type dataset --delete \"data/**\" --commit-message \"Gold, ASR and ULS snapshot $date: weekly release\""
         "uvx --from huggingface_hub hf repos tag create $HF_REPO snapshot-$date --repo-type dataset --revision main -m \"FCC ASR and ULS snapshot $date, weekly release\""
-        "$f parity $date --no-bigquery --hf-revision snapshot-$date"
+        "$f parity $date --no-bigquery --hf-repo $HF_REPO --hf-revision snapshot-$date"
         "mark_released $date \"$marker\" \"$publish\""
     )
     if [ "$dry" = 1 ]; then
@@ -123,8 +123,11 @@ newest_built_week() {
 # table's first load, which is DHK's to approve: stop with exit 3 before anything is changed.
 check_tables() {
     local out
+    # The DDL dry runs print only `bq query ... < file.sql`, so read the tables from the SQL files too:
+    # `ddl --apply --execute` runs every statement in them, whether or not this week has a file for it.
     out="$(uv run fccasr --data "$DATA" ddl --apply; uv run fccasr --data "$DATA" uls-ddl --apply
-           uv run fccasr --data "$DATA" bq-load "$1"; uv run fccasr --data "$DATA" uls-bq-load "$1")"
+           uv run fccasr --data "$DATA" bq-load "$1"; uv run fccasr --data "$DATA" uls-bq-load "$1"
+           cat bigquery/ddl/*.sql)"
     printf '%s\n' "$out" | python3 -c '
 import json, re, subprocess, sys
 want = sorted(set(re.findall(r"\bfcc_wireless(?:_bronze|_silver)?\.[A-Za-z0-9_]+", sys.stdin.read())))
