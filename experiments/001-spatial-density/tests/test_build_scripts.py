@@ -159,7 +159,7 @@ def test_release_accepts_a_tag_on_the_build_commit(repos):
 def _site_repos(repos):
     """Add the two weekly scripts to main and move the worktree onto it."""
     scripts = repos["dev"] / "experiments" / "001-spatial-density" / "scripts"
-    for name in ("site-release.sh", "weekly-release.sh"):
+    for name in ("site-release.sh", "weekly-release.sh", "dataset-release.sh"):
         shutil.copy2(EXP / "scripts" / name, scripts / name)
     git(repos["dev"], "add", ".")
     git(repos["dev"], "commit", "-q", "-m", "site scripts")
@@ -168,16 +168,16 @@ def _site_repos(repos):
     git(repos["work"], "checkout", "-q", "--detach", "origin/main")
 
 
-def _built(data, week):
+def _built(data, week, commit=None):
     for d in (data / "reports", data / "uls" / "reports"):
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"{week}.json").write_text("{}")
+        (d / f"{week}.json").write_text(json.dumps({"code": {"commit": commit, "dirty": False}}) if commit else "{}")
 
 
 def run_site(repos, script, *args):
     path = repos["work"] / "experiments" / "001-spatial-density" / "scripts" / script
     env = {**os.environ, "DATA": str(repos["data"]), "PATH": repos["path"],
-           "FCC_SITE_URL": "http://127.0.0.1:9", "CE_BUILD": str(repos["work"]), "CE_SITE": str(repos["work"])}
+           "FCC_SITE_URL": "http://127.0.0.1:9", "CE_BUILD": str(repos["work"]), "CE_SITE": str(repos["work"]), "CE_PUBLISH": str(repos["work"])}
     for k in ("CE_BUILD_SYNCED", "CE_SITE_SYNCED"):
         env.pop(k, None)
     return subprocess.run(["bash", str(path), *args], capture_output=True, text=True, env=env)
@@ -215,8 +215,45 @@ def test_weekly_release_builds_an_unbuilt_week_then_releases(repos):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "newest downloaded week 2026-12-27" in r.stdout
     assert "building 2026-12-27" in r.stdout and "build-snapshot: dry run" in r.stdout
-    _built(repos["data"], "2026-12-27")
+    _built(repos["data"], "2026-12-27", git(repos["work"], "rev-parse", "HEAD"))
     r = run_site(repos, "weekly-release.sh", "--dry-run")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "2026-12-27 is already built" in r.stdout and "site-release: dry run" in r.stdout
+    assert r.stdout.index("site-release: dry run") < r.stdout.index("dataset-release: week 2026-12-27; dry run")
     assert (repos["data"] / "logs" / "weekly-release.log").read_text().count("weekly-release") >= 2
+
+
+# dataset-release.sh: the weekly BigQuery load and Hugging Face release (merging it is DHK's standing yes).
+
+def test_dataset_release_dry_run_lists_every_step_in_order(repos):
+    _site_repos(repos)
+    _built(repos["data"], "2026-12-27", git(repos["work"], "rev-parse", "HEAD"))
+    r = run_site(repos, "dataset-release.sh", "--dry-run")
+    assert r.returncode == 0, r.stdout + r.stderr
+    steps = ["release-checkout.sh\" 2026-12-27", "release 2026-12-27", "check_tables 2026-12-27",
+             "ddl --apply --execute", "bq-load 2026-12-27 --layers bronze,silver,gold --execute",
+             "describe --layers bronze,silver,gold --execute", "publish-uls.sh --include-public --execute",
+             "release-mark 2026-12-27 --execute", "parity 2026-12-27 --expect-public --execute --no-hf",
+             "hf-stage --out", "release-stage 2026-12-27", "hf upload davehk/fcc-wireless-towers-and-links",
+             "hf repos tag create davehk/fcc-wireless-towers-and-links snapshot-2026-12-27",
+             "parity 2026-12-27 --no-bigquery --hf-revision snapshot-2026-12-27", "mark_released 2026-12-27"]
+    at = [r.stdout.index(s) for s in steps]
+    assert at == sorted(at), dict(zip(steps, at))
+    assert "ce-run\" --heavy" in r.stdout or "ce-run --heavy" in r.stdout
+    for never in ("bq-public", "datasets --create", "--public", "suppressions"):
+        assert never not in r.stdout, never
+
+
+def test_dataset_release_refuses_a_branch_an_unbuilt_week_and_a_released_one(repos):
+    _site_repos(repos)
+    r = run_site(repos, "dataset-release.sh", "2026-12-27", "--dry-run")
+    assert r.returncode == 1 and "build 2026-12-27 first" in r.stderr
+    _built(repos["data"], "2026-12-27", git(repos["work"], "rev-parse", "HEAD"))
+    git(repos["work"], "switch", "-q", "-c", "someones-work")
+    r = run_site(repos, "dataset-release.sh", "--dry-run")
+    assert r.returncode == 1 and "on branch someones-work" in r.stderr
+    marker = repos["data"] / "release" / "2026-12-27" / "published.json"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("{}")
+    r = run_site(repos, "dataset-release.sh", "--dry-run")
+    assert r.returncode == 0 and "already released" in r.stdout

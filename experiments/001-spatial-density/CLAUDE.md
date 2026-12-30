@@ -80,7 +80,18 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   `davehk/fcc-wireless-towers-and-links`, CC BY 4.0) only after the rebuild checks pass and DHK says go:
   `uv run fccasr --data "$D" hf-stage --out <empty folder> --repo davehk/fcc-wireless-towers-and-links
   --manifest "$D/release/<date>/release-manifest.json"` stages the files, card and manifest and
-  uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's.
+  uploads nothing. Tables with no rows are left out. Upload and visibility are DHK's, except the weekly
+  release below.
+- Weekly dataset release: after the site, `scripts/weekly-release.sh` runs `scripts/dataset-release.sh`, which
+  puts `ce-publish` on the commit that built the newest week (`release-checkout.sh`) and runs, from it:
+  `release`, a check that every table the loads touch exists (exit 3 if not: a first load is DHK's),
+  `ddl --apply`, `bq-load` (bronze, silver, gold), `describe`, `publish-uls.sh --include-public`,
+  `release-mark`, `parity --expect-public --execute --no-hf`, `hf-stage`, `release-stage`, `hf upload`,
+  a new Hugging Face tag `snapshot-<date>` and `parity --no-bigquery` on that tag, all with `--execute`,
+  then writes `$D/release/<date>/published.json`. It runs without asking: DHK's standing yes, given by merging
+  it. It never creates datasets, changes who can read anything (bq-public, IAM, Hugging Face visibility),
+  edits suppressions, or drops or retypes a column. Hugging Face auth on lobster: `hf auth login` or `HF_TOKEN`.
+  Log: `$D/logs/dataset-release.log`. A load or upload by hand still needs DHK's yes.
 - Release prose lives in `bigquery/dataset.yml` and column text in `bigquery/columns.yml` and
   `bigquery/uls_columns.yml`. Both the BigQuery descriptions and the Hugging Face card are
   generated from them; never hand-edit either output. After editing, run `fccasr ddl` and
@@ -117,8 +128,8 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
 - Weekly release: `scripts/weekly-release.sh` (cron, after the download) builds the newest downloaded week
   with `build-snapshot.sh` in `ce-build` if it isn't built, then `scripts/site-release.sh` in `ce-fcc-site-release`
   exports, renders, builds and checks every page, packs and deploys it. The deploy runs by itself, without
-  asking: DHK's choice on 2026-12-27, for the site only. It never loads BigQuery, uploads to Hugging Face
-  or touches DNS; those still need DHK's yes. Deploy settings: `~/.config/fcc-wireless/deploy.env` on
+  asking: DHK's choice on 2026-12-27. Then it releases the datasets (see "Weekly dataset release" above).
+  It never touches DNS. Deploy settings: `~/.config/fcc-wireless/deploy.env` on
   lobster (`FCC_SITE_USER`, `FCC_SITE_HOST`, `FCC_SITE_KEY`), never in the repo. Logs:
   `$D/logs/weekly-release.log` and the `ce-run` log. Cron and set-up: `docs/weekly-snapshots.md`.
 - A deploy by hand (`site/scripts/deploy-renderer.sh --execute`, or `site-release.sh` for a week other than

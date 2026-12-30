@@ -10,9 +10,10 @@
 #    ($CE_BUILD, default /home/dhk/src/ce-build), which detaches there at origin/main itself.
 # 3. Releases the newest built week to fcc-wireless.dhk.io with site-release.sh in the site worktree
 #    ($CE_SITE, default /home/dhk/src/ce-fcc-site-release), which stops at once if the site already shows it.
-# It never loads BigQuery, uploads to Hugging Face, changes DNS or deletes raw data. Each run appends to
+# 4. Then loads BigQuery and releases Hugging Face with dataset-release.sh (see the end of this file).
+# It never changes DNS, who can read anything, or deletes raw data. Each run appends to
 # $DATA/logs/weekly-release.log; a lock stops two runs overlapping. Running it again is harmless.
-# --dry-run passes --dry-run to both scripts.
+# --dry-run passes --dry-run to each script it runs.
 set -euo pipefail
 
 : "${DATA:?set DATA to the data root, e.g. /home/dhk/src/computational-experiments/experiments/001-spatial-density/data}"
@@ -66,4 +67,11 @@ fi
 
 echo "weekly-release: releasing the site from $CE_SITE"
 DATA="$DATA" "$CE_SITE/$SCRIPTS/site-release.sh" "${dry[@]}"
+
+# 4. Then the datasets, once the site is out: dataset-release.sh loads the week into BigQuery and
+#    releases it on Hugging Face from the publish worktree (DHK's standing yes for the weekly load,
+#    given by merging it).
+CE_PUBLISH="${CE_PUBLISH:-/home/dhk/src/ce-publish}"
+echo "weekly-release: releasing the datasets from $CE_PUBLISH"
+DATA="$DATA" CE_PUBLISH="$CE_PUBLISH" "$CE_SITE/$SCRIPTS/dataset-release.sh" "${dry[@]}"
 echo "== $(date -u +%FT%TZ) weekly-release done"

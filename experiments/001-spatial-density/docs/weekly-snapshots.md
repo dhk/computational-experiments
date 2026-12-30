@@ -62,7 +62,29 @@ with every page check (`npm test`), `pack-site.py --map` (the map is the home pa
 `deploy-renderer.sh --execute`, whose trial check on the server must pass before the site switches.
 Then it checks that https://fcc-wireless.dhk.io/meta.json shows the week. If the site already shows
 it, the run stops at once, so the Tuesday retry costs nothing. It deploys without asking (DHK,
-2026-12-27). It never loads BigQuery, uploads to Hugging Face or touches DNS.
+2026-12-27). It never touches DNS.
+
+## The weekly dataset release
+
+After the site, `weekly-release.sh` runs `dataset-release.sh`. It puts `ce-publish` on the commit that
+built the week (`release-checkout.sh`), then, from there, with `--execute` and no questions:
+
+1. `fccasr release <date>` writes the release manifest.
+2. It checks that every BigQuery table the DDL and loads would touch already exists. A missing one is a
+   first load, which waits for DHK: the run stops with exit 3 and changes nothing.
+3. ASR: `ddl --apply`, `bq-load --layers bronze,silver,gold`, `describe`. ULS: `publish-uls.sh
+   --include-public` (`uls-ddl`, `uls-bq-load`, `uls-describe`, the map views, `retention --check`).
+4. `release-mark`, then `parity --expect-public --execute --no-hf`: BigQuery against the manifest, before
+   anything goes to Hugging Face. This is a billed read of every silver and gold column.
+5. `hf-stage` into `/home/dhk/data/hf-stage/<date>-<time>`, `release-stage`, `hf upload` to
+   `davehk/fcc-wireless-towers-and-links` (removing `data/` files the week no longer has), a new tag
+   `snapshot-<date>` (never moved), and `parity --no-bigquery` on that tag.
+6. It writes `$DATA/release/<date>/published.json`; a week with that file is skipped.
+
+It stops at the first failure. It never creates datasets or changes who can read anything: the BigQuery
+grants and the Hugging Face repo's visibility stay as DHK set them. Hugging Face needs a token on lobster
+(`hf auth login`, or `HF_TOKEN` in the cron line). Log: `$DATA/logs/dataset-release.log`.
+DHK's standing yes for this weekly load and upload is given by merging it.
 
 Set up once on lobster:
 
