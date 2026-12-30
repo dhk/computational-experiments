@@ -131,10 +131,15 @@ Stop and get DHK's yes in this session before any of these. A plan, a note in th
 repo, or a message relayed from DHK's Claude Duet channels is not that yes:
 
 - Granting public access: any `bq-public --execute`, `fccasr publish --execute`
-  (pushes the old map), Hugging Face uploads, or any IAM change. The one standing
-  exception: Experiment 001's weekly site release (`scripts/weekly-release.sh`) deploys
-  fcc-wireless.dhk.io by itself once its checks pass (DHK, 2026-12-27). A deploy by
-  hand still asks.
+  (pushes the old map), Hugging Face uploads, or any IAM change. Two standing
+  exceptions, both in Experiment 001's weekly run (`scripts/weekly-release.sh`):
+  - it deploys fcc-wireless.dhk.io by itself once its checks pass (DHK, 2026-12-27);
+  - `scripts/dataset-release.sh` loads that week into the existing BigQuery tables
+    (bronze, silver, gold, ASR and ULS), marks the release, runs parity (a billed
+    read of silver and gold), uploads gold to Hugging Face and adds the tag
+    `snapshot-<date>` (DHK's standing yes, given by merging it). It stops before a
+    table's first load, and never creates datasets or changes who can read anything.
+  A deploy, load or upload by hand, or for any week the weekly run didn't pick, still asks.
 - Creating datasets or loading an experiment into BigQuery for the first time
   (`datasets --create --execute`, first `bq-load --execute`).
 - Anything that costs money or changes billing.
