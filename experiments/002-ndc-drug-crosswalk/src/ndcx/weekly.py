@@ -87,11 +87,15 @@ class Decision:
     note: str = ""
 
 
-def held_mesh(raw_root: Path, family: str) -> tuple[int, str, str] | None:
-    """(year, snapshot, file name) of the newest-year MeSH file of ``family`` in ``raw/``."""
+def held_mesh(raw_root: Path, family: str, before: date) -> tuple[int, str, str] | None:
+    """(year, snapshot, file name) of the newest-year MeSH file of ``family`` in a snapshot of ``raw/``
+    dated before ``before`` that has a manifest: the files a build of ``before`` can carry forward."""
     pattern = MESH_FAMILIES[family][1]
     best = None
-    for snap in sorted(p for p in Path(raw_root).iterdir() if p.is_dir()) if Path(raw_root).is_dir() else []:
+    for day in pipeline.raw_snapshots(Path(raw_root).parent):
+        snap = Path(raw_root) / day.isoformat()
+        if day >= before:  # raw_snapshots lists only folders with a manifest
+            continue
         for f in find_files(snap, pattern):
             m = re.search(r"(\d{4})\.zip$", f.name)
             if m and (best is None or int(m.group(1)) >= best[0]):
@@ -104,7 +108,7 @@ def mesh_targets(raw_root: Path | None, today: date) -> list[Target]:
     (this year when none is held). Never an older year than one already held."""
     out = []
     for family, (prefix, _) in MESH_FAMILIES.items():
-        held = held_mesh(raw_root, family) if raw_root is not None else None
+        held = held_mesh(raw_root, family, today) if raw_root is not None else None
         floor = held[0] if held else today.year
         for year in range(max(today.year + 1, floor), floor - 1, -1):
             out.append(Target(f"{prefix}{year}.zip", f"{MESH_URL}{prefix}{year}.zip", family=family))
@@ -258,7 +262,7 @@ def mesh_check(raw_root: Path, snap: date, targets: list[Target], settled: set[s
     unchanged or downloaded keeps the last good one, and the newest year held must be current."""
     warnings, attention = [], []
     for family in dict.fromkeys(t.family for t in targets if t.family):
-        held = held_mesh(raw_root, family)
+        held = held_mesh(raw_root, family, snap)
         new = [int(m.group(1)) for n in kept if (m := re.search(r"(\d{4})\.zip$", n))
                and n.startswith(MESH_FAMILIES[family][0])]
         year = max([*new, *([held[0]] if held else [])], default=None)

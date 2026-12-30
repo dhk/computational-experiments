@@ -211,6 +211,14 @@ def _mesh(src: Path, name: str, real: bool = True) -> Target:
     return Target(name, (src / name).as_uri(), family=family)
 
 
+def _snapshot(raw: Path, day: str, *names: str) -> None:
+    """A raw snapshot folder with a manifest, holding placeholder files."""
+    (raw / day).mkdir(parents=True)
+    for n in names:
+        (raw / day / n).write_bytes(b"x")
+    (raw / day / "manifest.json").write_text("{}")
+
+
 def test_mesh_targets_try_next_year_first_and_never_go_below_the_year_held(tmp_path):
     raw = tmp_path / "raw"
 
@@ -218,14 +226,24 @@ def test_mesh_targets_try_next_year_first_and_never_go_below_the_year_held(tmp_p
         return [t.name for t in weekly.mesh_targets(raw, today)]
 
     assert names(date(2026, 12, 30)) == ["desc2027.zip", "desc2026.zip", "supp2027.zip", "supp2026.zip"]
-    (raw / "2026-12-14").mkdir(parents=True)
-    (raw / "2026-12-14" / "desc2026.zip").write_bytes(b"x")
-    (raw / "2026-12-14" / "supp2026.zip").write_bytes(b"x")
+    _snapshot(raw, "2026-12-14", "desc2026.zip", "supp2026.zip")
     assert names(date(2027, 1, 12)) == ["desc2028.zip", "desc2027.zip", "desc2026.zip",
                                         "supp2028.zip", "supp2027.zip", "supp2026.zip"]
     (raw / "2026-12-14" / "desc2026.zip").rename(raw / "2026-12-14" / "desc2027.zip")
     assert names(date(2026, 12, 30))[:1] == ["desc2027.zip"]  # 2027 held in December: 2026 is not tried
-    assert weekly.held_mesh(raw, "mesh_desc") == (2027, "2026-12-14", "desc2027.zip")
+    assert weekly.held_mesh(raw, "mesh_desc", date(2026, 12, 30)) == (2027, "2026-12-14", "desc2027.zip")
+
+
+def test_held_mesh_counts_only_earlier_snapshots_with_a_manifest(tmp_path):
+    raw = tmp_path / "raw"
+    _snapshot(raw, "2026-12-14", "desc2026.zip")
+    _snapshot(raw, "2027-04-01", "desc2027.zip")           # later than a backdated run
+    (raw / "2026-12-20").mkdir()
+    (raw / "2026-12-20" / "desc2028.zip").write_bytes(b"x")  # no manifest
+    assert weekly.held_mesh(raw, "mesh_desc", date(2027, 3, 1)) == (2026, "2026-12-14", "desc2026.zip")
+    desc = [Target("desc2027.zip", "x", family="mesh_desc")]
+    _, attention = weekly.mesh_check(raw, date(2027, 3, 1), desc, set(), {"mesh_desc": ["failed"]}, {})
+    assert "newest MeSH file held is for 2026" in attention[0]
 
 
 def test_mesh_that_will_not_download_keeps_the_last_good_files_with_a_warning(world):
@@ -271,8 +289,7 @@ def test_mesh_needs_a_look_when_nothing_is_held_or_the_year_held_is_stale(tmp_pa
     failed = {"mesh_desc": ["desc2027.zip: did not return a zip file"]}
     warnings, attention = weekly.mesh_check(raw, date(2026, 12, 30), desc, set(), failed, {})
     assert warnings == [] and "none held to fall back on" in attention[0]
-    (raw / "2026-12-14").mkdir()
-    (raw / "2026-12-14" / "desc2026.zip").write_bytes(b"x")
+    _snapshot(raw, "2026-12-14", "desc2026.zip")
     warnings, attention = weekly.mesh_check(raw, date(2027, 2, 28), desc, set(), failed, {})
     assert attention == [] and "keeps desc2026.zip from raw/2026-12-14" in warnings[0]
     warnings, attention = weekly.mesh_check(raw, date(2027, 3, 2), desc, set(), failed, {})
