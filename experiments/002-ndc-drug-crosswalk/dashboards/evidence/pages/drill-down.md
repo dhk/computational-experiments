@@ -40,6 +40,7 @@ with i as (
 select sp.ndc11, sp.ndc11_hyphenated, sp.ndc_as_delivered, sp.ndc_layout,
        sp.proprietary_name, sp.nonproprietary_name, sp.labeler_name, sp.directory_status,
        sp.ndc11_hyphenated || ' · ' || coalesce(sp.proprietary_name, sp.nonproprietary_name, '') as choice,
+       count(*) over () as n_matches,
        case
          when not l.is_ndc then 'name search'
          when l.w = '6-4-2' or (len(l.seg) = 1 and length(l.d) = 12) then '12-digit (6-4-2) NDC'
@@ -72,7 +73,7 @@ No package matches. A 10-digit NDC without hyphens can't be converted safely; if
 
 {:else if matches.length > 0}
 
-<Value data={matches} column=matched_as/>: <Value data={matches} column=ndc11 agg=count/> match(es).
+<Value data={matches} column=matched_as/>: <Value data={matches} column=n_matches/> match(es).
 
 <Dropdown name=pick data={matches} value=ndc11 label=choice title="Package"/>
 
@@ -106,7 +107,11 @@ order by d.step_order, d.label
 </DataTable>
 
 ```sql hcpcs_count
-select count(*) as n from ${steps} where step_order = 6
+-- Counted from drill_step directly: a query built on ${steps} fails while the package pick is still unset.
+select count(*) as n
+from ndc.drill_step d, (select ndc11, ndc_product11 from ndc.search_package where ndc11 = '${inputs.pick.value}') p
+where d.step_order = 6
+  and ((d.key_type = 'package' and d.key = p.ndc11) or (d.key_type = 'product' and d.key = p.ndc_product11))
 ```
 
 {#if hcpcs_count.length > 0 && hcpcs_count[0].n === 0}

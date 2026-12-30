@@ -22,6 +22,8 @@ async function check(name, fn) {
   const { page, log } = await open(name.split(' ')[0]);
   let ok = false, note = '';
   try { note = (await fn(page)) ?? ''; ok = true; } catch (e) { note = e.message.split('\n')[0]; }
+  // A page error or a failed query breaks rendering silently, so it fails the check even if the text appeared.
+  if (log.some((l) => l.startsWith('pageerror') || l.includes('Error in Query'))) { ok = false; note += ' page or query error'; }
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name} (${secs}s) ${note}`);
   for (const l of log.slice(0, 20)) console.log(`    ${l}`);
@@ -38,7 +40,10 @@ async function search(page, text, expect) {
 
 await check('/drill-down/ hyphenated NDC', async (p) => {
   await search(p, '0002-1442-11', 'match(es)');
-  await p.getByText('00002-1442-11').first().waitFor({ timeout: LIMIT });
+  // The package heading and the drill-down table only render once the pick and its queries resolve.
+  await p.getByRole('heading', { name: /Package 00002-1442-11/ }).waitFor({ timeout: LIMIT });
+  await p.getByText('Substances, classes, RxNorm and Part B').waitFor({ timeout: LIMIT });
+  await noLoading(p);
 });
 await check('/drill-down/ 11-digit NDC', (p) => search(p, '00002311611', 'match(es)'));
 await check('/drill-down/ name search', (p) => search(p, 'trulicity', 'name search'));
