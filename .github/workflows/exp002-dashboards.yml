@@ -59,7 +59,17 @@ jobs:
             cat data/manifest.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Browser smoke test (in-browser queries answer, console errors shown)
+        working-directory: experiments/002-ndc-drug-crosswalk/dashboards/smoke
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node serve.mjs ../evidence/build 4173 &
+          sleep 2
+          node smoke.mjs http://localhost:4173/dashboards
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ndc-dashboards-site
           path: experiments/002-ndc-drug-crosswalk/dashboards/evidence/build
