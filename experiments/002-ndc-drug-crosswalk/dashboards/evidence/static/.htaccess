@@ -1,0 +1,11 @@
+# drugs.dhk.io/dashboards/: a static Evidence site inside the drug site's document root.
+# The site's .htaccess sends every address to its PHP front controller; turn that off here and
+# serve the files as they are.
+RewriteEngine Off
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+<IfModule mod_mime.c>
+AddType application/wasm .wasm
+AddType application/vnd.apache.parquet .parquet
+AddType application/json .json
+</IfModule>

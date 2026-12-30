@@ -96,3 +96,11 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
   files with a `warnings` line (exit 0), and needs a look only when none is held or, from 1 March, the
   newest held is from an earlier year (`weekly.mesh_check`). `MESH_YEAR` in `sources.py` is only the
   year a hand-run `acquire` fetches (2026).
+
+## Dashboards
+
+- `dashboards/`: the six test-case dashboards (design note 001, section 9). `ndcx dashboards-prep --out
+  dashboards/evidence/data` writes their small Parquet files from the pinned Hugging Face
+  release (`--source <gold folder>` for a local build); it takes no `--data` and writes nothing to the data
+  folder. The Evidence site builds in CI (`exp002-dashboards.yml`); see `dashboards/README.md`. Publishing it
+  is DHK's call.
