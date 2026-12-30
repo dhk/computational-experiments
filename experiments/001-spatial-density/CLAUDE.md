@@ -132,6 +132,8 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   It never touches DNS. Deploy settings: `~/.config/fcc-wireless/deploy.env` on
   lobster (`FCC_SITE_USER`, `FCC_SITE_HOST`, `FCC_SITE_KEY`), never in the repo. Logs:
   `$D/logs/weekly-release.log` and the `ce-run` log. Cron and set-up: `docs/weekly-snapshots.md`.
+- Alerts: cron jobs run through `../../scripts/ce-alert`, which adds a Todoist task when one fails;
+  `scripts/cert-check.sh` raises a certificate that renewal missed. Set-up: `docs/weekly-snapshots.md`.
 - A deploy by hand (`site/scripts/deploy-renderer.sh --execute`, or `site-release.sh` for a week other than
   the newest) still needs DHK's yes.
 - The export never carries street addresses, contact details or licensee names, and keeps withheld owner
