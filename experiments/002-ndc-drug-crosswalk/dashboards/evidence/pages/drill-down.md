@@ -107,7 +107,7 @@ order by d.step_order, d.label
 </DataTable>
 
 ```sql hcpcs_count
--- Counted from drill_step directly: a query built on ${steps} fails while the package pick is still unset.
+-- Counted from drill_step directly: a query built on the steps query fails while the package pick is unset.
 select count(*) as n
 from ndc.drill_step d, (select ndc11, ndc_product11 from ndc.search_package where ndc11 = '${inputs.pick.value}') p
 where d.step_order = 6
