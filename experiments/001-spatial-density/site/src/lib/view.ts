@@ -6,7 +6,9 @@ const int = new Intl.NumberFormat("en-US");
 
 export const SITE_TITLE = "FCC towers and microwave links";
 export const SITE_URL = "https://fcc-wireless.dhk.io";
-/** Stable @id for the one Dataset entity; structure pages reference it, never restate it. */
+/** Stable @id for the one Dataset entity, on the search page. Structure pages do not point at it:
+ *  Google does not follow an @id to another page, and reads a bare reference as a Dataset with no
+ *  description, licence or creator (Search Console, 2026-12-29). */
 export const DATASET_ID = `${SITE_URL}/#dataset`;
 export const NOT_ENDORSED = "An independent project, not affiliated with or endorsed by the FCC.";
 export const NOMINAL = "Licences are listed as filed. Nothing here models coverage, power or interference.";
@@ -103,7 +105,6 @@ export function structureJsonLd(s: Structure, url: string) {
     address: { "@type": "PostalAddress", addressLocality: s.location.city, addressRegion: s.location.state_code, postalCode: s.location.zip_code, addressCountry: "US" },
     identifier: { "@type": "PropertyValue", propertyID: "FCC ASR registration number", value: s.registration_number },
     sameAs: s.asr_record_url ?? undefined,
-    isPartOf: { "@id": DATASET_ID },
   };
 }
 
