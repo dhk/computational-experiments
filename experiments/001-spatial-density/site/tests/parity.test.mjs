@@ -167,3 +167,32 @@ test("a sample build says so and asks crawlers to stay away", () => {
     assert.match(html, /Sample build/);
   }
 });
+
+// Search Console, 2026-12-29: "Missing field description" (and licence, creator) on Datasets. Google
+// reads a bare {"@id": ...} reference as a Dataset with no properties, since it does not follow the
+// @id to the page that defines it. The one full Dataset stays on the search page.
+const ldBlocks = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+const nodes = (v) => (v && typeof v === "object" ? [v, ...Object.values(v).flatMap(nodes)] : []);
+
+test("every Dataset in the pages' JSON-LD is complete, and no page holds a bare reference to one", () => {
+  const pages = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".html") && pages.push(path.join(d, e.name))));
+  walk(DIST);
+  let datasets = 0;
+  for (const p of pages) {
+    for (const n of ldBlocks(fs.readFileSync(p, "utf8")).flatMap(nodes)) {
+      if (n["@type"] === "Dataset") {
+        datasets++;
+        for (const k of ["name", "description", "license", "creator"]) assert.ok(n[k], `${p}: Dataset without ${k}`);
+      }
+      assert.ok(!(n["@id"] && Object.keys(n).length === 1), `${p}: bare @id reference ${n["@id"]}`);
+    }
+  }
+  assert.ok(datasets >= 1, "the search page carries the Dataset");
+});
+
+test("the 404 page names no canonical address and no address to cite", () => {
+  const html = read("404.html");
+  assert.ok(!html.includes('rel="canonical"'), "404 page has a canonical link");
+  assert.ok(!html.includes("/404/"), "404 page names /404/");
+});
