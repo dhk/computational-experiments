@@ -65,3 +65,26 @@ def test_cert_check_fails_when_it_cannot_read_a_certificate():
     assert r.returncode == 1 and "could not read the certificate" in r.stdout
     r = subprocess.run(["bash", str(CERT), "--min-days", "x"], capture_output=True, text=True)
     assert r.returncode == 2
+
+
+@pytest.mark.skipif(not shutil.which("openssl") or not shutil.which("timeout"), reason="needs openssl and timeout")
+def test_cert_check_gives_up_on_a_host_that_stalls_the_handshake(tmp_path):
+    """Codex, PR 155: a listener that accepts TCP and never answers must not hang the daily check."""
+    import socket
+    import threading
+    import time
+
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        srv.bind(("127.0.0.1", 443))
+    except OSError:
+        pytest.skip("port 443 not bindable here")
+    srv.listen()
+    held = []
+    threading.Thread(target=lambda: held.append(srv.accept()), daemon=True).start()
+    start = time.monotonic()
+    r = subprocess.run(["bash", str(CERT), "127.0.0.1"], capture_output=True, text=True, timeout=90)
+    assert r.returncode == 1 and "could not read the certificate" in r.stdout
+    assert time.monotonic() - start < 60
+    srv.close()

@@ -23,7 +23,9 @@ case "$min" in ""|*[!0-9]*) echo "cert-check: --min-days takes a whole number" >
 
 bad=0
 for h in "${hosts[@]}"; do
-  end="$(echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null \
+  # openssl's own -timeout covers DTLS only, so a host that accepts TCP and then stalls would hang
+  # the check; `timeout` bounds the whole probe, and a timed-out probe counts as unreadable.
+  end="$(echo | timeout 20 openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null \
          | openssl x509 -noout -enddate 2>/dev/null | sed 's/^notAfter=//')"
   if [ -z "$end" ]; then
     echo "cert-check: $h: could not read the certificate"
