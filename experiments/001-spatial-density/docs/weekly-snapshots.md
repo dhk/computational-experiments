@@ -88,3 +88,38 @@ was already taken by another session's worktree when this was set up (2026-12-28
 
 A failed run leaves the live site as it was (the deploy switches only after its trial check) and
 writes the reason to `$DATA/logs/weekly-release.log`.
+
+## Alerts when a run fails
+
+Cron discards the output above, so a failed run shows up only in the logs. `scripts/ce-alert` (repo
+root) wraps a cron job: it says nothing when the job passes, and when it fails it adds one Todoist task,
+due today, priority 1, with the job name, exit code and the last 40 lines of output. Without a token, or
+when Todoist can't be reached, the alert goes to `~/ce-alerts.log` instead.
+
+`scripts/cert-check.sh` covers the other silent job: acme.sh renews the HTTPS certificates on the
+Namecheap host and its cron output goes nowhere. Run daily, it fails when a certificate for
+fcc-wireless.dhk.io or drugs.dhk.io has fewer than 21 days left (renewal normally happens with about 30).
+
+Set up once on lobster: `~/.config/ce-alert/todoist.env`, mode 600, never in the repo:
+
+```
+TODOIST_TOKEN=...                       # Todoist Settings > Integrations > Developer
+TODOIST_PROJECT_ID=...                  # optional; the Inbox when unset
+TODOIST_LABELS=operational              # optional, comma-separated
+```
+
+Test it with a job that fails: `scripts/ce-alert --name "alert test" -- false` should add one task.
+
+The cron lines on lobster (UTC), with each job wrapped. Cron passes each command to `sh`, so the
+paths are written out in full:
+
+```
+0 6 * * 1 /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc weekly download" -- env DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-snapshot.sh
+0 14 * * 1 /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc weekly download retry" -- env DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/weekly-snapshot.sh
+30 15 * * 1 /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc weekly release" --log /home/dhk/src/computational-experiments/experiments/001-spatial-density/data/logs/weekly-release.cron.log -- env DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data CE_SITE=/home/dhk/src/ce-fcc-site-release /home/dhk/src/ce-fcc-site-release/experiments/001-spatial-density/scripts/weekly-release.sh
+30 15 * * 2 /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc weekly release retry" --log /home/dhk/src/computational-experiments/experiments/001-spatial-density/data/logs/weekly-release.cron.log -- env DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data CE_SITE=/home/dhk/src/ce-fcc-site-release /home/dhk/src/ce-fcc-site-release/experiments/001-spatial-density/scripts/weekly-release.sh
+0 16 * * * /home/dhk/src/computational-experiments/scripts/ce-alert --name "HTTPS certificate check" -- /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/cert-check.sh
+```
+
+The two download lines are Sunday 22:00 and Monday 06:00 Pacific in UTC. Keep whatever download times are installed now; only the wrapping is new. `weekly-snapshot.sh` exits 2 when a download needs a look, which
+raises an alert too.
