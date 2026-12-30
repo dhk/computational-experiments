@@ -72,6 +72,13 @@ scripts/deploy-renderer.sh --user <cpanel user> --host <host> --key /abs/key --p
 
 The weekly release (`../scripts/site-release.sh`) runs these same steps for one week, then deploys.
 
+Structure pages that leave the data answer 410 Gone, not 404. `pack-site.py --previous-db <earlier pack's
+database>` (repeatable) lists every structure page that an earlier pack had and this build does not in a `gone`
+table, carrying forward the earlier packs' own gone tables; the renderer answers those addresses (page, Markdown
+twin, data.json) with 410 and the `/410` page. The weekly release passes every pack database it still has
+(`/home/dhk/data/fcc-site/weekly/*/pack` and the 12-06 pack in `/home/dhk/data/fcc-site-deploy/pack`), plus
+any in `SITE_PREVIOUS_DBS` (colon-separated). Search Console reported these as 404s on 2026-12-30.
+
 ## The renderer and the deploy
 
 `server/`, `scripts/pack-site.py` and `scripts/deploy-renderer.sh` are drugs.dhk.io's, copied from

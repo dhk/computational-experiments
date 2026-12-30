@@ -11,7 +11,14 @@ HTML pages are stored without the menu: the build leaves <!--#site-header--> whe
 the renderer adds it from app/menu.php. The pack stops if a page has no placeholder or still
 carries a menu, so one copy of the menu is guaranteed.
 
-  python3 scripts/pack-site.py --dist /abs/dist --out /abs/pack [--map /abs/map] [--server /abs/server] [--max-row-mb 8]
+  python3 scripts/pack-site.py --dist /abs/dist --out /abs/pack [--map /abs/map] [--previous-db /abs/earlier.sqlite ...] [--server /abs/server] [--max-row-mb 8]
+
+--previous-db (repeatable) names databases of earlier packs. Structure pages that were in one of them
+and are not in this build go into a `gone` table, and entries in their own gone tables carry forward
+unless the structure is back. The renderer answers those addresses (page, Markdown twin, data.json)
+with 410 Gone instead of 404, so search engines drop them (Search Console, 2026-12-30: 11 of the 14
+Googlebot 404s were structure pages that left between the 12-06 and 12-27 releases). A database whose
+snapshot is later than this build's is skipped with a warning.
 
 --map is a folder written by `fccasr render --canonical https://fcc-wireless.dhk.io/ --site-links`: the tower
 map viewer and its data. The map is the home page: its files are copied into the top of release/ as plain
@@ -24,6 +31,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -40,11 +48,41 @@ def address(rel):
     rel = "/" + rel.replace(os.sep, "/")
     if rel == "/index.html":
         return "/"
+    if rel == "/410/index.html":
+        return "/410"
     if rel.endswith("/index.html"):
         return rel[: -len("index.html")]
     if rel == "/404.html":
         return "/404"
     return rel
+
+
+STRUCTURE_PAGE = re.compile(r"^/structures/[0-9]+/$")
+
+
+def gone_rows(previous_dbs, current_paths, snapshot):
+    """(path, last_seen, gone_since) for each structure page in an earlier pack, or in its gone
+    table, that this build does not have."""
+    gone = {}
+    for prev in previous_dbs:
+        old = sqlite3.connect(f"file:{prev}?mode=ro", uri=True)
+        try:
+            old_snapshot = dict(old.execute("SELECT key, value FROM info"))["snapshot_date"]
+            if old_snapshot > snapshot:
+                print(f"pack-site: skipping --previous-db {prev}: snapshot {old_snapshot} is later than {snapshot}", file=sys.stderr)
+                continue
+            if old.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gone'").fetchone():
+                for path, last_seen, since in old.execute("SELECT path, last_seen, gone_since FROM gone"):
+                    if path not in current_paths:
+                        g = gone.get(path)
+                        gone[path] = (max(g[0], last_seen), min(g[1], since)) if g else (last_seen, since)
+            for (path,) in old.execute("SELECT path FROM pages WHERE html = 1"):
+                if STRUCTURE_PAGE.match(path) and path not in current_paths:
+                    g = gone.get(path)
+                    gone[path] = (max(g[0], old_snapshot), g[1]) if g else (old_snapshot, snapshot)
+        finally:
+            old.close()
+    return sorted((p, ls, gs) for p, (ls, gs) in gone.items())
 
 
 def main():
@@ -54,11 +92,18 @@ def main():
     ap.add_argument("--server", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server"))
     ap.add_argument("--max-row-mb", type=float, default=8.0)
     ap.add_argument("--site-url", default="https://fcc-wireless.dhk.io")
+    ap.add_argument("--previous-db", action="append", default=[],
+                    help="an earlier pack's database (repeatable); its structure pages missing here answer 410")
     ap.add_argument("--map", help="the rendered map folder (fccasr render --out); copied into release/ as the home page")
     a = ap.parse_args()
-    for name, p in (("--dist", a.dist), ("--out", a.out), ("--map", a.map)):
+    for name, p in (("--dist", a.dist), ("--out", a.out), ("--map", a.map), *(("--previous-db", p) for p in a.previous_db)):
         if p is not None and not os.path.isabs(p):
             sys.exit(f"{name} must be an absolute path")
+    for p in a.previous_db:
+        if not os.path.isfile(p):
+            sys.exit(f"--previous-db {p} is not a file")
+        if os.path.dirname(os.path.realpath(p)) == os.path.realpath(a.out):
+            sys.exit(f"--previous-db {p} is in --out, which the pack clears; copy it elsewhere first")
     meta = json.load(open(os.path.join(a.dist, "meta.json")))
     snapshot = meta["snapshot_date"]
     if a.map and os.path.exists(os.path.join(a.dist, "index.html")):
@@ -123,14 +168,18 @@ def main():
                     sys.exit(f"{rel}: expected one menu placeholder, found {body.count(PLACEHOLDER)}")
                 if b'class="site-header"' in body or b'class="nav-link' in body:
                     sys.exit(f"{rel}: carries its own menu; the menu belongs in server/app/menu.php")
-            expected.append((404 if path == "/404" else 200, hashlib.sha256(body).hexdigest(), path))
+            expected.append(({"/404": 404, "/410": 410}.get(path, 200), hashlib.sha256(body).hexdigest(), path))
             gz = gzip.compress(body, compresslevel=9, mtime=0)
             con.execute("INSERT INTO pages VALUES (?, ?, ?, ?, ?)",
                         (path, ATOM if path.endswith("/feed.xml") else STORED[ext], hashlib.sha256(body).hexdigest()[:20], 1 if html else 0, gz))
             stored += 1
             raw_bytes += len(body)
             gz_bytes += len(gz)
-    info = {"snapshot_date": snapshot, "site_url": a.site_url, "sample": "1" if sample else "0", "pages": str(stored),
+    current = {r[0] for r in con.execute("SELECT path FROM pages WHERE html = 1")}
+    con.execute("CREATE TABLE gone (path TEXT PRIMARY KEY, last_seen TEXT NOT NULL, gone_since TEXT NOT NULL) WITHOUT ROWID")
+    gone = gone_rows(a.previous_db, current, snapshot)
+    con.executemany("INSERT INTO gone VALUES (?, ?, ?)", gone)
+    info = {"gone": "1", "snapshot_date": snapshot, "site_url": a.site_url, "sample": "1" if sample else "0", "pages": str(stored),
             "plain_pages": json.dumps(plain_pages)}
     con.executemany("INSERT INTO info VALUES (?, ?)", sorted(info.items()))
     con.commit()
@@ -143,7 +192,8 @@ def main():
     release_files = sum(len(fs) for _, _, fs in os.walk(release))
     print(json.dumps({"snapshot_date": snapshot, "database": db_path, "addresses": stored,
                       "database_bytes": os.path.getsize(db_path), "raw_bytes": raw_bytes, "gzip_bytes": gz_bytes,
-                      "plain_files": plain, "release_files": release_files}, indent=2))
+                      "plain_files": plain, "release_files": release_files, "gone_pages": len(gone),
+                      "newly_gone": sum(1 for g in gone if g[2] == snapshot)}, indent=2))
 
 
 if __name__ == "__main__":

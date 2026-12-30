@@ -93,13 +93,25 @@ main() {
     local env_file="${DEPLOY_ENV:-$HOME/.config/fcc-wireless/deploy.env}"
     local run="$repo/scripts/ce-run"
     local site="$exp/site"
+    # Earlier packs, so structure pages that left the data answer 410 instead of 404 (pack-site.py
+    # --previous-db; each pack's gone table carries the older ones forward). The 12-06 pack predates
+    # the weekly folders. SITE_PREVIOUS_DBS (colon-separated absolute paths) adds more.
+    local prev=() f
+    for f in "$work_root"/*/pack/fcc-wireless-*.sqlite /home/dhk/data/fcc-site-deploy/pack/fcc-wireless-*.sqlite; do
+        [ -f "$f" ] && prev+=("--previous-db \"$f\"")
+    done
+    if [ -n "${SITE_PREVIOUS_DBS:-}" ]; then
+        local extra
+        IFS=: read -r -a extra <<<"$SITE_PREVIOUS_DBS"
+        for f in "${extra[@]}"; do [ -n "$f" ] && prev+=("--previous-db \"$f\""); done
+    fi
     local cmds=(
         "uv sync --locked --quiet --extra dev --extra density"
         "$run --note \"site-export $date\" -- uv run fccasr --data \"$DATA\" site-export --snapshot-date $date --uls-snapshot-date $date --out \"$work/export\""
         "$run --heavy --note \"site render $date\" -- uv run fccasr --data \"$DATA\" render --snapshot-date $date --uls-snapshot-date $date --canonical $SITE_URL/ --site-links --out \"$work/map\""
         "cd \"$site\" && npm ci --no-audit --no-fund --silent"
         "$run --heavy --note \"site build $date\" -- env SITE_DATA=\"$work/export\" npm test"
-        "python3 scripts/pack-site.py --dist \"$site/dist\" --out \"$work/pack\" --map \"$work/map\""
+        "python3 scripts/pack-site.py --dist \"$site/dist\" --out \"$work/pack\" --map \"$work/map\" ${prev[*]}"
         "check_pack \"$work/pack\" $date"
         "$run --note \"site deploy $date\" -- scripts/deploy-renderer.sh --user \"\$FCC_SITE_USER\" --host \"\$FCC_SITE_HOST\" --key \"\$FCC_SITE_KEY\" --pack \"$work/pack\" --execute"
         "check_live $date"

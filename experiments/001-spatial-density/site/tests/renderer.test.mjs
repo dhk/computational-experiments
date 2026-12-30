@@ -205,3 +205,56 @@ test("a pack folder reused for a later snapshot keeps one database", { skip: fal
   assert.deepEqual(dbs, [path.basename(JSON.parse(r.stdout).database)]);
   assert.ok(fs.existsSync(path.join(out, "keep.txt")));
 });
+
+// Search Console, 2026-12-30: 11 of 14 Googlebot 404s were structure pages that left the data between
+// the 12-06 and 12-27 releases. With --previous-db they answer 410 Gone, and stay gone in later packs.
+test("structure pages that left the data answer 410, and the gone list carries forward", { skip }, () => {
+  pack();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gone-"));
+  // An earlier pack: this build's database, dated earlier, with one more structure page and one
+  // gone entry for a structure that is back in this build.
+  const earlier = path.join(tmp, "earlier.sqlite");
+  fs.copyFileSync(db, earlier);
+  const sql = [
+    "UPDATE info SET value = '2000-01-01' WHERE key = 'snapshot_date';",
+    "INSERT INTO pages SELECT '/structures/9999999/', type, hash, html, gz FROM pages WHERE path = '/search/';",
+    "INSERT INTO gone VALUES ('/structures/1000001/', '1999-12-25', '2000-01-01');",
+    "INSERT INTO gone VALUES ('/structures/7777777/', '1999-12-18', '1999-12-25');",
+  ].join("\n");
+  const q = spawnSync("python3", ["-c", "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executescript(sys.stdin.read()); c.commit()", earlier], { input: sql, encoding: "utf8" });
+  assert.equal(q.status, 0, q.stderr);
+  const packWith = (out, prev) => {
+    const r = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", out, "--previous-db", prev], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const info = packWith(path.join(tmp, "out"), earlier);
+  assert.equal(info.gone_pages, 2);
+  assert.equal(info.newly_gone, 1);
+  const rel2 = path.join(tmp, "out", "release");
+  const at = (p) => {
+    const r = spawnSync("php", [path.join(rel2, "app", "check.php"), "--db", info.database, "--show", p]);
+    return { status: Number(r.stderr.toString().trim().split("\n")[0]), body: r.stdout.toString() };
+  };
+  for (const p of ["/structures/9999999/", "/structures/9999999", "/structures/7777777/"]) {
+    const r = at(p);
+    assert.equal(r.status, 410, p);
+    assert.match(r.body, /This structure's page was removed/, p);
+  }
+  for (const p of ["/structures/9999999.md", "/structures/9999999/data.json"]) {
+    const r = at(p);
+    assert.equal(r.status, 410, p);
+    assert.match(r.body, /^Gone: /, p);
+  }
+  assert.equal(at("/structures/1000001/").status, 200, "a structure that is back is not gone");
+  assert.equal(at("/structures/8888888/").status, 404, "an address that never had a page is still 404");
+  assert.equal(at("/410").status, 410);
+  assert.ok(!at("/sitemaps/1.xml").body.includes("/410"), "the 410 page is not in the sitemap");
+  // The next pack, given only this one, keeps both gone entries.
+  const kept = path.join(tmp, "kept.sqlite");
+  fs.copyFileSync(info.database, kept);
+  assert.equal(packWith(path.join(tmp, "out2"), kept).gone_pages, 2);
+  // A previous database inside --out would be deleted by the pack, so it is refused.
+  const inside = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out"), "--previous-db", info.database], { encoding: "utf8" });
+  assert.notEqual(inside.status, 0);
+});
