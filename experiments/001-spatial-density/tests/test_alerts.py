@@ -53,10 +53,10 @@ def test_without_a_token_the_alert_goes_to_a_local_file(tmp_path):
 
 def test_labels_and_project_come_from_the_settings_file(tmp_path):
     env = tmp_path / "todoist.env"
-    env.write_text("TODOIST_PROJECT_ID=6jFhq6g782h2H8fx\nTODOIST_LABELS='operational, lobster'\n")
+    env.write_text("TODOIST_PROJECT_ID=6j5cG37RG2f5jw3x\nTODOIST_LABELS='operational, lobster'\n")
     r = alert(tmp_path, "false", CE_ALERT_ENV=str(env), CE_ALERT_DRY_RUN="1")
     args = json.loads(r.stdout)["commands"][0]["args"]
-    assert args["project_id"] == "6jFhq6g782h2H8fx" and args["labels"] == ["operational", "lobster"]
+    assert args["project_id"] == "6j5cG37RG2f5jw3x" and args["labels"] == ["operational", "lobster"]
 
 
 @pytest.mark.skipif(not shutil.which("openssl"), reason="needs openssl")
@@ -88,3 +88,11 @@ def test_cert_check_gives_up_on_a_host_that_stalls_the_handshake(tmp_path):
     assert r.returncode == 1 and "could not read the certificate" in r.stdout
     assert time.monotonic() - start < 60
     srv.close()
+
+
+def test_a_parent_task_makes_the_alert_a_subtask_and_wins_over_the_project(tmp_path):
+    env = tmp_path / "todoist.env"
+    env.write_text("TODOIST_PARENT_ID=6j939gxqvcjwp82x\nTODOIST_PROJECT_ID=6j5cG37RG2f5jw3x\n")
+    r = alert(tmp_path, "false", CE_ALERT_ENV=str(env), CE_ALERT_DRY_RUN="1")
+    args = json.loads(r.stdout)["commands"][0]["args"]
+    assert args["parent_id"] == "6j939gxqvcjwp82x" and "project_id" not in args
