@@ -142,14 +142,15 @@ where c.change_date = ?
 order by c.registration_number, c.change_type
 """
 
-# One service per licence: the latest version's (a licence keeps its service across versions).
+# One service per licence: the licence version in force at the change date, or, for a licence deleted that
+# week, the last version before it. A version that starts later never colours an earlier week.
 LICENCE_ROWS_SQL = """
-with wk as (select * from uls_change where change_date = ?),
+with wk as (select * from uls_change where change_date = $d),
 svc as (
     select unique_system_identifier, arg_max(service_group, valid_from) as service_group,
            arg_max(radio_service_code, valid_from) as radio_service_code
     from uls_dim_licence
-    where unique_system_identifier in (select unique_system_identifier from wk)
+    where unique_system_identifier in (select unique_system_identifier from wk) and valid_from <= $d
     group by 1
 )
 select wk.change_date, wk.previous_snapshot_date, wk.entity, wk.change_type, wk.unique_system_identifier,
@@ -214,7 +215,7 @@ def _write_csv(path: Path, columns, rows) -> None:
 def _licence_csv(rd: _Reader, d: date, path: Path) -> int:
     """Stream the week's licence rows to CSV with DuckDB, so a large week never sits in Python."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    rd.con.execute(f"create or replace temp table wk_rows as {LICENCE_ROWS_SQL}", [d])
+    rd.con.execute(f"create or replace temp table wk_rows as {LICENCE_ROWS_SQL}", {"d": d})
     rel = rd.con.execute("select * from wk_rows")
     n = 0
     with open(path, "w", newline="") as fh:
@@ -252,12 +253,14 @@ def _licence_aggregates(rd: _Reader, d: date) -> dict:
                count(*) as records_changed,
                count(distinct unique_system_identifier) as licences_touched
         from wk_rows group by 1, 2 order by records_changed desc, 1, 2""").fetchall()
+    # One entry per licence: a call sign that changed that week can differ between its rows.
     top = con.execute(f"""
-        select call_sign, unique_system_identifier, any_value(service_group), any_value(radio_service_code),
+        select min(call_sign), unique_system_identifier, any_value(service_group), any_value(radio_service_code),
                count(*) as records,
                string_agg(distinct entity || ' ' || change_type, ', ' order by entity || ' ' || change_type),
                any_value(uls_record_url)
-        from wk_rows group by 1, 2 order by records desc, call_sign, unique_system_identifier limit {TOP_LICENCES}"""
+        from wk_rows group by unique_system_identifier order by records desc, 1, unique_system_identifier
+        limit {TOP_LICENCES}"""
                       ).fetchall()
     return {
         "by_entity": by_entity,

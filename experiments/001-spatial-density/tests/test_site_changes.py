@@ -127,3 +127,39 @@ def test_a_long_week_keeps_its_full_count_when_the_json_list_is_cut(root, tmp_pa
     assert len(w["structures"]["rows"]) == 2
     assert w["structures"]["rows_total"] == w["headline"]["structure_changes"] == 6
     assert len(_csv(tmp_path / "changes" / WEEK / "structures.csv")) == 6
+
+
+def _uls_gold(tmp_path: Path) -> Path:
+    """A licence whose service changes on 12-06 and whose call sign changes in the week to 11-29."""
+    import duckdb
+    g = tmp_path / "uls" / "gold"
+    g.mkdir(parents=True)
+    con = duckdb.connect()
+    con.sql(f"""copy (select * from (values
+            (7, 'Microwave', 'MG', date '2026-11-22'), (7, 'Microwave', 'CF', date '2026-12-06'))
+            t(unique_system_identifier, service_group, radio_service_code, valid_from))
+        to '{g / 'uls_dim_licence.parquet'}' (format parquet)""")
+    con.sql(f"""copy (select *, null::double as frequency_assigned, null::int as freq_seq_id, null::int as path_number,
+                   null::varchar as changed_fields, null::varchar as license_status_before,
+                   null::varchar as license_status_after, null::double as latitude_before,
+                   null::double as longitude_before, null::double as latitude_after, null::double as longitude_after
+            from (values
+            (date '2026-11-29', date '2026-11-22', 'licence', 'update', 7, 'WQOLD01', 1, null::int),
+            (date '2026-11-29', date '2026-11-22', 'location', 'insert', 7, 'WQNEW01', null, 2),
+            (date '2026-11-29', date '2026-11-22', 'antenna', 'insert', 7, 'WQNEW01', null, 2))
+            t(change_date, previous_snapshot_date, entity, change_type, unique_system_identifier, call_sign,
+              antenna_number, location_number))
+        to '{g / 'uls_fact_change.parquet'}' (format parquet)""")
+    return g
+
+
+def test_service_is_the_one_in_force_that_week_and_a_licence_counts_once(tmp_path):
+    g = _uls_gold(tmp_path)
+    rd = site_changes._Reader(tmp_path / "gold", g)
+    assert rd.has_uls and not rd.has_asr
+    n = site_changes._licence_csv(rd, date(2026, 11, 29), tmp_path / "licences.csv")
+    assert n == 3
+    assert {r["radio_service_code"] for r in _csv(tmp_path / "licences.csv")} == {"MG"}  # not 12-06's CF
+    agg = site_changes._licence_aggregates(rd, date(2026, 11, 29))
+    assert [(t["unique_system_identifier"], t["records"]) for t in agg["top_licences"]] == [(7, 3)]
+    assert [(x["radio_service_code"], x["records_changed"]) for x in agg["by_service"]] == [("MG", 3)]
