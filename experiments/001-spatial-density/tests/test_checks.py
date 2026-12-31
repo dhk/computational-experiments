@@ -42,3 +42,28 @@ def test_contact_scan_counts_contact_shapes_without_printing_them(tmp_path):
     assert not any(label.startswith("asr.bronze") for label, _ in rows)
     assert ("asr.silver.reg_en@2026-11-29", "remark_text") not in rows  # scanned, nothing found
     assert "scanned 2 files" in out.stderr
+
+
+def test_contact_scan_strict_stops_on_the_runbook_rule_and_honours_the_allow_list(tmp_path):
+    _write(tmp_path / "gold" / "demo.parquet", f"""
+        select * from (values ('{SECRET_STREET}', 'Acme Tower Co', null),
+                              ('plain', '{SECRET_STREET} LLC', null)
+        ) t(remark_text, entity_name, last_name)""")
+    scan = [sys.executable, str(CHECKS / "contact_scan.py"), "--data", str(tmp_path), "--strict"]
+
+    out = subprocess.run(scan, capture_output=True, text=True)
+    assert out.returncode == 1  # a street hit outside the name columns stops it
+    assert "1 column(s) stop" in out.stderr and SECRET_STREET not in out.stdout + out.stderr
+
+    allow = tmp_path / "allow.tsv"
+    allow.write_text("# checked privately\nasr.gold.demo\tremark_text\n")
+    out = subprocess.run([*scan, "--allow", str(allow)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr  # entity_name's street-like business name never stops it
+    assert "ok: 0 column(s) stop" in out.stderr
+
+    _write(tmp_path / "gold" / "people.parquet", "select 'Jo' as last_name")
+    out = subprocess.run([*scan, "--allow", str(allow)], capture_output=True, text=True)
+    assert out.returncode == 1  # SHOULD BE EMPTY always stops
+
+    out = subprocess.run(scan[:-1], capture_output=True, text=True)
+    assert out.returncode == 0  # without --strict it only reports, as before
