@@ -10,6 +10,7 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 |---|---|---|---|
 | 001 | Incremental multiscale spatial density discovery | [Research Ledger #3](https://github.com/dhk/open-research-ledger/issues/3) | Planned |
 | 002 | NDC–CMS drug crosswalk: a public, integrated drug dataset and dashboard testbed | [Research Ledger #4](https://github.com/dhk/open-research-ledger/issues/4) | In progress |
+| 003 | U.S. bank entities and ownership with history (public dataset) | Not yet in the Research Ledger | Phase 1 built; first real load run locally |
 | 005 | Multi-tenant MCP by design | [Research Ledger #5](https://github.com/dhk/open-research-ledger/issues/5) | Planned — [charter](experiments/005-multi-tenant-mcp/README.md) |
 | 007 | The Cherny Enlightenment Curve: do AI delegation habits lag model capability? | TBD | In progress — [charter](experiments/007-cherny-enlightenment-curve/README.md); instrument built and reviewed in [dhk/ai-applied](https://github.com/dhk/ai-applied/tree/main/cherny-enlightenment-curve), no real-user run yet |
 

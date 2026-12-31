@@ -1,0 +1,627 @@
+{
+  "entity": {
+    "description": "One row per RSSD ID per snapshot, typed and decoded. No phone, fax or email.",
+    "fields": [
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row was built from."
+      },
+      {
+        "name": "id_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID, the Federal Reserve's permanent identifier for the entity."
+      },
+      {
+        "name": "source_valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the entity's NIC record took effect (D_DT_START)."
+      },
+      {
+        "name": "source_valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the entity's NIC record stopped being effective (D_DT_END); null while current."
+      },
+      {
+        "name": "legal_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Legal name (NM_LGL)."
+      },
+      {
+        "name": "short_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Short name (NM_SHORT)."
+      },
+      {
+        "name": "entity_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NIC entity type code (ENTITY_TYPE), for example BHC, NAT or SMB."
+      },
+      {
+        "name": "charter_type_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Charter type code (CHTR_TYPE_CD)."
+      },
+      {
+        "name": "primary_federal_regulator",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Primary federal regulator (PRIM_FED_REG), for example FRS, OCC, FDIC or NCUA."
+      },
+      {
+        "name": "bhc_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Bank holding company indicator (BHC_IND): 0 not a BHC, 1 BHC, 2 not a BHC but controls a grandfathered non-bank bank."
+      },
+      {
+        "name": "fhc_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Financial holding company indicator (FHC_IND): 0 not an FHC, 1 FHC, 2 SLHC designated as an FHC."
+      },
+      {
+        "name": "broad_reg_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Broad regulatory code (BROAD_REG_CD)."
+      },
+      {
+        "name": "est_type_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Establishment type code (EST_TYPE_CD)."
+      },
+      {
+        "name": "org_type_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Organisation type code (ORG_TYPE_CD)."
+      },
+      {
+        "name": "reason_term_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Reason the entity was terminated (REASON_TERM_CD); null or 0 while it exists."
+      },
+      {
+        "name": "exist_term_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the entity ceased to exist (D_DT_EXIST_TERM); null while it exists."
+      },
+      {
+        "name": "open_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the entity opened for business (D_DT_OPEN)."
+      },
+      {
+        "name": "head_office_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the head office, for branches (ID_RSSD_HD_OFF)."
+      },
+      {
+        "name": "fdic_cert",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "FDIC certificate number (ID_FDIC_CERT); null where there is none."
+      },
+      {
+        "name": "occ_id",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "OCC charter number (ID_OCC); null where there is none."
+      },
+      {
+        "name": "ncua_id",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "NCUA charter number (ID_NCUA); null where there is none."
+      },
+      {
+        "name": "lei",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Legal Entity Identifier (ID_LEI)."
+      },
+      {
+        "name": "city",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "City of the physical location."
+      },
+      {
+        "name": "state",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "State abbreviation of the physical location."
+      },
+      {
+        "name": "country",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Country name of the physical location."
+      },
+      {
+        "name": "status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Which NIC file listed the entity: active, closed or branch."
+      },
+      {
+        "name": "source_rows",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "How many rows the snapshot's files had for this RSSD ID; one is kept, preferring active, then branch, then the latest start date."
+      },
+      {
+        "name": "street_line1",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Street address, first line. Kept only for banks, savings institutions and branches; null for others."
+      },
+      {
+        "name": "street_line2",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Street address, second line. Kept only for banks, savings institutions and branches; null for others."
+      },
+      {
+        "name": "zip",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "ZIP code. Kept only for banks, savings institutions and branches; null for others."
+      },
+      {
+        "name": "entity_type_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the entity type code means, from the FFIEC NIC data dictionary."
+      },
+      {
+        "name": "charter_type_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the charter type code means; null for codes the dictionary does not list."
+      },
+      {
+        "name": "est_type_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the establishment type code means; null for codes the dictionary does not list."
+      },
+      {
+        "name": "reason_term_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the termination reason code means."
+      },
+      {
+        "name": "bhc_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the bank holding company indicator means."
+      },
+      {
+        "name": "fhc_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the financial holding company indicator means."
+      }
+    ]
+  },
+  "entity_history_scd2": {
+    "description": "Entity history (SCD Type 2) by observation: a new version whenever a snapshot shows a tracked attribute changed.",
+    "fields": [
+      {
+        "name": "entity_sk",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Surrogate key for one version of an entity: an MD5 hash of the RSSD ID and valid_from."
+      },
+      {
+        "name": "id_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID, the Federal Reserve's permanent identifier for the entity."
+      },
+      {
+        "name": "legal_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Legal name (NM_LGL)."
+      },
+      {
+        "name": "entity_type",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "NIC entity type code (ENTITY_TYPE), for example BHC, NAT or SMB."
+      },
+      {
+        "name": "charter_type_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Charter type code (CHTR_TYPE_CD)."
+      },
+      {
+        "name": "primary_federal_regulator",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Primary federal regulator (PRIM_FED_REG), for example FRS, OCC, FDIC or NCUA."
+      },
+      {
+        "name": "bhc_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Bank holding company indicator (BHC_IND): 0 not a BHC, 1 BHC, 2 not a BHC but controls a grandfathered non-bank bank."
+      },
+      {
+        "name": "fhc_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Financial holding company indicator (FHC_IND): 0 not an FHC, 1 FHC, 2 SLHC designated as an FHC."
+      },
+      {
+        "name": "status",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Which NIC file listed the entity: active, closed or branch."
+      },
+      {
+        "name": "reason_term_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Reason the entity was terminated (REASON_TERM_CD); null or 0 while it exists."
+      },
+      {
+        "name": "city",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "City of the physical location."
+      },
+      {
+        "name": "state",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "State abbreviation of the physical location."
+      },
+      {
+        "name": "head_office_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the head office, for branches (ID_RSSD_HD_OFF)."
+      },
+      {
+        "name": "fdic_cert",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "FDIC certificate number (ID_FDIC_CERT); null where there is none."
+      },
+      {
+        "name": "source_valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the entity's NIC record took effect (D_DT_START)."
+      },
+      {
+        "name": "attr_hash",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Hash of the tracked attributes; a new version starts when it changes."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "First snapshot date that showed this version of the entity (observation time, not NIC's own dates)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Snapshot date from which this version no longer appeared; null while current."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "True when valid_to is null."
+      },
+      {
+        "name": "history_source",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "How the version was found: observed means a snapshot showed it."
+      }
+    ]
+  },
+  "rejects": {
+    "description": "Values that failed to parse, and rows dropped, per snapshot.",
+    "fields": [
+      {
+        "name": "table_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Silver table the value was meant for."
+      },
+      {
+        "name": "column_name",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Column the value was meant for."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "nic_file",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "File the rejected value came from: active, closed or branch for attributes; null otherwise."
+      },
+      {
+        "name": "raw_value",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "The value as delivered."
+      },
+      {
+        "name": "reason",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Why the value was rejected, for example unparseable."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row was built from."
+      }
+    ]
+  },
+  "relationship": {
+    "description": "Ownership and control relationships per snapshot, with NIC's own valid dates, typed and decoded.",
+    "fields": [
+      {
+        "name": "relationship_key",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Key for one relationship version: an MD5 hash of parent, offspring, valid_from and reln_lvl, the FFIEC's natural key."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row was built from."
+      },
+      {
+        "name": "parent_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the parent (the holder)."
+      },
+      {
+        "name": "offspring_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the offspring (the entity held)."
+      },
+      {
+        "name": "valid_from",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the row took effect, as NIC records it (D_DT_START)."
+      },
+      {
+        "name": "valid_to",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date the row stopped being effective, as NIC records it (D_DT_END); null while current."
+      },
+      {
+        "name": "reln_lvl",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Relationship level (RELN_LVL): 1 direct, 2 indirect, 3 2G3 (repealed 1996), 4 debt previously contracted."
+      },
+      {
+        "name": "ctrl_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Control indicator (CTRL_IND): 0 not applicable, 1 controlled, 2 non-controlled."
+      },
+      {
+        "name": "pct_equity",
+        "type": "FLOAT",
+        "mode": "NULLABLE",
+        "description": "Percentage of equity the parent holds, where NIC reports a number."
+      },
+      {
+        "name": "pct_equity_bracket",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Percentage of equity the parent holds, as NIC's bracket, where it reports one."
+      },
+      {
+        "name": "equity_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Equity indicator (EQUITY_IND): 0 other basis, 1 exact percentage, 2 percentage bracket."
+      },
+      {
+        "name": "reg_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Regulated indicator (REG_IND): 1 regulated, 2 unregulated."
+      },
+      {
+        "name": "fc_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Financial consolidation indicator (FC_IND): 0 not applicable, 1 consolidated, 2 not consolidated."
+      },
+      {
+        "name": "reason_term_reln",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Reason the relationship ended (REASON_TERM_RELN), a code from 0 to 6."
+      },
+      {
+        "name": "other_basis_ind",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Other basis of control (OTHER_BASIS_IND), a code from 0 to 9."
+      },
+      {
+        "name": "is_current",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "True when valid_to is null."
+      },
+      {
+        "name": "controlled",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "True when ctrl_ind is 1."
+      },
+      {
+        "name": "reln_lvl_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the relationship level means."
+      },
+      {
+        "name": "ctrl_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the control indicator means."
+      },
+      {
+        "name": "equity_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the equity indicator means."
+      },
+      {
+        "name": "reg_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the regulated indicator means."
+      },
+      {
+        "name": "fc_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the financial consolidation indicator means."
+      },
+      {
+        "name": "reason_term_reln_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the relationship termination reason means."
+      },
+      {
+        "name": "other_basis_ind_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the other basis of control code means."
+      }
+    ]
+  },
+  "transformation": {
+    "description": "Mergers, failures, charter changes and other structure events per snapshot, typed and decoded.",
+    "fields": [
+      {
+        "name": "event_key",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "Key for one structure event: an MD5 hash of predecessor, successor, event date and transformation code."
+      },
+      {
+        "name": "source_line",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Line number of the row in the source CSV, counting the header as line 1."
+      },
+      {
+        "name": "snapshot_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the NIC bulk files the row was built from."
+      },
+      {
+        "name": "predecessor_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the predecessor entity."
+      },
+      {
+        "name": "successor_rssd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "RSSD ID of the successor entity."
+      },
+      {
+        "name": "event_date",
+        "type": "DATE",
+        "mode": "NULLABLE",
+        "description": "Date of the transformation (D_DT_TRANS)."
+      },
+      {
+        "name": "trnsfm_cd",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Transformation code (TRNSFM_CD)."
+      },
+      {
+        "name": "acct_method",
+        "type": "INTEGER",
+        "mode": "NULLABLE",
+        "description": "Accounting method (ACCT_METHOD): 0 not applicable, 1 pooling or common control, 2 purchase or acquisition."
+      },
+      {
+        "name": "trnsfm_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the transformation code means, in the FFIEC dictionary's words."
+      },
+      {
+        "name": "acct_method_desc",
+        "type": "STRING",
+        "mode": "NULLABLE",
+        "description": "What the accounting method means."
+      },
+      {
+        "name": "is_failure",
+        "type": "BOOLEAN",
+        "mode": "NULLABLE",
+        "description": "True when the transformation is a failure (TRNSFM_CD 50)."
+      }
+    ]
+  }
+}

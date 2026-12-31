@@ -1,0 +1,4 @@
+# Source zips and every derived layer stay out of Git (repository README).
+*
+!.gitignore
+!README.md

@@ -1,0 +1,58 @@
+"""Orchestration: raw snapshot -> bronze -> silver (with the SCD2 merge) -> gold."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from datetime import date
+from pathlib import Path
+
+from .acquire import read_manifest
+from .bronze import build_bronze
+from .gold import build_gold
+from .silver import build_silver
+
+
+def paths(data_root: Path) -> dict[str, Path]:
+    root = Path(data_root)
+    return {k: root / k for k in ("raw", "bronze", "silver", "gold", "reports")}
+
+
+def build_snapshot(data_root: Path, snapshot_date: date, gold: bool = True) -> dict:
+    p = paths(data_root)
+    snap_dir = p["raw"] / snapshot_date.isoformat()
+    manifest = read_manifest(snap_dir)
+    if manifest["snapshot_date"] != snapshot_date.isoformat():
+        raise ValueError(f"{snap_dir}/manifest.json is for {manifest['snapshot_date']}")
+    report = {
+        "snapshot_date": snapshot_date.isoformat(),
+        "manifest": manifest,
+        "bronze": build_bronze(snap_dir, p["bronze"], snapshot_date, manifest),
+        "silver": build_silver(p["bronze"], p["silver"], snapshot_date),
+    }
+    if gold:
+        report["gold"] = build_gold(p["silver"], p["gold"])
+    p["reports"].mkdir(parents=True, exist_ok=True)
+    (p["reports"] / f"{snapshot_date.isoformat()}.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+    return report
+
+
+def raw_snapshots(data_root: Path) -> list[date]:
+    raw = paths(data_root)["raw"]
+    if not raw.exists():
+        return []
+    return sorted(date.fromisoformat(d.name) for d in raw.iterdir() if d.is_dir() and (d / "manifest.json").exists())
+
+
+def rebuild(data_root: Path) -> list[dict]:
+    """Rebuild bronze, silver and gold from every registered raw snapshot, oldest first."""
+    p = paths(data_root)
+    for layer in ("bronze", "silver", "gold"):
+        target = p[layer]
+        if target.exists():
+            assert target.name == layer and target.parent == Path(data_root)
+            shutil.rmtree(target)
+    snaps = raw_snapshots(data_root)
+    if not snaps:
+        raise FileNotFoundError(f"no registered snapshots under {p['raw']}")
+    return [build_snapshot(data_root, d, gold=(d == snaps[-1])) for d in snaps]
