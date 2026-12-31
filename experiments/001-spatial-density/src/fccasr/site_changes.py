@@ -416,6 +416,53 @@ def _summary(week: dict) -> list[str]:
     return out
 
 
+BQ_GOLD = "computational-experiments.fcc_wireless"
+HF_DATASET = "https://huggingface.co/datasets/davehk/fcc-wireless-towers-and-links"
+FCC_ARCHIVE_NOTE = ("The FCC publishes only the current week's complete files and keeps no archive, so an older file "
+                    "cannot be downloaded again; its SHA-256 lets anyone check a copy they hold.")
+
+
+def _fcc_files(raw_root: Path, source: str, snap: date) -> list[dict]:
+    """The FCC files a snapshot was built from, as its download manifest records them."""
+    f = raw_root / snap.isoformat() / "manifest.json"
+    if not f.exists():
+        return []
+    files = json.loads(f.read_text()).get("files", {})
+    return [{"source": source, "snapshot_date": snap.isoformat(), "family": fam, "file": e.get("file"),
+             "url": e.get("url"), "last_modified": e.get("last_modified"), "retrieved_at": e.get("retrieved_at"),
+             "bytes": e.get("bytes"), "sha256": e.get("sha256")} for fam, e in sorted(files.items())]
+
+
+def _sources(data_root: Path, d: date, w: dict) -> dict:
+    """Where every figure in a week comes from, and how to check it: the FCC files on both sides of the
+    comparison, a BigQuery query that returns the same counts, and the Hugging Face release."""
+    files, queries = [], []
+    if w["structures_previous"]:
+        for snap in (w["structures_previous"], d):
+            files += _fcc_files(data_root / "raw", "Antenna Structure Registration", snap)
+        queries.append({"name": "Structure changes by kind", "table": f"{BQ_GOLD}.fact_registration_change",
+                        "sql": f"select change_type, count(*) as structures\nfrom `{BQ_GOLD}.fact_registration_change`\n"
+                               f"where change_date = '{d.isoformat()}'\ngroup by 1 order by 1"})
+    if w["licences_previous"]:
+        for snap in (w["licences_previous"], d):
+            files += _fcc_files(data_root / "uls" / "raw", "Universal Licensing System", snap)
+        queries.append({"name": "Licence record changes by kind", "table": f"{BQ_GOLD}.uls_fact_change",
+                        "sql": f"select entity, change_type, count(*) as records\nfrom `{BQ_GOLD}.uls_fact_change`\n"
+                               f"where change_date = '{d.isoformat()}'\ngroup by 1, 2 order by 1, 2"})
+    tag = f"snapshot-{d.isoformat()}"
+    released = (data_root / "release" / d.isoformat() / "published.json").exists()
+    return {
+        "fcc_files": files,
+        "fcc_note": FCC_ARCHIVE_NOTE,
+        "fcc_pages": ["https://www.fcc.gov/wireless/systems-utilities/antenna-structure-registration",
+                      "https://www.fcc.gov/wireless/systems-utilities/universal-licensing-system"],
+        "bigquery": queries,
+        "hugging_face": {"dataset_url": HF_DATASET, "tag": tag if released else None,
+                         "tag_url": f"{HF_DATASET}/tree/{tag}" if released else None,
+                         "files": ["data/asr/fact_registration_change.parquet", "data/uls/uls_fact_change.parquet"]},
+    }
+
+
 def _headline(week: dict) -> dict:
     """The counts the index and the feed show for a week."""
     s, lic = week.get("structures"), week.get("licences")
@@ -469,6 +516,7 @@ def export(gold: Path, uls_gold: Path | None, out: Path, through: date, uls_thro
         week["downloads"] = [{"name": "This week as JSON", "url": f"{base}.json", "format": "application/json"},
                              {"name": "This week as Markdown", "url": f"{base}.md", "format": "text/markdown"},
                              *downloads]
+        week["sources"] = _sources(gold.parent, d, w)
         week["license"], week["credit"] = license, credit
         weeks.append(week)
         (dest / f"{d.isoformat()}.json").write_text(json.dumps(week, indent=1, ensure_ascii=False) + "\n")

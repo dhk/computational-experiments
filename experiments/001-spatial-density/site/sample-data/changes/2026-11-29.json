@@ -58,6 +58,8 @@
     "state_code": "KS",
     "status_before": "C",
     "status_after": "C",
+    "status_before_label": "Constructed (C)",
+    "status_after_label": "Constructed (C)",
     "owner_before": "EXAMPLE TOWERS INC",
     "owner_after": "EXAMPLE TOWERS INC",
     "latitude_before": 38.0,
@@ -83,6 +85,8 @@
     "state_code": "KS",
     "status_before": "G",
     "status_after": "C",
+    "status_before_label": "Granted (G)",
+    "status_after_label": "Constructed (C)",
     "owner_before": "Name withheld",
     "owner_after": "Name withheld",
     "latitude_before": 39.00833,
@@ -108,6 +112,8 @@
     "state_code": "KS",
     "status_before": "G",
     "status_after": "C",
+    "status_before_label": "Granted (G)",
+    "status_after_label": "Constructed (C)",
     "owner_before": "Name withheld",
     "owner_after": "Name withheld",
     "latitude_before": 39.00833,
@@ -133,6 +139,8 @@
     "state_code": "KS",
     "status_before": "G",
     "status_after": "C",
+    "status_before_label": "Granted (G)",
+    "status_after_label": "Constructed (C)",
     "owner_before": "Name withheld",
     "owner_after": "Name withheld",
     "latitude_before": 39.00833,
@@ -158,6 +166,8 @@
     "state_code": "KS",
     "status_before": "C",
     "status_after": null,
+    "status_before_label": "Constructed (C)",
+    "status_after_label": null,
     "owner_before": "THIRD EXAMPLE LLC",
     "owner_after": null,
     "latitude_before": 40.0,
@@ -183,6 +193,8 @@
     "state_code": "KS",
     "status_before": null,
     "status_after": "G",
+    "status_before_label": null,
+    "status_after_label": "Granted (G)",
     "owner_before": null,
     "owner_after": "Name withheld",
     "latitude_before": null,
@@ -342,6 +354,157 @@
    "source_table": "fcc_wireless.uls_fact_change"
   }
  ],
+ "sources": {
+  "fcc_files": [
+   {
+    "source": "Antenna Structure Registration",
+    "snapshot_date": "2026-11-22",
+    "family": "app",
+    "file": "a_tower.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1010,
+    "sha256": "0c639705162dec0da8c31256b7083916d719b966265462e5f181682653229634"
+   },
+   {
+    "source": "Antenna Structure Registration",
+    "snapshot_date": "2026-11-22",
+    "family": "det",
+    "file": "d_tower.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 443,
+    "sha256": "64e13ba329a6f719d8136f610ffb7f8e3e9b41e8089ec80049c52fc4a5bf9480"
+   },
+   {
+    "source": "Antenna Structure Registration",
+    "snapshot_date": "2026-11-22",
+    "family": "reg",
+    "file": "r_tower.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1147,
+    "sha256": "787c4426fc4ba6ffb571f8cb976e79ec2d105fc70217a5acc3bd868a8134649d"
+   },
+   {
+    "source": "Antenna Structure Registration",
+    "snapshot_date": "2026-11-29",
+    "family": "det",
+    "file": "d_tower.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 443,
+    "sha256": "64e13ba329a6f719d8136f610ffb7f8e3e9b41e8089ec80049c52fc4a5bf9480"
+   },
+   {
+    "source": "Antenna Structure Registration",
+    "snapshot_date": "2026-11-29",
+    "family": "reg",
+    "file": "r_tower.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1196,
+    "sha256": "73752c634be2389ba5472c577c63b0eb16c41d7c4817fd861e527d47ccfe7b23"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-22",
+    "family": "cell",
+    "file": "l_cell.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1031,
+    "sha256": "f89d723071a6e919ca15f87ccbb03b3907f6639bbc40ed9ffcd2f8079f78b831"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-22",
+    "family": "lmpriv",
+    "file": "l_LMpriv.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1125,
+    "sha256": "83eb1a039a5ce7dfec0da0e479d31f4bd69cd322c12646d7b8c502bff8720e10"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-22",
+    "family": "micro",
+    "file": "l_micro.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1258,
+    "sha256": "fddd9f9ce21383a4def1e5a6de7aa232246de4ef24e02ca14a83b64b4ac11782"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-29",
+    "family": "cell",
+    "file": "l_cell.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1036,
+    "sha256": "51bb8f18f879eaa9889f3b29cbe003c09aefa372b447465c7bf56879b08c902a"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-29",
+    "family": "lmpriv",
+    "file": "l_LMpriv.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1145,
+    "sha256": "a6611799f8700bd128a4ea0661afd88898f6b582bcb0c021a2366763f4ab68ba"
+   },
+   {
+    "source": "Universal Licensing System",
+    "snapshot_date": "2026-11-29",
+    "family": "micro",
+    "file": "l_micro.zip",
+    "url": null,
+    "last_modified": null,
+    "retrieved_at": null,
+    "bytes": 1260,
+    "sha256": "1e97e438cab31a0597008dc081fea7a66a2e7357d1ebb2071a58880023ffc274"
+   }
+  ],
+  "fcc_note": "The FCC publishes only the current week's complete files and keeps no archive, so an older file cannot be downloaded again; its SHA-256 lets anyone check a copy they hold.",
+  "fcc_pages": [
+   "https://www.fcc.gov/wireless/systems-utilities/antenna-structure-registration",
+   "https://www.fcc.gov/wireless/systems-utilities/universal-licensing-system"
+  ],
+  "bigquery": [
+   {
+    "name": "Structure changes by kind",
+    "table": "computational-experiments.fcc_wireless.fact_registration_change",
+    "sql": "select change_type, count(*) as structures\nfrom `computational-experiments.fcc_wireless.fact_registration_change`\nwhere change_date = '2026-11-29'\ngroup by 1 order by 1"
+   },
+   {
+    "name": "Licence record changes by kind",
+    "table": "computational-experiments.fcc_wireless.uls_fact_change",
+    "sql": "select entity, change_type, count(*) as records\nfrom `computational-experiments.fcc_wireless.uls_fact_change`\nwhere change_date = '2026-11-29'\ngroup by 1, 2 order by 1, 2"
+   }
+  ],
+  "hugging_face": {
+   "dataset_url": "https://huggingface.co/datasets/davehk/fcc-wireless-towers-and-links",
+   "tag": null,
+   "tag_url": null,
+   "files": [
+    "data/asr/fact_registration_change.parquet",
+    "data/uls/uls_fact_change.parquet"
+   ]
+  }
+ },
  "license": "CC BY 4.0",
  "credit": "Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the FCC Antenna Structure Registration and Universal Licensing System public data. Not affiliated with or endorsed by the FCC."
 }

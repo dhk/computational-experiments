@@ -47,8 +47,40 @@ export interface Week {
     top_licences: { call_sign: string; unique_system_identifier: number; service_group: string | null; radio_service_code: string | null; records: number; changes: string; uls_record_url: string }[];
   };
   downloads: Download[];
+  sources?: Sources;
   license: string;
   credit: string;
+}
+
+export interface FccFile { source: string; snapshot_date: string; family: string; file: string | null; url: string | null; last_modified: string | null; retrieved_at: string | null; bytes: number | null; sha256: string | null }
+export interface Sources {
+  fcc_files: FccFile[]; fcc_note: string; fcc_pages: string[];
+  bigquery: { name: string; table: string; sql: string }[];
+  hugging_face: { dataset_url: string; tag: string | null; tag_url: string | null; files: string[] };
+}
+
+/** The FCC files behind a week, one row each: the same rows on the page and in the Markdown. */
+export const SOURCE_HEAD = ["Source", "Snapshot", "File", "FCC last modified", "SHA-256"];
+export const sourceRows = (src: Sources): Cell[][] => src.fcc_files.map((f) => [
+  { text: f.source }, { text: f.snapshot_date }, { text: f.file ?? f.family, href: f.url },
+  { text: f.last_modified ?? "not recorded" }, { text: f.sha256 ?? "not recorded" },
+]);
+export const SOURCES_INTRO = "Every figure here comes from the FCC files below, compared snapshot against snapshot, and can be checked against the public tables it was read from.";
+
+export function sourcesMarkdown(src: Sources): string[] {
+  const hf = src.hugging_face;
+  return [
+    "## Sources and how to check them", "", SOURCES_INTRO, "",
+    "### FCC files", "",
+    src.fcc_files.length ? mdTable({ id: "sources", caption: "", head: SOURCE_HEAD, rows: sourceRows(src), total: src.fcc_files.length }) : "No download manifest was found for these snapshots.",
+    "", src.fcc_note, `FCC pages: ${src.fcc_pages.join(", ")}`, "",
+    "### BigQuery", "",
+    ...src.bigquery.flatMap((q) => [`${q.name} (\`${q.table}\`, public; billed to your own project):`, "", "```sql", q.sql, "```", ""]),
+    "### Hugging Face", "",
+    hf.tag && hf.tag_url ? `Release tag ${hf.tag}: ${hf.tag_url}` : `Dataset: ${hf.dataset_url} (this week's tag, when released, is snapshot-<date>)`,
+    `Files: ${hf.files.map((f) => `\`${f}\``).join(", ")}, filtered on \`change_date\`.`,
+    "",
+  ];
 }
 
 export interface ChangesIndex {
@@ -210,6 +242,7 @@ export function weekMarkdown(w: Week): string {
       if (t.total > t.rows.length) lines.push(`${formatInt(t.total - t.rows.length)} more rows: ${t.note ?? "see the JSON and CSV files below."}`, "");
     }
   }
+  if (w.sources) lines.push(...sourcesMarkdown(w.sources));
   lines.push("## Downloads", "", ...w.downloads.map((d) => `- ${downloadLine(d)}`), "",
     `Every week's change rows are also in BigQuery (\`computational-experiments.fcc_wireless.fact_registration_change\` and \`uls_fact_change\`, filter on \`change_date\`) and as Parquet on Hugging Face (\`data/asr/fact_registration_change.parquet\`, \`data/uls/uls_fact_change.parquet\`).`,
     "", `All weeks: ${SITE_URL}/changes.md. ${NOT_ENDORSED}`, "");

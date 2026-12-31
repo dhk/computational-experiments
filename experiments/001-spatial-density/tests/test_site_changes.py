@@ -163,3 +163,22 @@ def test_service_is_the_one_in_force_that_week_and_a_licence_counts_once(tmp_pat
     agg = site_changes._licence_aggregates(rd, date(2026, 11, 29))
     assert [(t["unique_system_identifier"], t["records"]) for t in agg["top_licences"]] == [(7, 3)]
     assert [(x["radio_service_code"], x["records_changed"]) for x in agg["by_service"]] == [("MG", 3)]
+
+
+def test_sources_name_the_fcc_files_and_a_release_tag_only_once_released(root, out, tmp_path):
+    src = _read(out / "changes" / f"{WEEK}.json")["sources"]
+    snaps = {(f["source"], f["snapshot_date"]) for f in src["fcc_files"]}
+    assert {s for _, s in snaps} == {"2026-11-22", WEEK}
+    assert all(f["sha256"] for f in src["fcc_files"])
+    assert [q["table"] for q in src["bigquery"]] == ["computational-experiments.fcc_wireless.fact_registration_change",
+                                                    "computational-experiments.fcc_wireless.uls_fact_change"]
+    assert src["hugging_face"]["tag"] is None, "no published.json in the sample"
+    marker = root / "release" / WEEK / "published.json"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("{}")
+    try:
+        site_export.export(root / "gold", tmp_path, uls_gold=root / "uls" / "gold", gate="linked")
+        hf = _read(tmp_path / "changes" / f"{WEEK}.json")["sources"]["hugging_face"]
+        assert hf["tag"] == f"snapshot-{WEEK}" and hf["tag_url"].endswith(f"/tree/snapshot-{WEEK}")
+    finally:
+        marker.unlink()

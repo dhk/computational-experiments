@@ -108,3 +108,18 @@ test("llms.txt and For agents point agents at the newest week", () => {
   assert.ok(read("llms.txt").includes("https://fcc-wireless.dhk.io/changes/latest.md"));
   assert.ok(read("for-agents.md").includes("/changes/latest.md"));
 });
+
+test("each week says where its figures come from and how to check them", () => {
+  for (const { snapshot_date: d } of idx.weeks) {
+    const w = JSON.parse(read("changes", `${d}.json`));
+    assert.ok(w.sources, d);
+    const md = read("changes", `${d}.md`);
+    const html = read("changes", d, "index.html");
+    assert.ok(md.includes("## Sources and how to check them") && html.includes('id="sources"'));
+    for (const q of w.sources.bigquery) {
+      assert.ok(q.sql.includes(`change_date = '${d}'`));
+      assert.ok(md.includes(q.sql), `${d} Markdown lacks ${q.name}`);
+    }
+    for (const f of w.sources.fcc_files) if (f.sha256) assert.ok(md.includes(f.sha256) && html.includes(f.sha256));
+  }
+});
