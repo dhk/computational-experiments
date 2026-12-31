@@ -148,5 +148,26 @@ paths are written out in full:
 0 16 * * * /home/dhk/src/computational-experiments/scripts/ce-alert --name "HTTPS certificate check" -- /home/dhk/src/computational-experiments/experiments/001-spatial-density/scripts/cert-check.sh
 ```
 
+lobster also runs a daily download, `/home/dhk/bin/fcc-daily-download.sh` at 14:00 UTC, which lives outside the
+repo. It is wrapped the same way, so a failed or flagged download raises a Todoist task the day it happens rather
+than at the Monday release:
+
+```
+0 14 * * * /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc daily download" -- /home/dhk/bin/fcc-daily-download.sh
+```
+
 The two download lines are Sunday 22:00 and Monday 06:00 Pacific in UTC. Keep whatever download times are installed now; only the wrapping is new. `weekly-snapshot.sh` exits 2 when a download needs a look, which
 raises an alert too.
+
+## The weekly change report
+
+`site-export` also writes the week-over-week change report into the export's `changes/` folder
+(`src/fccasr/site_changes.py`), so every weekly site release publishes it with no step of its own:
+`/changes/` (every week), `/changes/<snapshot date>/` with its Markdown twin, JSON and two CSV files of every
+change row, `/changes/latest.md` and `/changes/latest.json` (the newest week at a fixed address), and an Atom
+feed at `/changes/feed.xml`. Each week says in sentences, then in tables, what changed in structures (by kind,
+state, type and status) and licences (records by kind, status moves, radio service, fields changed, the licences
+with the most changed records), and which counts are at least twice or at most half the average of up to four
+earlier weeks. It reads only the gold change facts (`fact_registration_change`, `uls_fact_change`) that `build`
+and `uls-build` already write, so its counts match `fccasr delta`, BigQuery and Hugging Face, and it is rebuilt
+in full from them each week. No licensee name is shown; owner names only where gold publishes them.

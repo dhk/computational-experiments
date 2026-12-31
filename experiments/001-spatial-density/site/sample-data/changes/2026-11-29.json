@@ -1,0 +1,347 @@
+{
+ "format_version": 1,
+ "snapshot_date": "2026-11-29",
+ "title": "What changed in the week to November 29, 2026",
+ "structures": {
+  "previous_snapshot_date": "2026-11-22",
+  "counts": {
+   "insert": 1,
+   "delete": 1,
+   "relocate": 1,
+   "status_change": 1,
+   "owner_change": 1,
+   "height_change": 1
+  },
+  "by_state": [
+   {
+    "state_code": "KS",
+    "insert": 1,
+    "delete": 1,
+    "relocate": 1,
+    "status_change": 1,
+    "owner_change": 1,
+    "height_change": 1,
+    "total": 6
+   }
+  ],
+  "by_type": [
+   {
+    "structure_type_label": "Free-standing or guyed tower",
+    "insert": 1,
+    "delete": 1,
+    "relocate": 1,
+    "status_change": 1,
+    "owner_change": 1,
+    "height_change": 1,
+    "total": 6
+   }
+  ],
+  "status_moves": [
+   {
+    "from": "G",
+    "from_label": "Granted (G)",
+    "to": "C",
+    "to_label": "Constructed (C)",
+    "structures": 1
+   }
+  ],
+  "rows_total": 6,
+  "rows": [
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000001",
+    "change_type": "relocate",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": "C",
+    "status_after": "C",
+    "owner_before": "EXAMPLE TOWERS INC",
+    "owner_after": "EXAMPLE TOWERS INC",
+    "latitude_before": 38.0,
+    "longitude_before": -97.0,
+    "latitude_after": 38.00028,
+    "longitude_after": -97.0,
+    "height_agl_m_before": 61.0,
+    "height_agl_m_after": 61.0,
+    "height_amsl_m_before": 361.0,
+    "height_amsl_m_after": 361.0,
+    "has_page": true,
+    "page_url": "https://fcc-wireless.dhk.io/structures/1000001/",
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=101"
+   },
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000002",
+    "change_type": "height_change",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": "G",
+    "status_after": "C",
+    "owner_before": "Name withheld",
+    "owner_after": "Name withheld",
+    "latitude_before": 39.00833,
+    "longitude_before": -97.0,
+    "latitude_after": 39.00833,
+    "longitude_after": -97.0,
+    "height_agl_m_before": 61.0,
+    "height_agl_m_after": 76.0,
+    "height_amsl_m_before": 361.0,
+    "height_amsl_m_after": 376.0,
+    "has_page": true,
+    "page_url": "https://fcc-wireless.dhk.io/structures/1000002/",
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=102"
+   },
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000002",
+    "change_type": "owner_change",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": "G",
+    "status_after": "C",
+    "owner_before": "Name withheld",
+    "owner_after": "Name withheld",
+    "latitude_before": 39.00833,
+    "longitude_before": -97.0,
+    "latitude_after": 39.00833,
+    "longitude_after": -97.0,
+    "height_agl_m_before": 61.0,
+    "height_agl_m_after": 76.0,
+    "height_amsl_m_before": 361.0,
+    "height_amsl_m_after": 376.0,
+    "has_page": true,
+    "page_url": "https://fcc-wireless.dhk.io/structures/1000002/",
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=102"
+   },
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000002",
+    "change_type": "status_change",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": "G",
+    "status_after": "C",
+    "owner_before": "Name withheld",
+    "owner_after": "Name withheld",
+    "latitude_before": 39.00833,
+    "longitude_before": -97.0,
+    "latitude_after": 39.00833,
+    "longitude_after": -97.0,
+    "height_agl_m_before": 61.0,
+    "height_agl_m_after": 76.0,
+    "height_amsl_m_before": 361.0,
+    "height_amsl_m_after": 376.0,
+    "has_page": true,
+    "page_url": "https://fcc-wireless.dhk.io/structures/1000002/",
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=102"
+   },
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000003",
+    "change_type": "delete",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": "C",
+    "status_after": null,
+    "owner_before": "THIRD EXAMPLE LLC",
+    "owner_after": null,
+    "latitude_before": 40.0,
+    "longitude_before": -97.0,
+    "latitude_after": null,
+    "longitude_after": null,
+    "height_agl_m_before": 61.0,
+    "height_agl_m_after": null,
+    "height_amsl_m_before": 361.0,
+    "height_amsl_m_after": null,
+    "has_page": false,
+    "page_url": null,
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=103"
+   },
+   {
+    "change_date": "2026-11-29",
+    "previous_snapshot_date": "2026-11-22",
+    "registration_number": "1000004",
+    "change_type": "insert",
+    "structure_type": "TOWER",
+    "structure_type_label": "Free-standing or guyed tower",
+    "city": "Exampleville",
+    "state_code": "KS",
+    "status_before": null,
+    "status_after": "G",
+    "owner_before": null,
+    "owner_after": "Name withheld",
+    "latitude_before": null,
+    "longitude_before": null,
+    "latitude_after": 41.0,
+    "longitude_after": -100.0,
+    "height_agl_m_before": null,
+    "height_agl_m_after": 61.0,
+    "height_amsl_m_before": null,
+    "height_amsl_m_after": 361.0,
+    "has_page": false,
+    "page_url": null,
+    "asr_record_url": "https://wireless2.fcc.gov/UlsApp/AsrSearch/asrRegistration.jsp?regKey=104"
+   }
+  ]
+ },
+ "licences": {
+  "previous_snapshot_date": "2026-11-22",
+  "by_entity": {
+   "licence": {
+    "insert": 0,
+    "delete": 0,
+    "update": 1
+   },
+   "location": {
+    "insert": 0,
+    "delete": 0,
+    "update": 0
+   },
+   "antenna": {
+    "insert": 0,
+    "delete": 0,
+    "update": 1
+   },
+   "frequency": {
+    "insert": 0,
+    "delete": 0,
+    "update": 0
+   },
+   "path": {
+    "insert": 0,
+    "delete": 0,
+    "update": 0
+   }
+  },
+  "updated_fields": [
+   {
+    "record": "antenna",
+    "field": "azimuth",
+    "records": 1
+   },
+   {
+    "record": "licence",
+    "field": "cancellation_date",
+    "records": 1
+   },
+   {
+    "record": "licence",
+    "field": "license_status",
+    "records": 1
+   }
+  ],
+  "licence_status_moves": [
+   {
+    "from": "A",
+    "from_label": "Active (A)",
+    "to": "C",
+    "to_label": "Cancelled (C)",
+    "licences": 1
+   }
+  ],
+  "by_service": [
+   {
+    "service_group": "Cellular (site-based)",
+    "radio_service_code": "CL",
+    "new_licences": 0,
+    "removed_licences": 0,
+    "left_active": 1,
+    "became_active": 0,
+    "records_changed": 1,
+    "licences_touched": 1
+   },
+   {
+    "service_group": "Microwave",
+    "radio_service_code": "MG",
+    "new_licences": 0,
+    "removed_licences": 0,
+    "left_active": 0,
+    "became_active": 0,
+    "records_changed": 1,
+    "licences_touched": 1
+   }
+  ],
+  "top_licences": [
+   {
+    "call_sign": "KCCC003",
+    "unique_system_identifier": 5003,
+    "service_group": "Cellular (site-based)",
+    "radio_service_code": "CL",
+    "records": 1,
+    "changes": "licence update",
+    "uls_record_url": "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=5003"
+   },
+   {
+    "call_sign": "WQAA001",
+    "unique_system_identifier": 5001,
+    "service_group": "Microwave",
+    "radio_service_code": "MG",
+    "records": 1,
+    "changes": "antenna update",
+    "uls_record_url": "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=5001"
+   }
+  ],
+  "rows_total": 2
+ },
+ "previous_snapshot_date": "2026-11-22",
+ "notable": [],
+ "summary": [
+  "Between the FCC Antenna Structure Registration snapshots of 2026-11-22 and 2026-11-29, 6 structure changes were recorded: 1 new, 1 removed, 1 moved, 1 status changed, 1 owner changed, 1 height changed.",
+  "The most structure changes that week were in KS (6).",
+  "Between the FCC Universal Licensing System snapshots of 2026-11-22 and 2026-11-29, 2 licence records changed: 0 licences added, 0 removed and 1 changed, and 0 locations, 1 antenna, 0 frequency records and 0 microwave paths added, removed or changed.",
+  "The largest licence status moves were Active (A) to Cancelled (C): 1 licence.",
+  "Most changed records were in Cellular (site-based) (radio service CL: 1 record on 1 licence) and Microwave (radio service MG: 1 record on 1 licence)."
+ ],
+ "headline": {
+  "structure_changes": 6,
+  "new_structures": 1,
+  "removed_structures": 1,
+  "licence_records_changed": 2,
+  "new_licences": 0,
+  "removed_licences": 0,
+  "licences_leaving_active": 1
+ },
+ "downloads": [
+  {
+   "name": "This week as JSON",
+   "url": "/changes/2026-11-29.json",
+   "format": "application/json"
+  },
+  {
+   "name": "This week as Markdown",
+   "url": "/changes/2026-11-29.md",
+   "format": "text/markdown"
+  },
+  {
+   "name": "Every structure change",
+   "url": "/changes/2026-11-29/structures.csv",
+   "format": "text/csv",
+   "rows": 6,
+   "source_table": "fcc_wireless.fact_registration_change"
+  },
+  {
+   "name": "Every licence record change",
+   "url": "/changes/2026-11-29/licences.csv",
+   "format": "text/csv",
+   "rows": 2,
+   "source_table": "fcc_wireless.uls_fact_change"
+  }
+ ],
+ "license": "CC BY 4.0",
+ "credit": "Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the FCC Antenna Structure Registration and Universal Licensing System public data. Not affiliated with or endorsed by the FCC."
+}

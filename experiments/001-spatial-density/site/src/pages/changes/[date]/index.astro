@@ -1,0 +1,50 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { downloadNote, isNumber, weekDates, week, weekJsonLd, weekMdPath, weekSections } from "../../../lib/changes";
+import { formatDate, formatInt } from "../../../lib/view";
+
+export const getStaticPaths = () => weekDates().map((date) => ({ params: { date } }));
+const { date } = Astro.params as { date: string };
+const w = week(date);
+const sections = weekSections(w);
+---
+<Base feed title={w.title} description={w.summary[0]} markdown={weekMdPath(w.snapshot_date)} jsonLd={weekJsonLd(w)}>
+  <section aria-labelledby="title">
+    <p class="eyebrow">Weekly changes · snapshot {formatDate(w.snapshot_date)} against {formatDate(w.previous_snapshot_date)}</p>
+    <h1 id="title">{w.title}</h1>
+    <p class="lede" data-answer>{w.summary[0]}</p>
+    {w.summary.slice(1).map((x) => <p data-summary>{x}</p>)}
+    <p class="note">Long tables show up to 100 rows; every row is in the CSV and JSON files under Downloads. <a href="/changes/">All weeks</a> · <a href="/changes/feed.xml">Atom feed</a>.</p>
+    <nav aria-label="On this page"><ul>{sections.map((s) => <li><a href={`#${s.id}`}>{s.heading}</a></li>)}<li><a href="#downloads">Downloads</a></li></ul></nav>
+  </section>
+  {sections.map((s) => (
+    <section aria-labelledby={s.id}>
+      <h2 id={s.id}>{s.heading}</h2>
+      <p>{s.intro}</p>
+      {s.tables.map((t) => (
+        <>
+          <h3 id={t.id}>{t.caption}{t.list && ` (${formatInt(t.total)})`}</h3>
+          {t.rows.length ? (
+            <div class="table-wrap" tabindex="0">
+              <table class="plain" data-table={t.id}>
+                <caption>{t.caption}</caption>
+                <thead><tr>{t.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                <tbody>
+                  {t.rows.map((r) => (
+                    <tr>{r.map((x, i) => <td class={i === 0 ? "code" : isNumber(x.text) ? "num" : undefined}>{x.href ? <a href={x.href}>{x.text}</a> : x.text}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p data-empty={t.id}>None this week.</p>}
+          {t.total > t.rows.length && <p class="note">{formatInt(t.total - t.rows.length)} more rows. {t.note}</p>}
+        </>
+      ))}
+    </section>
+  ))}
+  <section aria-labelledby="downloads">
+    <h2 id="downloads">Downloads</h2>
+    <ul data-list="downloads">{w.downloads.map((d) => <li><a href={d.url}>{d.name}</a>{downloadNote(d)}</li>)}</ul>
+    <p>Every week's change rows are also in BigQuery (<code>computational-experiments.fcc_wireless.fact_registration_change</code> and <code>uls_fact_change</code>, filter on <code>change_date</code>) and as Parquet on <a href="https://huggingface.co/datasets/davehk/fcc-wireless-towers-and-links">Hugging Face</a>.</p>
+  </section>
+</Base>

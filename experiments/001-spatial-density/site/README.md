@@ -29,6 +29,14 @@ check passes.
 Without `SITE_DATA`, it builds from `sample-data/`, a made-up export, and every page says so and asks
 crawlers to stay away.
 
+## Weekly change report
+
+`/changes/` lists every week the export compares; `/changes/<snapshot date>/` says what changed in sentences
+and tables, with a Markdown twin, the week's JSON and CSV files of every structure and licence record change.
+`/changes/latest.md` and `/changes/latest.json` are always the newest week, and `/changes/feed.xml` is an Atom
+feed. Each week page carries a schema.org `Dataset` with its files. All of it comes from the export's
+`changes/` folder (`src/lib/changes.ts`); `tests/changes.test.mjs` checks page, twin, JSON and CSV agree.
+
 ## Which structures get a page
 
 `site-export --gate current` (the default) pages every built or granted structure (160,564 on the 2026-12-06

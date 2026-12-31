@@ -1,0 +1,38 @@
+---
+import Base from "../../layouts/Base.astro";
+import { INDEX_ANSWER, INDEX_TITLE, changesIndex, changesPath } from "../../lib/changes";
+import { formatDate, formatInt } from "../../lib/view";
+
+const idx = changesIndex();
+const n = (v: number | null) => (v === null ? "Not compared" : formatInt(v));
+---
+<Base feed title={INDEX_TITLE} description={INDEX_ANSWER} markdown="/changes.md">
+  <section aria-labelledby="title">
+    <p class="eyebrow">Weekly changes</p>
+    <h1 id="title">{INDEX_TITLE}</h1>
+    <p class="lede" data-answer>{INDEX_ANSWER}</p>
+    <p class="note">Each week has a page, a Markdown twin, the full JSON and CSV files of every change. The newest week is always at <a href="/changes/latest.md">/changes/latest.md</a> and <a href="/changes/latest.json">/changes/latest.json</a>. Follow it with the <a href="/changes/feed.xml">Atom feed</a>; the list is also <a href="/changes.json">JSON</a>.</p>
+  </section>
+  <section aria-labelledby="weeks">
+    <h2 id="weeks">Weeks</h2>
+    {idx.weeks.length ? (
+      <div class="table-wrap" tabindex="0">
+        <table class="plain" data-table="weeks">
+          <caption>Every week compared, newest first</caption>
+          <thead><tr><th scope="col">Week to</th><th scope="col">Structure changes</th><th scope="col">New structures</th><th scope="col">Removed structures</th><th scope="col">Licence records changed</th><th scope="col">Licences leaving active</th></tr></thead>
+          <tbody>
+            {idx.weeks.map((x) => (
+              <tr>
+                <td><a href={changesPath(x.snapshot_date)}>{formatDate(x.snapshot_date)}</a></td>
+                <td class="num">{n(x.headline.structure_changes)}</td><td class="num">{n(x.headline.new_structures)}</td>
+                <td class="num">{n(x.headline.removed_structures)}</td><td class="num">{n(x.headline.licence_records_changed)}</td>
+                <td class="num">{n(x.headline.licences_leaving_active)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : <p data-empty="weeks">No weeks yet: the first report comes once two snapshots have been built.</p>}
+    {idx.weeks[0] && <p>Latest: {idx.weeks[0].opening}</p>}
+  </section>
+</Base>
