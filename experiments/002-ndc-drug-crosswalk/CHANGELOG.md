@@ -15,8 +15,13 @@ never breaking. The block at the end of each entry (data counts and table defini
 
 ## Unreleased
 
-Not in the public data yet. These notes become the next snapshot's entry.
+## Snapshot 2026-12-29
+<!-- release: snapshot=2026-12-29 code=508ed78 -->
 
+The weekly snapshot of 2026-12-29: one more week of the FDA NDC Directory, NSDE and CMS NADAC. No table or column was added, removed or changed.
+
+- **NADAC repricing shows up in this week's changes.** The monthly NADAC repricing took effect on December 23. The change counts compare the price in effect on each snapshot date, and on 2026-12-22 it was still the earlier one, so 12,578 packages rose and 16,033 fell compared with 2026-12-22 (the figures in the block below).
+- **MeSH and condition links were not refreshed.** NLM's 2026 MeSH download returned an error page this week and its 2027 files could not yet be downloaded, so the last good MeSH files were kept. Conditions, descriptors and ICD-10-CM codes are unchanged from 2026-12-22 (MeSH 2026).
 - **Site export: a date for each drug page** ([pull request 142](https://github.com/dhk/computational-experiments/pull/142)).
   Each product file gains `content_hash` (sha256 of the page's data) and `last_changed`, the snapshot in
   which that data last changed, compared with the previous export. Pages whose data didn't change keep
@@ -26,6 +31,46 @@ Not in the public data yet. These notes become the next snapshot's entry.
   `llms.txt`, `agents/CONTEXT.md`, `agents/semantics.json` (`locations.weekly_changes`) and the dataset card
   link drugs.dhk.io/changes: a page per week with a written summary and tables, each week's changes as CSV
   and JSON, and one CSV of every week's counts. No table changes.
+
+<!-- generated:begin snapshot=2026-12-29 -->
+Made by `ndcx release-notes`; change the words above it, not this block.
+
+**Data compared with 2026-12-22:**
+- 421 new products
+- 768 new packages
+- 351 products no longer listed
+- 736 packages no longer listed
+- 31 products listed again
+- 134 products changed
+- 228 packages changed
+- 123 products with fields filled in
+- 240 packages with fields filled in
+- 8 labelers renamed
+- 4 pharmacologic class links added or removed
+- 12,578 NADAC price rises
+- 16,033 NADAC price falls
+- 75 packages with a first NADAC price
+
+**Gold tables whose row count changed since the build before** (history tables count every version of a row):
+
+| Table | Before | After |
+|---|---:|---:|
+| `bridge_product_pharm_class` | 248,676 | 249,232 |
+| `bridge_product_substance` | 195,041 | 195,657 |
+| `dim_date` | 722 | 731 |
+| `dim_labeler` | 16,948 | 16,973 |
+| `dim_package` | 679,107 | 681,019 |
+| `dim_product` | 319,428 | 320,482 |
+| `dim_snapshot` | 5 | 6 |
+| `dim_substance` | 6,546 | 6,548 |
+| `fact_nadac_price` | 380,584 | 380,860 |
+| `fact_package_change` | 7,318 | 10,510 |
+| `fact_package_snapshot` | 3,375,951 | 4,052,727 |
+| `fact_source_load` | 35 | 40 |
+| `ndc_wide` | 676,068 | 676,776 |
+
+**Table definitions since `355648b`:** no change.
+<!-- generated:end -->
 
 ## Snapshot 2026-12-22
 <!-- release: snapshot=2026-12-22 code=355648b -->
