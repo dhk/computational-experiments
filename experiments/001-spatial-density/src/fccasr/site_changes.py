@@ -147,11 +147,11 @@ order by c.registration_number, c.change_type
 LICENCE_ROWS_SQL = """
 with wk as (select * from uls_change where change_date = $d),
 svc as (
-    select unique_system_identifier, arg_max(service_group, valid_from) as service_group,
-           arg_max(radio_service_code, valid_from) as radio_service_code
+    -- the whole latest row, so a version that leaves the service blank stays blank
+    select unique_system_identifier, service_group, radio_service_code
     from uls_dim_licence
     where unique_system_identifier in (select unique_system_identifier from wk) and valid_from <= $d
-    group by 1
+    qualify row_number() over (partition by unique_system_identifier order by valid_from desc) = 1
 )
 select wk.change_date, wk.previous_snapshot_date, wk.entity, wk.change_type, wk.unique_system_identifier,
        wk.call_sign, svc.service_group, svc.radio_service_code, wk.location_number, wk.antenna_number,

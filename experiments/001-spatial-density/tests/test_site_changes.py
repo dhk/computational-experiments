@@ -136,7 +136,8 @@ def _uls_gold(tmp_path: Path) -> Path:
     g.mkdir(parents=True)
     con = duckdb.connect()
     con.sql(f"""copy (select * from (values
-            (7, 'Microwave', 'MG', date '2026-11-22'), (7, 'Microwave', 'CF', date '2026-12-06'))
+            (7, 'Microwave', 'MG', date '2026-11-22'), (7, 'Microwave', 'CF', date '2026-12-06'),
+            (8, 'Microwave', 'MG', date '2026-11-15'), (8, 'Microwave', null, date '2026-11-22'))
             t(unique_system_identifier, service_group, radio_service_code, valid_from))
         to '{g / 'uls_dim_licence.parquet'}' (format parquet)""")
     con.sql(f"""copy (select *, null::double as frequency_assigned, null::int as freq_seq_id, null::int as path_number,
@@ -146,7 +147,8 @@ def _uls_gold(tmp_path: Path) -> Path:
             from (values
             (date '2026-11-29', date '2026-11-22', 'licence', 'update', 7, 'WQOLD01', 1, null::int),
             (date '2026-11-29', date '2026-11-22', 'location', 'insert', 7, 'WQNEW01', null, 2),
-            (date '2026-11-29', date '2026-11-22', 'antenna', 'insert', 7, 'WQNEW01', null, 2))
+            (date '2026-11-29', date '2026-11-22', 'antenna', 'insert', 7, 'WQNEW01', null, 2),
+            (date '2026-11-29', date '2026-11-22', 'licence', 'update', 8, 'WQBLANK', null, null))
             t(change_date, previous_snapshot_date, entity, change_type, unique_system_identifier, call_sign,
               antenna_number, location_number))
         to '{g / 'uls_fact_change.parquet'}' (format parquet)""")
@@ -158,11 +160,12 @@ def test_service_is_the_one_in_force_that_week_and_a_licence_counts_once(tmp_pat
     rd = site_changes._Reader(tmp_path / "gold", g)
     assert rd.has_uls and not rd.has_asr
     n = site_changes._licence_csv(rd, date(2026, 11, 29), tmp_path / "licences.csv")
-    assert n == 3
-    assert {r["radio_service_code"] for r in _csv(tmp_path / "licences.csv")} == {"MG"}  # not 12-06's CF
+    assert n == 4
+    codes = {r["unique_system_identifier"]: r["radio_service_code"] for r in _csv(tmp_path / "licences.csv")}
+    assert codes == {"7": "MG", "8": ""}  # 7: not 12-06's CF; 8: its latest version leaves it blank
     agg = site_changes._licence_aggregates(rd, date(2026, 11, 29))
-    assert [(t["unique_system_identifier"], t["records"]) for t in agg["top_licences"]] == [(7, 3)]
-    assert [(x["radio_service_code"], x["records_changed"]) for x in agg["by_service"]] == [("MG", 3)]
+    assert [(t["unique_system_identifier"], t["records"]) for t in agg["top_licences"]] == [(7, 3), (8, 1)]
+    assert [(x["radio_service_code"], x["records_changed"]) for x in agg["by_service"]] == [("MG", 3), ("??", 1)]
 
 
 def test_sources_name_the_fcc_files_and_a_release_tag_only_once_released(root, out, tmp_path):

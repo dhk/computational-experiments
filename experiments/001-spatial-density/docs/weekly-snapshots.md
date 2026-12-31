@@ -149,11 +149,13 @@ paths are written out in full:
 ```
 
 lobster also runs a daily download, `/home/dhk/bin/fcc-daily-download.sh` at 14:00 UTC, which lives outside the
-repo. It is wrapped the same way, so a failed or flagged download raises a Todoist task the day it happens rather
-than at the Monday release:
+repo. It fetches the FCC's daily files into `$DATA/daily/<date>/`, logs to `$DATA/logs/daily-download.log`, and exits 1
+when a request fails, no file is found or `DATA` is unset (a file that answers other than 200 counts as missing, not
+failed). It needs `DATA` like the other jobs, and is wrapped the same way, so a failure raises a Todoist task the day
+it happens rather than at the Monday release:
 
 ```
-0 14 * * * /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc daily download" -- /home/dhk/bin/fcc-daily-download.sh
+0 14 * * * /home/dhk/src/computational-experiments/scripts/ce-alert --name "fcc daily download" -- env DATA=/home/dhk/src/computational-experiments/experiments/001-spatial-density/data /home/dhk/bin/fcc-daily-download.sh
 ```
 
 The two download lines are Sunday 22:00 and Monday 06:00 Pacific in UTC. Keep whatever download times are installed now; only the wrapping is new. `weekly-snapshot.sh` exits 2 when a download needs a look, which
