@@ -111,6 +111,9 @@ function site_render(SiteDb $db, array $req)
         return site_not_found($db, $method);
     }
 
+    if ($path === '/410') {
+        return site_gone($db, $method, $path);
+    }
     $row = $path === '/404' ? null : $db->page($path);
     if (!$row && substr($path, -11) === '/index.html') {
         $row = $db->page(substr($path, 0, -10));
@@ -122,6 +125,9 @@ function site_render(SiteDb $db, array $req)
         $made = site_generated($db, $path, $base);
         if ($made) {
             return site_send($made[0], $made[1], $method, $inm, false, null);
+        }
+        if (site_is_gone($db, $path)) {
+            return site_gone($db, $method, $path);
         }
         return site_not_found($db, $method);
     }
@@ -212,6 +218,27 @@ function site_not_found(SiteDb $db, $method)
     return [404, ['Content-Type' => $type, 'Content-Length' => (string) strlen($body)], $method === 'HEAD' ? '' : $body];
 }
 
+/**
+ * True for the page, Markdown twin or data.json of a structure that had a page in an earlier
+ * release and has none in this one (the pack's gone table, scripts/pack-site.py --previous-db).
+ */
+function site_is_gone(SiteDb $db, $path)
+{
+    if ($db->info('gone') !== '1' || !preg_match('#^/structures/([0-9]+)(/|/index\.html|\.md|/data\.json)?$#', $path, $m)) {
+        return false;
+    }
+    return (bool) $db->rows('SELECT 1 FROM gone WHERE path = ?', ['/structures/' . $m[1] . '/']);
+}
+
+/** 410 Gone: the stored /410 page for HTML addresses, a line of text for twins and data.json. */
+function site_gone(SiteDb $db, $method, $path)
+{
+    $row = preg_match('#(\.md|/data\.json)$#', $path) ? null : $db->page('/410');
+    $body = $row ? site_with_menu(gzdecode($row['gz']), '/410') : "Gone: this structure had a page in an earlier snapshot and has none now.\n";
+    $type = $row ? $row['type'] : 'text/plain; charset=utf-8';
+    return [410, ['Content-Type' => $type, 'Content-Length' => (string) strlen($body)], $method === 'HEAD' ? '' : $body];
+}
+
 /** Crawlers named in robots.txt: search engines, and AI crawlers for training, search and user fetches. */
 function site_crawlers()
 {
@@ -248,7 +275,7 @@ function site_generated(SiteDb $db, $path, $base)
         return ['text/plain; charset=utf-8', $lines . "Sitemap: $base/sitemap.xml\n"];
     }
     if ($path === '/sitemap.xml') {
-        $n = (int) $db->rows("SELECT COUNT(*) AS n FROM pages WHERE html = 1 AND path <> '/404'")[0]['n'] + count(site_plain_pages($db));
+        $n = (int) $db->rows("SELECT COUNT(*) AS n FROM pages WHERE html = 1 AND path NOT IN ('/404', '/410')")[0]['n'] + count(site_plain_pages($db));
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         $last = htmlspecialchars((string) $db->info('snapshot_date'), ENT_XML1);
         for ($i = 1; $i <= max(1, (int) ceil($n / SITE_SITEMAP_SIZE)); $i++) {
@@ -264,7 +291,7 @@ function site_generated(SiteDb $db, $path, $base)
         $need = SITE_SITEMAP_SIZE - count($rows);
         if ($need > 0) {
             $rows = array_merge($rows, $db->rows(
-                "SELECT path FROM pages WHERE html = 1 AND path <> '/404' ORDER BY path LIMIT ? OFFSET ?",
+                "SELECT path FROM pages WHERE html = 1 AND path NOT IN ('/404', '/410') ORDER BY path LIMIT ? OFFSET ?",
                 [$need, max(0, $offset - count($plain))]
             ));
         }
