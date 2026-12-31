@@ -213,13 +213,17 @@ test("structure pages that left the data answer 410, and the gone list carries f
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gone-"));
   // An earlier pack: this build's database, dated earlier, with one more structure page and one
   // gone entry for a structure that is back in this build.
+  // 0000001 to 0000003 stand in for structures with no page in this build (ASR numbers have no leading
+  // zero, so a real export has none of them either); the structure
+  // that comes back is one this build has, so the test also holds for a real export (weekly release).
+  const back = fs.readdirSync(path.join(dist, "structures"), { withFileTypes: true }).find((d) => d.isDirectory()).name;
   const earlier = path.join(tmp, "earlier.sqlite");
   fs.copyFileSync(db, earlier);
   const sql = [
     "UPDATE info SET value = '2000-01-01' WHERE key = 'snapshot_date';",
-    "INSERT INTO pages SELECT '/structures/9999999/', type, hash, html, gz FROM pages WHERE path = '/search/';",
-    "INSERT INTO gone VALUES ('/structures/1000001/', '1999-12-25', '2000-01-01');",
-    "INSERT INTO gone VALUES ('/structures/7777777/', '1999-12-18', '1999-12-25');",
+    "INSERT INTO pages SELECT '/structures/0000001/', type, hash, html, gz FROM pages WHERE path = '/search/';",
+    `INSERT INTO gone VALUES ('/structures/${back}/', '1999-12-25', '2000-01-01');`,
+    "INSERT INTO gone VALUES ('/structures/0000002/', '1999-12-18', '1999-12-25');",
   ].join("\n");
   const q = spawnSync("python3", ["-c", "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executescript(sys.stdin.read()); c.commit()", earlier], { input: sql, encoding: "utf8" });
   assert.equal(q.status, 0, q.stderr);
@@ -236,18 +240,18 @@ test("structure pages that left the data answer 410, and the gone list carries f
     const r = spawnSync("php", [path.join(rel2, "app", "check.php"), "--db", info.database, "--show", p]);
     return { status: Number(r.stderr.toString().trim().split("\n")[0]), body: r.stdout.toString() };
   };
-  for (const p of ["/structures/9999999/", "/structures/9999999", "/structures/7777777/"]) {
+  for (const p of ["/structures/0000001/", "/structures/0000001", "/structures/0000002/"]) {
     const r = at(p);
     assert.equal(r.status, 410, p);
     assert.match(r.body, /This structure's page was removed/, p);
   }
-  for (const p of ["/structures/9999999.md", "/structures/9999999/data.json"]) {
+  for (const p of ["/structures/0000001.md", "/structures/0000001/data.json"]) {
     const r = at(p);
     assert.equal(r.status, 410, p);
     assert.match(r.body, /^Gone: /, p);
   }
-  assert.equal(at("/structures/1000001/").status, 200, "a structure that is back is not gone");
-  assert.equal(at("/structures/8888888/").status, 404, "an address that never had a page is still 404");
+  assert.equal(at(`/structures/${back}/`).status, 200, "a structure that is back is not gone");
+  assert.equal(at("/structures/0000003/").status, 404, "an address that never had a page is still 404");
   assert.equal(at("/410").status, 410);
   assert.ok(!at("/sitemaps/1.xml").body.includes("/410"), "the 410 page is not in the sitemap");
   // The next pack, given only this one, keeps both gone entries.
