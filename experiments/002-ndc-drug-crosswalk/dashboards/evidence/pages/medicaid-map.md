@@ -43,9 +43,9 @@ from ${states}
 <BigValue data={counts} value=partly title="Partly suppressed"/>
 <BigValue data={counts} value=suppressed title="Fully suppressed"/>
 
-<AreaMap data={states} areaCol=state geoJsonUrl='/dashboards/us-states.json' geoId=abbrev value=status legendType=categorical title="Reporting status" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'status'}, {id: 'spend_shown', title: 'Spend'}]}/>
+<AreaMap data={states} areaCol=state geoJsonUrl='/dashboards/us-states.json' basemap='/dashboards/blank-tile.png' geoId=abbrev value=status legendType=categorical title="Reporting status" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'status'}, {id: 'spend_shown', title: 'Spend'}]}/>
 
-<AreaMap data={reported} areaCol=state geoJsonUrl='/dashboards/us-states.json' geoId=abbrev value=spend valueFmt=usd0 title="Spend where reported (suppressed states left blank)" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'spend_shown', title: 'Spend'}, {id: 'status'}]}/>
+<AreaMap data={reported} areaCol=state geoJsonUrl='/dashboards/us-states.json' basemap='/dashboards/blank-tile.png' geoId=abbrev value=spend valueFmt=usd0 title="Spend where reported (suppressed states left blank)" startingLat=39 startingLong=-96 startingZoom=3 tooltip={[{id: 'state', showColumnName: false, valueClass: 'font-bold'}, {id: 'spend_shown', title: 'Spend'}, {id: 'status'}]}/>
 
 <DataTable data={states} rows=all search=true>
   <Column id=state title="State"/>
@@ -59,5 +59,7 @@ from ${states}
 <Details title="Why not Evidence's USMap">
 
 Evidence's simpler `USMap` component turns a missing value into 0 in its tooltip, so a suppressed state would read as zero spend. These maps use `AreaMap` with a status layer instead.
+
+The maps have no background tiles. Evidence's default tile server (Carto) now needs an API key and stamps "API KEY REQUIRED" over the map without one, and the state outlines carry the picture on their own.
 
 </Details>
