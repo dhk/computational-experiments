@@ -14,7 +14,8 @@ export interface StructureChange {
   registration_number: string; change_type: string; structure_type_label: string; city: string | null; state_code: string | null;
   status_before: string | null; status_after: string | null; status_before_label: string | null; status_after_label: string | null; owner_before: string | null; owner_after: string | null;
   latitude_before: number | null; longitude_before: number | null; latitude_after: number | null; longitude_after: number | null;
-  height_agl_m_before: number | null; height_agl_m_after: number | null; has_page: boolean; asr_record_url: string | null;
+  height_agl_m_before: number | null; height_agl_m_after: number | null;
+  height_amsl_m_before: number | null; height_amsl_m_after: number | null; has_page: boolean; asr_record_url: string | null;
 }
 type ByCounts = Record<string, number>;
 interface Move { from: string | null; from_label: string; to: string | null; to_label: string }
@@ -103,7 +104,13 @@ export function changeDetail(r: StructureChange): string {
     case "owner_change": return r.owner_before === r.owner_after
       ? `owner record changed; owner ${r.owner_after ?? "not given"}`
       : `${r.owner_before ?? "not given"} → ${r.owner_after ?? "not given"}`;
-    case "height_change": return `${metres(r.height_agl_m_before)} → ${metres(r.height_agl_m_after)} above ground`;
+    case "height_change": {
+      // gold calls it a height change when either height moves; say each one that did.
+      const parts = [];
+      if (r.height_agl_m_before !== r.height_agl_m_after) parts.push(`${metres(r.height_agl_m_before)} → ${metres(r.height_agl_m_after)} above ground`);
+      if (r.height_amsl_m_before !== r.height_amsl_m_after) parts.push(`${metres(r.height_amsl_m_before)} → ${metres(r.height_amsl_m_after)} above sea level`);
+      return parts.join("; ") || "height record changed";
+    }
     default: return r.change_type;
   }
 }

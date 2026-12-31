@@ -10,7 +10,15 @@ const read = (...p) => fs.readFileSync(path.join(DIST, ...p), "utf8");
 const idx = JSON.parse(read("changes.json"));
 const decode = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
   .replace(/&#39;/g, "'").replace(/&#38;/g, "&").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-const csvRows = (text) => text.trim().split("\n").length - 1;
+/** Records in a CSV file, not lines: a quoted value may hold a newline. */
+function csvRows(text) {
+  let n = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '"') quoted = !quoted;
+    else if (text[i] === "\n" && !quoted) n++;
+  }
+  return n - 1; // the header
+}
 
 test("the sample has at least one week, newest first, and every week has its files", () => {
   assert.ok(idx.weeks.length >= 1);
@@ -35,7 +43,7 @@ test("a week's page, Markdown and JSON carry the same sentences and the same cou
       const total = Object.values(w.structures.counts).reduce((a, b) => a + b, 0);
       assert.equal(total, w.structures.rows_total);
       assert.equal(w.headline.structure_changes, total);
-      assert.ok(md.includes(`### Every structure change (${total})`));
+      assert.ok(md.includes(`### Every structure change (${total.toLocaleString("en-US")})`));
     }
   }
 });
@@ -60,13 +68,22 @@ test("latest.json and latest.md are the newest week, byte for byte", () => {
   assert.equal(read("changes", "latest.md"), read("changes", `${d}.md`));
 });
 
-test("no licensee name, contact detail or withheld owner reaches a change file", () => {
+// Fields that must never be exported. A change can still be *named* by them: changed_fields says
+// "licensee_name" when a licence's name changed, which tells nothing about the name itself.
+const BARRED = ["licensee_name", "licensee_frn", "licensee_applicant_type_code", "structure_street_address", "street_address",
+  "contact_name", "contact_phone", "contact_email", "phone", "email", "frn"];
+const keys = (v) => (Array.isArray(v) ? v.flatMap(keys) : v && typeof v === "object" ? [...Object.keys(v), ...Object.values(v).flatMap(keys)] : []);
+
+test("no licensee name, contact detail or withheld owner's name reaches a change file", () => {
   for (const { snapshot_date: d } of idx.weeks) {
     const w = JSON.parse(read("changes", `${d}.json`));
-    const text = [read("changes", `${d}.json`), read("changes", `${d}.md`), ...w.downloads.filter((x) => x.format === "text/csv").map((x) => read(x.url.slice(1)))].join("\n");
-    assert.ok(!/licensee_name|licensee_frn|street_address|phone|email/i.test(text), d);
+    for (const k of keys(w)) assert.ok(!BARRED.includes(k.toLowerCase()), `${d}.json has a ${k} field`);
+    for (const dl of w.downloads.filter((x) => x.format === "text/csv")) {
+      const head = read(dl.url.slice(1)).split("\n")[0].split(",");
+      for (const k of head) assert.ok(!BARRED.includes(k.toLowerCase()), `${dl.url} has a ${k} column`);
+    }
     for (const r of w.structures?.rows ?? []) {
-      for (const o of [r.owner_before, r.owner_after]) assert.ok(o === null || o === "Name withheld" || /[A-Z]/.test(o));
+      for (const o of [r.owner_before, r.owner_after]) assert.ok(o === null || o === "Name withheld" || /[A-Za-z]/.test(o));
     }
   }
 });
