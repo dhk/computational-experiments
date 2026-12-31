@@ -121,8 +121,9 @@ export interface Cell { text: string; href?: string | null }
 export interface Section { id: string; heading: string; intro: string; tables: Table[] }
 
 const c = (text: string | number | null, href?: string | null): Cell => ({ text: typeof text === "number" ? formatInt(text) : text ?? "", href });
-const table = (id: string, caption: string, head: string[], rows: Cell[][], note?: string, list = false): Table =>
-  ({ id, caption, head, rows: rows.slice(0, LIST_LIMIT), total: rows.length, note, list });
+/** total: the full count when `rows` is itself cut short (the export keeps at most 2,000 structure rows in JSON). */
+const table = (id: string, caption: string, head: string[], rows: Cell[][], note?: string, list = false, total = rows.length): Table =>
+  ({ id, caption, head, rows: rows.slice(0, LIST_LIMIT), total, note, list });
 
 const ENTITY_WORDS: Record<string, string> = { licence: "Licences", location: "Locations", antenna: "Antennas", frequency: "Frequency records", path: "Microwave paths" };
 
@@ -150,7 +151,7 @@ export function weekSections(w: Week): Section[] {
       table("structure-changes", "Every structure change", ["ASR number", "Change", "Type", "Place", "Detail"],
         s.rows.map((r) => [c(r.registration_number, r.has_page ? structureHref(r.registration_number) : r.asr_record_url),
           c(CHANGE_WORDS[r.change_type] ?? r.change_type), c(r.structure_type_label), c(placeOf(r)), c(changeDetail(r))]),
-        s.rows_total > LIST_LIMIT ? `Every row is in structures.csv (${formatInt(s.rows_total)} rows).` : undefined, true),
+        s.rows_total > LIST_LIMIT ? `Every row is in structures.csv (${formatInt(s.rows_total)} rows).` : undefined, true, s.rows_total),
     ],
   } : { id: "structures", heading: "Structures", intro: "The Antenna Structure Registration was not compared this week: no snapshot was built for both weeks.", tables: [] });
   const l = w.licences;

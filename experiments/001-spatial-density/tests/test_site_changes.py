@@ -118,3 +118,12 @@ def test_notable_ignores_small_counts_and_weeks_that_did_not_compare_the_source(
     got = site_changes._notable(_week(30, 223), [no_uls, no_uls])
     assert [n for n in got if n["measure"].startswith("licences")] == []
     assert site_changes._notable(_week(30), []) == []
+
+
+def test_a_long_week_keeps_its_full_count_when_the_json_list_is_cut(root, tmp_path, monkeypatch):
+    monkeypatch.setattr(site_changes, "STRUCTURE_ROWS_IN_JSON", 2)
+    site_export.export(root / "gold", tmp_path, uls_gold=root / "uls" / "gold", gate="linked")
+    w = _read(tmp_path / "changes" / f"{WEEK}.json")
+    assert len(w["structures"]["rows"]) == 2
+    assert w["structures"]["rows_total"] == w["headline"]["structure_changes"] == 6
+    assert len(_csv(tmp_path / "changes" / WEEK / "structures.csv")) == 6
