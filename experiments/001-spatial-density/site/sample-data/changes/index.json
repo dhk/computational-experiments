@@ -1,0 +1,24 @@
+{
+ "format_version": 1,
+ "through": "2026-11-29",
+ "weeks": [
+  {
+   "snapshot_date": "2026-11-29",
+   "previous_snapshot_date": "2026-11-22",
+   "title": "What changed in the week to November 29, 2026",
+   "headline": {
+    "structure_changes": 6,
+    "new_structures": 1,
+    "removed_structures": 1,
+    "licence_records_changed": 2,
+    "new_licences": 0,
+    "removed_licences": 0,
+    "licences_leaving_active": 1
+   },
+   "opening": "Between the FCC Antenna Structure Registration snapshots of 2026-11-22 and 2026-11-29, 6 structure changes were recorded: 1 new, 1 removed, 1 moved, 1 status changed, 1 owner changed, 1 height changed.",
+   "notable": 0
+  }
+ ],
+ "license": "CC BY 4.0",
+ "credit": "Dave Holmes-Kinsella (github.com/dhk/computational-experiments), from the FCC Antenna Structure Registration and Universal Licensing System public data. Not affiliated with or endorsed by the FCC."
+}

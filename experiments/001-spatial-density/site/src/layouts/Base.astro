@@ -14,8 +14,9 @@ export interface Props {
   // The 404 page answers many addresses, so it names no canonical address of its own (or Google
   // crawls /404/ and reports it as a page not found).
   canonical?: boolean;
+  feed?: boolean; // the weekly change pages point feed readers at /changes/feed.xml
 }
-const { canonical = true, title, description = "Every FCC-registered antenna structure in the U.S., with the licensed antennas and microwave paths on it.", markdown, jsonLd, undated } = Astro.props;
+const { canonical = true, title, description = "Every FCC-registered antenna structure in the U.S., with the licensed antennas and microwave paths on it.", markdown, jsonLd, undated, feed } = Astro.props;
 const m = meta();
 const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 // The menu is not here: the build leaves <!--#site-header--> and the renderer adds the menu
@@ -34,6 +35,7 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : null;
     <link rel="icon" href="https://www.dhk.io/favicon.svg" type="image/svg+xml" />
     {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
     <link rel="describedby" href="/llms.txt" />
+    {feed && <link rel="alternate" type="application/atom+xml" title="What changed each week" href="/changes/feed.xml" />}
     {IS_SAMPLE && <meta name="robots" content="noindex" />}
     {ld && <script type="application/ld+json" set:html={ld} />}
   </head>

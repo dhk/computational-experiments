@@ -138,3 +138,6 @@ prefix. The old `fcc_asr*` datasets are a superseded copy: never load into or re
   the newest) still needs DHK's yes.
 - The export never carries street addresses, contact details or licensee names, and keeps withheld owner
   names withheld. Don't add them.
+- The weekly change report (`/changes/`, `src/fccasr/site_changes.py`) is part of `site-export`: it reads the gold
+  change facts and writes `changes/` (week JSON, CSVs, index), so each weekly release publishes it by itself.
+  Design notes: `docs/weekly-snapshots.md`, "The weekly change report".

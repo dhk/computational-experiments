@@ -263,7 +263,7 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
                    "linked": sum(current(r) and bool(antennas.get(r["reg"]) or paths.get(r["reg"])) for r in structures)}
 
     if clean and out.exists():
-        for sub in ("structures", "places", "search"):
+        for sub in ("structures", "places", "search", "changes"):
             shutil.rmtree(out / sub, ignore_errors=True)
         (out / "meta.json").unlink(missing_ok=True)
     for sub in ("structures", "places", "search/reg"):  # present even when no structure passes the gate
@@ -354,5 +354,10 @@ def export(gold: Path, out: Path, uls_gold: Path | None = None, snapshot_date: d
         "credit": CREDIT,
         "sources": SOURCES,
     }
+    # The weekly change report, for /changes/: every week up to this export's snapshots.
+    from . import site_changes
+    index = site_changes.export(gold, Path(uls_gold) if uls_gold and has_uls else None, out, snap,
+                                uls_snap if has_uls else None, has_page, LICENSE, CREDIT)
+    meta["counts"]["change_weeks"] = len(index["weeks"])
     _write(out / "meta.json", meta)
     return meta

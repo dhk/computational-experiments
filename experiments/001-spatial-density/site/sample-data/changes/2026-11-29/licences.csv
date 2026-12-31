@@ -1,0 +1,3 @@
+change_date,previous_snapshot_date,entity,change_type,unique_system_identifier,call_sign,service_group,radio_service_code,location_number,antenna_number,frequency_assigned,freq_seq_id,path_number,changed_fields,license_status_before,license_status_after,latitude_before,longitude_before,latitude_after,longitude_after,uls_record_url
+2026-11-29,2026-11-22,antenna,update,5001,WQAA001,Microwave,MG,1,1,,,,azimuth,,,,,,,https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=5001
+2026-11-29,2026-11-22,licence,update,5003,KCCC003,Cellular (site-based),CL,,,,,,"license_status,cancellation_date",A,C,,,,,https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=5003

@@ -9,6 +9,7 @@ function site_menu_items()
         ['Map', '/'],
         ['Search', '/search/'],
         ['States', '/states/'],
+        ['Changes', '/changes/'],
         ['For agents', '/for-agents/'],
         ['Access', '/access/'],
     ];

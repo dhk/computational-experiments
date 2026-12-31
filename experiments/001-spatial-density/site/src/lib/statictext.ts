@@ -80,10 +80,15 @@ Answer: every page on ${SITE_URL} has a Markdown twin and every structure has a 
 - \`/\`: the home page is the interactive map of every structure. \`/#map=<zoom>/<lat>/<lon>&s=<ASR number>\` opens it on one structure.
 - \`/search/\`: look up a structure by its ASR registration number.
 - \`/meta.json\`: snapshot dates, counts and sources.
+- \`/changes/latest.md\` and \`/changes/latest.json\`: what changed in the newest week, in sentences and tables: structures added, removed, moved, re-owned, re-heighted or changing status, by state and type; licences and licence records added, removed or changed, by radio service and status move; and counts well above or below recent weeks. The same week stays at \`/changes/<snapshot date>.md\`, \`.json\`, \`/structures.csv\` and \`/licences.csv\` (every change row). \`/changes.json\` lists every week; \`/changes/feed.xml\` is an Atom feed.
 
 A structure has a page when it is built or granted${m.gate === "linked" ? " and an active FCC licence names an antenna or microwave path on it" : ""}. Every structure is in the search files and on the map.
 
 To cite a page: Dave Holmes-Kinsella, "FCC towers and microwave links", <page address>. ${m.license}. Every page, Markdown twin and data.json carries its own cite line.
+
+## Weekly changes
+
+The FCC rebuilds both files every week and keeps no archive. Each change report compares one snapshot with the one before, from the gold tables \`fact_registration_change\` and \`uls_fact_change\`, so its counts match BigQuery and Hugging Face. A change is when the site first saw it, not the date of the FCC action; for that, follow the FCC record linked on each row. A week whose source was not built for both weeks says "Not compared", which is not the same as no changes.
 
 ## Rules for reading the numbers
 
@@ -114,6 +119,7 @@ Every page has a Markdown twin; every structure has a data.json. Heights are in 
 - [Map](${SITE_URL}/): the home page; every structure and microwave path, filterable
 - [Search](${SITE_URL}/search/): look up a structure by ASR registration number
 - [Snapshot metadata](${SITE_URL}/meta.json): dates, counts, sources
+- [What changed this week](${SITE_URL}/changes/latest.md): the newest weekly change report, prose and tables, with CSV files of every change; [all weeks](${SITE_URL}/changes.md), [Atom feed](${SITE_URL}/changes/feed.xml)
 
 ## Structures
 

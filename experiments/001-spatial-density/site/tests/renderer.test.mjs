@@ -262,3 +262,16 @@ test("structure pages that left the data answer 410, and the gone list carries f
   const inside = spawnSync("python3", ["scripts/pack-site.py", "--dist", dist, "--out", path.join(tmp, "out"), "--previous-db", info.database], { encoding: "utf8" });
   assert.notEqual(inside.status, 0);
 });
+
+test("the weekly change pages are served, typed and listed in the sitemap, and the menu has Changes", { skip }, () => {
+  pack();
+  const d = JSON.parse(fs.readFileSync(path.join(dist, "changes.json"), "utf8")).weeks[0].snapshot_date;
+  assert.equal(show(`/changes/${d}/`).status, 200);
+  assert.equal(show(`/changes/${d}`).status, 301);
+  assert.equal(show(`/changes/${d}/licences.csv`).headers["Content-Type"], "text/csv; charset=utf-8");
+  assert.equal(show("/changes/feed.xml").headers["Content-Type"], "application/atom+xml; charset=utf-8");
+  assert.equal(show("/changes/latest.md").headers["Content-Type"], "text/markdown; charset=utf-8");
+  const sitemap = show("/sitemaps/1.xml").body.toString();
+  for (const p of ["/changes/", `/changes/${d}/`]) assert.ok(sitemap.includes(`<loc>https://fcc-wireless.dhk.io${p}</loc>`), p);
+  assert.match(show("/changes/").body.toString(), /class="nav-link active" aria-current="page">Changes</);
+});
