@@ -31,6 +31,7 @@ configs:
 - **BigQuery:** `{{bq_dataset}}` (same tables and descriptions, plus `*_current` views)
 - **Code and full pipeline:** [github.com/dhk/computational-experiments]({{pipeline}}), Experiment 002
 - **What changed:** [changelog]({{changelog}}), one entry per published snapshot, breaking changes marked
+- **What changed in the drugs, week by week:** [drugs.dhk.io/changes]({{weekly_changes}}), a page per week with a written summary and tables, plus [every week's counts as CSV]({{weekly_counts_csv}}) for time series
 - **For AI agents:** [`llms.txt`](llms.txt) and [`agents/CONTEXT.md`](agents/CONTEXT.md) (rules, joins, worked queries with results on this release), [`agents/semantics.json`](agents/semantics.json) (the same as data)
 - **Release manifest:** [`release-manifest.json`](release-manifest.json) (file hashes and row counts)
 

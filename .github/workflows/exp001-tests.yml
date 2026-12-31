@@ -2,10 +2,10 @@ name: Experiment 001 tests
 
 on:
   pull_request:
-    paths: ["experiments/001-spatial-density/**", ".github/workflows/exp001-tests.yml"]
+    paths: ["experiments/001-spatial-density/**", "scripts/ce-alert", ".github/workflows/exp001-tests.yml"]
   push:
     branches: [main]
-    paths: ["experiments/001-spatial-density/**"]
+    paths: ["experiments/001-spatial-density/**", "scripts/ce-alert"]
 
 permissions:
   contents: read

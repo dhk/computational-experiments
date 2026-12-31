@@ -22,6 +22,10 @@ Not in the public data yet. These notes become the next snapshot's entry.
   which that data last changed, compared with the previous export. Pages whose data didn't change keep
   their earlier date. The public drug site uses it for the pages' "Updated" line, `dateModified` and
   sitemap `lastmod`. Site export only; no table changes.
+- **Agent files and card point to the weekly change pages** ([pull request 162](https://github.com/dhk/computational-experiments/pull/162)).
+  `llms.txt`, `agents/CONTEXT.md`, `agents/semantics.json` (`locations.weekly_changes`) and the dataset card
+  link drugs.dhk.io/changes: a page per week with a written summary and tables, each week's changes as CSV
+  and JSON, and one CSV of every week's counts. No table changes.
 
 ## Snapshot 2026-12-22
 <!-- release: snapshot=2026-12-22 code=355648b -->

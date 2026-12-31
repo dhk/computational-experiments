@@ -312,6 +312,8 @@ def render_card(s: Staged, template: Path = CARD_TEMPLATE) -> str:
         "bq_dataset": f"{DEFAULT_PROJECT}.{DATASETS['gold']}",
         "pipeline": release_text.PIPELINE_URL,
         "changelog": release_text.CHANGELOG_URL,
+        "weekly_changes": release_text.WEEKLY_CHANGES_URL,
+        "weekly_counts_csv": release_text.WEEKLY_CHANGES["counts_csv"],
         "rules": "\n".join(f"- {r}" for r in release_text.RULES),
         "inventory": _inventory(s),
         "reference": _reference(s),

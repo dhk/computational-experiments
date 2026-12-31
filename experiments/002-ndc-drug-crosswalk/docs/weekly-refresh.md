@@ -112,10 +112,24 @@ Cron runs on lobster's clock, which is UTC. The main run is Tuesday 10:00, after
 first-Monday release and clear of the FCC download on Mondays. A Wednesday retry does
 nothing if Tuesday already made a snapshot.
 
+Each line runs through `scripts/ce-alert` (repo root, the cron checkout's own copy), so a run that
+ends with any exit but 0 adds one Todoist task, due today, priority 1, with the exit code and the
+last 40 lines of output. Exit 2 (`needs-a-look`) counts: the 2026-12-29 run ended that way and nobody
+heard, because cron sent its output to `/dev/null`. `--parent` files the alert under the NDC project
+task, so it sits beside the weekly "Run:" subtasks and not under Experiment 001's; the token and the
+default labels come from `~/.config/ce-alert/todoist.env` (set-up and the fallback to
+`~/ce-alerts.log`: `experiments/001-spatial-density/docs/weekly-snapshots.md`, "Alerts when a run fails").
+Put the real task ID in the crontab, not here.
+
 ```
-0 10 * * 2 DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh >/dev/null 2>&1
-0 10 * * 3 DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh >/dev/null 2>&1
+0 10 * * 2 /home/dhk/src/ce-ndc-cron/scripts/ce-alert --name "ndc weekly refresh" --parent <NDC task id> --labels operational -- env DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh
+0 10 * * 3 /home/dhk/src/ce-ndc-cron/scripts/ce-alert --name "ndc weekly refresh retry" --parent <NDC task id> --labels operational -- env DATA=/home/dhk/src/ce-ndc/experiments/002-ndc-drug-crosswalk/data /home/dhk/src/ce-ndc-cron/experiments/002-ndc-drug-crosswalk/scripts/weekly-refresh.sh
 ```
+
+Test the wiring once after editing the crontab, without running the refresh:
+`/home/dhk/src/ce-ndc-cron/scripts/ce-alert --name "ndc alert test" --parent <NDC task id> --labels operational -- false`
+should add one task under the NDC task; close it afterwards. The full output of every run stays in
+`$DATA/logs/weekly-refresh.log`.
 
 To have the cron also load BigQuery, add `--publish` to both lines. This replaces gate C
 for clean weeks: a week that needs a look still stops before BigQuery. Readers can see a

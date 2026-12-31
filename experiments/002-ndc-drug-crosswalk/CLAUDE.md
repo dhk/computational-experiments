@@ -53,7 +53,8 @@ datasets `ndc_bronze` (private), `ndc_silver` and `ndc` (gold).
 - Weekly: `scripts/weekly-refresh.sh` (cron, from `/home/dhk/src/ce-ndc-cron`) downloads only the
   sources that changed, builds and checks the snapshot, and stops before BigQuery unless
   `--publish`. NSDE now downloads from FDA's fixed zip; ASP stays by hand. See
-  `docs/weekly-refresh.md`.
+  `docs/weekly-refresh.md`. The cron lines run through `../../scripts/ce-alert --parent <NDC task>`, so any
+  exit but 0 (2 is `needs-a-look`) adds a Todoist task under the NDC project task.
 
 ## BigQuery
 

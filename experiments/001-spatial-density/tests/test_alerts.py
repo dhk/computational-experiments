@@ -59,6 +59,31 @@ def test_labels_and_project_come_from_the_settings_file(tmp_path):
     assert args["project_id"] == "6j5cG37RG2f5jw3x" and args["labels"] == ["operational", "lobster"]
 
 
+def test_parent_and_labels_flags_override_the_settings_file_for_one_job(tmp_path):
+    """One settings file serves several experiments; each job names its own parent task (Experiment 002)."""
+    env = tmp_path / "todoist.env"
+    env.write_text("TODOIST_PARENT_ID=fccparent\nTODOIST_LABELS=operational\n")
+    base = ["bash", str(ALERT), "--name", "ndc weekly refresh"]
+    e = {**os.environ, "HOME": str(tmp_path), "CE_ALERT_ENV": str(env), "CE_ALERT_DRY_RUN": "1"}
+    r = subprocess.run([*base, "--parent", "ndcparent", "--labels", "operational,ndc", "--", "false"],
+                       capture_output=True, text=True, env=e)
+    args = json.loads(r.stdout)["commands"][0]["args"]
+    assert r.returncode == 1
+    assert args["parent_id"] == "ndcparent" and args["labels"] == ["operational", "ndc"]
+    r = subprocess.run([*base, "--", "false"], capture_output=True, text=True, env=e)
+    args = json.loads(r.stdout)["commands"][0]["args"]
+    assert args["parent_id"] == "fccparent" and args["labels"] == ["operational"]
+    r = subprocess.run([*base, "--labels", "", "--", "false"], capture_output=True, text=True, env=e)
+    assert "labels" not in json.loads(r.stdout)["commands"][0]["args"]
+
+
+def test_needs_a_look_exit_2_is_a_failure(tmp_path):
+    """Experiment 002's weekly refresh exits 2 when a week needs a look; that must raise an alert."""
+    r = alert(tmp_path, "bash", "-c", "echo '{\"status\": \"needs-a-look\"}'; exit 2", CE_ALERT_DRY_RUN="1")
+    assert r.returncode == 2
+    assert "needs-a-look" in json.loads(r.stdout)["commands"][0]["args"]["description"]
+
+
 @pytest.mark.skipif(not shutil.which("openssl"), reason="needs openssl")
 def test_cert_check_fails_when_it_cannot_read_a_certificate():
     r = subprocess.run(["bash", str(CERT), "127.0.0.1"], capture_output=True, text=True, timeout=60)
