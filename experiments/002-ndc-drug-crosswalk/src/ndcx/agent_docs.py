@@ -107,7 +107,8 @@ def semantics(s: Staged, questions: list[dict]) -> dict:
         "release": {"tag": s.tag, "snapshot": s.snapshot, "manifest": f"{files}/release-manifest.json"},
         "locations": {"hugging_face": page, "hugging_face_files": files, "bigquery_dataset": gold,
                       "bigquery_silver_dataset": f"{DEFAULT_PROJECT}.{DATASETS['silver']}",
-                      "pipeline": release_text.PIPELINE_URL},
+                      "pipeline": release_text.PIPELINE_URL,
+                      "weekly_changes": dict(release_text.WEEKLY_CHANGES)},
         "licence": "CC-BY-4.0",
         "credit": CREDIT,
         "nlm_statement": NLM_STATEMENT,
@@ -149,6 +150,10 @@ def context_markdown(sem: dict) -> str:
         f"`{loc['bigquery_silver_dataset']}`.",
         f"- **Release manifest:** {rel['manifest']} (file hashes and row counts)",
         f"- **Pipeline:** {loc['pipeline']}",
+        f"- **Weekly changes:** {loc['weekly_changes']['index_markdown']} lists every week; each week is "
+        f"`{loc['weekly_changes']['week_markdown']}` (summary and tables), `.csv` (every change, one row each, "
+        f"keyed by event_id and code) and `.json`. Counts for all weeks: {loc['weekly_changes']['counts_csv']}. "
+        "Use them for change over time; the tables above hold each snapshot's state.",
         "", "The worked questions below use bare table names. In BigQuery, prefix each with the dataset. "
         "In DuckDB, create a view per table first:", "", "```sql",
     ]
@@ -196,7 +201,15 @@ def llms_txt(sem: dict) -> str:
               "", "## Data", ""]
     lines += [f"- [{name}]({t['hugging_face_file']}): {t['summary']} {t['rows']:,} rows."
               for name, t in sem["tables"].items() if t["in_release"]]
-    lines += ["", "## Optional", "",
+    wc = loc["weekly_changes"]
+    lines += ["", "## Weekly changes", "",
+              f"- [What changed, week by week]({wc['index_markdown']}): one entry per snapshot, each with a written "
+              "summary and tables of what is new, changed or no longer listed (products, packages, NADAC prices, "
+              "RxNorm and class links, Medicaid quarters, conditions).",
+              f"- [Counts for every week as CSV]({wc['counts_csv']}): one row per week and change type, for time series.",
+              f"- One week: `{wc['week_markdown']}` (text and tables), `{wc['week_csv']}` (every change, one row "
+              f"each) and `{wc['week_json']}` (the full report). [How the counts work]({wc['methods']}).",
+              "", "## Optional", "",
               f"- BigQuery dataset `{loc['bigquery_dataset']}`: same tables and descriptions, for SQL at scale.",
               f"- [Pipeline source]({loc['pipeline']}): how every table is built from the government files."]
     return "\n".join(lines) + "\n"

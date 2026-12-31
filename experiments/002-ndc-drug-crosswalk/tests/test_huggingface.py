@@ -79,6 +79,19 @@ def test_agent_files_pin_the_tag_and_every_question_ran(staged):
     assert f"hf://datasets/davehk/ndc-drug-crosswalk@snapshot-{SNAP}/data/ndc_wide.parquet" in ctx
 
 
+def test_agents_and_the_card_point_to_the_weekly_changes(staged):
+    """Agents modelling change over time find the weekly pages, their CSVs and the counts series."""
+    llms = (staged.out / "llms.txt").read_text()
+    assert "## Weekly changes" in llms
+    assert "https://drugs.dhk.io/changes/counts.csv" in llms and "https://drugs.dhk.io/changes.md" in llms
+    assert "https://drugs.dhk.io/changes/<snapshot_date>.csv" in llms
+    sem = json.loads((staged.out / "agents" / "semantics.json").read_text())
+    assert sem["locations"]["weekly_changes"] == release_text.WEEKLY_CHANGES
+    assert "https://drugs.dhk.io/changes/counts.csv" in (staged.out / "agents" / "CONTEXT.md").read_text()
+    card = (staged.out / "README.md").read_text()
+    assert "(https://drugs.dhk.io/changes/)" in card and "(https://drugs.dhk.io/changes/counts.csv)" in card
+
+
 def test_refuses_a_snapshot_the_gold_files_do_not_end_on(built, tmp_path):
     with pytest.raises(SystemExit, match="latest snapshot is 2026-11-29, not 2026-11-22"):
         huggingface.stage(built, tmp_path / "out", "2026-11-22")

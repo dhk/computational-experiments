@@ -33,6 +33,22 @@ SUMMARY = (
 PIPELINE_URL = "https://github.com/dhk/computational-experiments/tree/main/experiments/002-ndc-drug-crosswalk"
 # What changed in each published snapshot, for people who use the data.
 CHANGELOG_URL = PIPELINE_URL.replace("/tree/", "/blob/") + "/CHANGELOG.md"
+# What changed in the drug data, week by week (drugs.dhk.io, built from each snapshot's change report):
+# a page per week with a written summary and tables, its Markdown twin, the full JSON, every change as
+# CSV, and one CSV of every week's counts for time series. The changelog above is about the dataset.
+WEEKLY_CHANGES_URL = "https://drugs.dhk.io/changes/"
+WEEKLY_CHANGES = {
+    "index": WEEKLY_CHANGES_URL,
+    "index_markdown": "https://drugs.dhk.io/changes.md",
+    "index_json": "https://drugs.dhk.io/changes.json",
+    "counts_csv": "https://drugs.dhk.io/changes/counts.csv",
+    "week": "https://drugs.dhk.io/changes/<snapshot_date>/",
+    "week_markdown": "https://drugs.dhk.io/changes/<snapshot_date>.md",
+    "week_json": "https://drugs.dhk.io/changes/<snapshot_date>.json",
+    "week_csv": "https://drugs.dhk.io/changes/<snapshot_date>.csv",
+    "methods": "https://drugs.dhk.io/changes/methods.md",
+    "feed": "https://drugs.dhk.io/changes/feed.xml",
+}
 
 # Rules an agent must read before writing a query. Plain text; the card shows them too.
 RULES = (

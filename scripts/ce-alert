@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ce-alert: run a cron job and, if it fails, put a Todoist task in front of DHK with the reason.
 #
-#   ce-alert --name "fcc weekly release" [--log /abs/log] -- COMMAND...
+#   ce-alert --name "fcc weekly release" [--log /abs/log] [--parent TASK_ID] [--labels a,b] -- COMMAND...
 #
 # Runs COMMAND, keeping its output in a temporary file (and appending it to --log if given). On exit 0
 # it says nothing and exits 0. On any other exit it adds one Todoist task, due today, priority 1, with
@@ -15,16 +15,20 @@
 #   TODOIST_LABELS=operational  optional, comma-separated
 # Without a token, or if Todoist can't be reached, the alert goes to ~/ce-alerts.log and to stderr
 # (cron mails stderr only when MAILTO is set). CE_ALERT_DRY_RUN=1 prints the request instead of sending it.
+# --parent and --labels override TODOIST_PARENT_ID and TODOIST_LABELS for one job, so jobs of different
+# experiments can share one settings file and still file their alerts under their own task.
 # The task is added with the Sync API's item_add command (POST https://api.todoist.com/api/v1/sync).
 set -uo pipefail
 
-name="" log=""
+name="" log="" parent="" labels="" labels_set=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --name) name="${2:-}"; shift 2 ;;
     --log) log="${2:-}"; shift 2 ;;
+    --parent) parent="${2:-}"; shift 2 ;;
+    --labels) labels="${2:-}"; labels_set=1; shift 2 ;;
     --) shift; break ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "ce-alert: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -44,6 +48,8 @@ if [ -f "$env_file" ]; then
   . "$env_file"
   set +a
 fi
+[ -n "$parent" ] && TODOIST_PARENT_ID="$parent" && export TODOIST_PARENT_ID
+[ "$labels_set" -eq 1 ] && TODOIST_LABELS="$labels" && export TODOIST_LABELS
 host="$(hostname 2>/dev/null || echo lobster)"
 when="$(date -u +%FT%TZ)"
 
