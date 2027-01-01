@@ -1,0 +1,10 @@
+{
+  "surface": "google-docs",
+  "policy_url": "https://example.invalid/google-docs/policy",
+  "bootstrap_url": "https://example.invalid/google-docs/bootstrap",
+  "coordination_url": "https://example.invalid/todoist/coordination",
+  "knowledge_url": "https://example.invalid/google-docs/knowledge",
+  "engineering_url": "https://example.invalid/github/engineering",
+  "registry_url": "https://example.invalid/google-docs/registry",
+  "receipt_url": "https://example.invalid/todoist/adoption"
+}

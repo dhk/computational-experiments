@@ -1,0 +1,10 @@
+{
+  "surface": "github",
+  "policy_url": "https://example.invalid/github/policy",
+  "bootstrap_url": "https://example.invalid/github/bootstrap",
+  "coordination_url": "https://example.invalid/todoist/coordination",
+  "knowledge_url": "https://example.invalid/github/knowledge",
+  "engineering_url": "https://example.invalid/github/engineering",
+  "registry_url": "https://example.invalid/github/registry",
+  "receipt_url": "https://example.invalid/todoist/adoption"
+}
