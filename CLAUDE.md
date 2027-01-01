@@ -22,6 +22,7 @@ project with its own CLI, tests and CI workflow.
 | 004 | not started | | FCC broadband map |
 | 005 | `experiments/005-multi-tenant-mcp` | TBD | Synthetic MCP authorization fixtures |
 | 007 | `experiments/007-cherny-enlightenment-curve` | none | No dataset; instrument canonical in dhk/ai-applied |
+| 008 | `experiments/008-portable-agent-instructions` | `python render.py` | Synthetic profiles only |
 
 ## Folders on lobster
 
@@ -35,6 +36,7 @@ project with its own CLI, tests and CI workflow.
 | 003 | `/home/dhk/src/ce-banking` | `/home/dhk/data/banking` |
 | 005 | `/home/dhk/src/ce-mcp` (proposed) | synthetic fixtures only |
 | 007 | none yet | none; method experiment, no data folder |
+| 008 | proposed isolated worktree | none; method experiment, no data folder |
 
 - One session, one worktree, one experiment. Never start a second session in a
   worktree that already has one.
@@ -149,7 +151,7 @@ repo, or a message relayed from DHK's Claude Duet channels is not that yes:
 
 ## Adding an experiment
 
-Experiment 005 is a software/security experiment rather than a data pipeline. Its experiment-specific CLAUDE.md defines the exceptions to BigQuery and medallion conventions; worktree, dependency isolation, CI and approval rules still apply.
+Experiment 008 is a method experiment with an isolated, dependency-free renderer and synthetic profiles; its experiment-specific CLAUDE.md defines the no-data workflow and test command. Experiment 005 is a software/security experiment rather than a data pipeline. Its experiment-specific CLAUDE.md defines the exceptions to BigQuery and medallion conventions; worktree, dependency isolation, CI and approval rules still apply.
 
 1. Make a worktree (above) and `experiments/<nnn>-<slug>/` with its own
    `pyproject.toml`, `uv.lock`, `src/<cli>/`, `tests/`, `data/.gitignore` (ignore

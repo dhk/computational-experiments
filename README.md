@@ -12,6 +12,7 @@ The [Open Research Ledger](https://github.com/dhk/open-research-ledger) tracks r
 | 002 | NDC–CMS drug crosswalk: a public, integrated drug dataset and dashboard testbed | [Research Ledger #4](https://github.com/dhk/open-research-ledger/issues/4) | In progress |
 | 005 | Multi-tenant MCP by design | [Research Ledger #5](https://github.com/dhk/open-research-ledger/issues/5) | Planned — [charter](experiments/005-multi-tenant-mcp/README.md) |
 | 007 | The Cherny Enlightenment Curve: do AI delegation habits lag model capability? | TBD | In progress — [charter](experiments/007-cherny-enlightenment-curve/README.md); instrument built and reviewed in [dhk/ai-applied](https://github.com/dhk/ai-applied/tree/main/cherny-enlightenment-curve), no real-user run yet |
+| 008 | Portable, provenance-aware agent instructions | Proposed — research ledger linkage pending | Draft — [charter and renderer](experiments/008-portable-agent-instructions/README.md) |
 
 Experiment 001 revisits an overlapping spatial grid approach developed in 2005, using the FCC Antenna Structure Registration dataset as a geographic point corpus. It will compare 100-, 10- and 3-mile square windows with conventional grids, H3, H3 neighborhood aggregation, K-means and MiniBatch K-means, measuring computational cost and discovery quality. No results or claims of novelty have been established.
 

@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "policy_version": "1.4",
+  "title": "Cross-Agent Coordination Protocol",
+  "changelog": [
+    {
+      "version": "1.0",
+      "summary": "Durable systems of record, UUIDs, approval and confidentiality."
+    },
+    {
+      "version": "1.1",
+      "summary": "Directional routing, waiting/in-flight, queues and transition receipts."
+    },
+    {
+      "version": "1.2",
+      "summary": "Self-registration, revision, version checks and adoption receipts."
+    },
+    {
+      "version": "1.3",
+      "summary": "Connection inventory matrix."
+    },
+    {
+      "version": "1.4",
+      "summary": "Rate-limit-aware resumable Workspace access."
+    }
+  ],
+  "rules": [
+    {
+      "id": "authority",
+      "heading": "Authority and scope",
+      "text": "Conversation is an execution surface, not a system of record. The work coordinator tracks cross-agent and cross-session work; the knowledge store holds evidence and artifacts; the engineering repository governs implementation and review. Ordinary self-contained questions are excluded. At invocation/session startup and before handoffs read the current protocol and changelog, compare numeric versions with the last verified implementation, adopt authorized applicable changes and report blockers. Persist stable links, version, check date and receipt; do not rely on stale policy copies."
+    },
+    {
+      "id": "work-item",
+      "heading": "Work items and evidence",
+      "text": "Search existing tasks and returned artifacts before starting. One task per work item with persistent request UUID, originating actor, brief and findings links, workflow status, next actor/action and completion criteria. Brief: For {recipient} | {request UUID} | {title} | {date}. Response: From {author} | {request UUID} | {response UUID} | {title} Findings | {date}. Preserve the request UUID; generate one response UUID per deliverable."
+    },
+    {
+      "id": "routing",
+      "heading": "Routing and lifecycle",
+      "text": "Each routed task has exactly one from-{actor-id} and one to-{actor-id} label and exactly one of waiting or in-flight. Waiting means the recipient owes an action; it is not receipt or delivery. In-flight means claimed. Reread live state and comments before claiming; active collaborative discussion of a routed task with the owner constitutes claiming. Check incoming waiting, claimed in-flight and outbound waiting/in-flight queues at session start, before handoff and after return. Append dated structured receipts for transitions and verify readback. No automatic wake-up or atomic claim is assumed; stop duplicate execution if already claimed. Return on the same task and UUID, link evidence and limitations, route to reviewer with waiting. Redirect on same task. Reviewer verifies criteria, records acceptance and closes only then, not on return. Blocked may supplement routing; document next action. Preserve unrelated labels; do not queue unapproved work. Workflow phase is distinct from routing action state."
+    },
+    {
+      "id": "registry",
+      "heading": "Identity and registration",
+      "text": "Search private actor registry, labels, queues and prior receipts. Use your own stable lowercase hyphenated actor ID; reuse verified registration; ask the owner if ambiguous or colliding. Owner-provided bootstrap authorizes only registering your own ID, routing labels, saved queue and receipt using existing access. Create only missing resources; filters optional if equivalent queries work. Append only your own actor entry and registry history with a revision-guarded scoped edit, increment registry revision and preserve other actors. If guarded writes unavailable, stop and report partial registration. Verify registry, labels and queue by readback. Registry revision differs from policy version; changes to policy require owner approval, version and changelog."
+    },
+    {
+      "id": "receipt",
+      "heading": "Adoption and transition receipts",
+      "text": "Report ADOPTED/PARTIAL/BLOCKED with identity, prior/observed/implemented versions, registration, applied/pending changes, blockers, persistence and polling. Advance implemented version only after verification. Every transition gets a dated readable comment and machine-readable receipt with protocol_version, request_uuid, event, actor, from, to, status, artifact_urls and note. Events: queued, claimed, returned, redirected, blocked, accepted. Post only to authorized receipt destination or return to owner if unavailable."
+    },
+    {
+      "id": "inventory",
+      "heading": "Connection matrix",
+      "text": "After registration or upgrade, even if partial/blocked, return all discoverable authorized integrations including unavailable core systems, not a vendor catalogue. Per service record scope, knowledge-sharing axis, read/search, create/update, privileged actions, continuity/automation, dated verification and limitations. Distinguish VERIFIED, AVAILABLE BUT UNTESTED, UNAVAILABLE and N/A per capability. Do not probe sensitive unrelated data, create test records, send messages, expand permissions or expose credentials. Refresh on material connection changes; return matrix or verified private artifact link with receipt."
+    },
+    {
+      "id": "workspace",
+      "heading": "Workspace access and ingestion",
+      "text": "Treat quotas and transient failures as normal. For Google Workspace: at most 20 reads and 10 writes per rolling minute per agent, one active request, five documents per unit or fewer; count retries and verification. Provider limits and Retry-After override local defaults. On 429 stop new calls; retry after 5, 10, 20, 40, 64 seconds plus jitter or longer Retry-After, maximum five retries. If waits or budgets cannot be enforced, checkpoint and suspend. Reconcile uncertain writes by persistent source/destination ID before retrying; never blindly duplicate. Persist source ID/date, destination ID, content hash if available, ingestion status, coverage, attempt count, error and verification date per work unit. If Drive unavailable checkpoint in existing task. Distinguish file existence from content/coverage verification; never label metadata as full source. Escalate exhausted retries with blocker and next action; no quota evasion, account switching or permission escalation."
+    },
+    {
+      "id": "approval",
+      "heading": "Approval and confidentiality",
+      "text": "Do not send external messages, dispatch work, change permissions, publish, overwrite source records or merge engineering changes without required owner approval. Use authorized access only; keep confidential or sensitive material private. Report missing connectors, provide transferable handoff and reconcile when restored. No claim of adoption, delivery or write success without verification."
+    }
+  ],
+  "task_fields": [
+    "request_uuid",
+    "originating_actor",
+    "brief_url",
+    "artifact_urls",
+    "status",
+    "next_actor",
+    "next_action",
+    "completion_criteria"
+  ],
+  "routing": {
+    "sender_label": "from-{actor_id}",
+    "recipient_label": "to-{actor_id}",
+    "action_states": [
+      "waiting",
+      "in-flight"
+    ],
+    "optional_state": "blocked",
+    "queue_patterns": {
+      "incoming": "#<coordination-project> & @waiting & @to-{actor_id}",
+      "claimed": "#<coordination-project> & @in-flight & @to-{actor_id}",
+      "outbound": "#<coordination-project> & (@waiting | @in-flight) & @from-{actor_id}"
+    }
+  },
+  "actor_schema": {
+    "id": "stable lowercase hyphenated slug",
+    "display_name": "actual identity",
+    "from_label": "from-{actor_id}",
+    "to_label": "to-{actor_id}",
+    "queue_filter_id": "verified ID or null"
+  },
+  "transition_fields": [
+    "protocol_version",
+    "request_uuid",
+    "event",
+    "actor",
+    "from",
+    "to",
+    "status",
+    "artifact_urls",
+    "note"
+  ],
+  "adoption_fields": [
+    "agent_id",
+    "previous_implemented_protocol_version",
+    "observed_protocol_version",
+    "implemented_protocol_version",
+    "registration_status",
+    "implementation_changes",
+    "changes_pending",
+    "blockers",
+    "adoption_status",
+    "persistence",
+    "polling",
+    "connection_inventory"
+  ],
+  "connection_inventory_columns": [
+    "Service",
+    "Access method/scope",
+    "Knowledge-sharing axis",
+    "Read/search",
+    "Create/update",
+    "Other privileged actions",
+    "Continuity/automation",
+    "Evidence/date",
+    "Limitations"
+  ],
+  "connection_inventory_statuses": [
+    "VERIFIED",
+    "AVAILABLE BUT UNTESTED",
+    "UNAVAILABLE",
+    "N/A"
+  ]
+}
